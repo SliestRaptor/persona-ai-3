@@ -1,0 +1,94 @@
+// Configurações do aparelho, guardadas no localStorage.
+// As CHAVES DE API ficam aqui e só aqui: nunca no IndexedDB, nunca em backup,
+// nunca em log. Quem lê pelo app usa `opcoesDeIA()`.
+
+import { MODELO_PADRAO } from '../ai/modelos';
+import { isLocalModel, LOCAL_PREFIX } from '../ai/local/models';
+import { setSoundSwitch } from '../servicos/sounds';
+import type { OpcoesDeCriacao } from '../servicos/campos';
+import type { OpcoesDoChat } from '../servicos/conversa';
+import type { Tamanho } from '../ai/prompt';
+
+const ARMAZEM = 'pai3_config';
+
+export interface Config {
+  anthropic: string;
+  openai: string;
+  modelo: string;
+  /** '' = automática (o par de outro lado), 'nenhuma' = desligada, ou o id de um modelo. */
+  reserva: string;
+  tamanho: Tamanho;
+  sugestoes: boolean;
+  /** Modo dev: escondido nas Configurações, liga as ferramentas de teste. */
+  dev: boolean;
+  /** Só com o modo dev: a resposta vem de um texto de teste, sem rede e sem gastar nada. */
+  simularIA: boolean;
+  /** Behind the chat (1.6.0): colours that follow the scene, the blurred portrait, or nothing. */
+  background: 'dynamic' | 'portrait' | 'plain';
+  /** Weather and ambience effects on the dynamic background (rain, snow...). Off by default. */
+  effects: boolean;
+  /** Sound effects (4.4.0): send, reply, phone message, achievement, diamonds, error. On by default. */
+  sons: boolean;
+  /** 6.0.0: WebLLM ids of the local models downloaded on this device (checked again on the settings screen). */
+  localBaixados: string[];
+}
+
+const PADRAO: Config = { anthropic: '', openai: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [] };
+
+function carregar(): Config {
+  try {
+    const bruto = localStorage.getItem(ARMAZEM);
+    if (bruto) {
+      // 6.0.0: "fonteIA" (the P.AI server or one's own key) is gone; an old value is just ignored.
+      const { fonteIA: _old, ...salvo } = JSON.parse(bruto) as Partial<Config> & { fonteIA?: unknown };
+      return { ...PADRAO, ...salvo };
+    }
+  } catch {
+    // Armazenamento bloqueado ou corrompido: volta ao padrão.
+  }
+  return { ...PADRAO };
+}
+
+export const config: Config = $state(carregar());
+
+setSoundSwitch(() => config.sons);
+
+export function salvarConfig(): void {
+  try {
+    localStorage.setItem(ARMAZEM, JSON.stringify({ ...config }));
+  } catch {
+    console.warn('[config] não foi possível guardar as configurações neste navegador.');
+  }
+}
+
+export function temAlgumaChave(): boolean {
+  return !!(config.anthropic.trim() || config.openai.trim());
+}
+
+/** The chosen model is a local one that is on this device. */
+export function localPronto(): boolean {
+  return isLocalModel(config.modelo) && config.localBaixados.includes(config.modelo.slice(LOCAL_PREFIX.length));
+}
+
+/** There is an AI that can answer now: a key of one's own, or a model on the device (6.0.0). */
+export function iaPronta(): boolean {
+  return localPronto() || temAlgumaChave();
+}
+
+/** O que a criação (editor, foto, pacote) precisa: modelo, reserva e chaves. */
+export function opcoesDeCriacao(): OpcoesDeCriacao {
+  const o = opcoesDeIA();
+  return { modelo: o.modelo, reserva: o.reserva, chaves: o.chaves };
+}
+
+/** O que o serviço de conversa precisa, sem entregar o objeto reativo inteiro. */
+export function opcoesDeIA(): OpcoesDoChat {
+  return {
+    modelo: config.modelo,
+    reserva: config.reserva === 'nenhuma' ? null : config.reserva,
+    chaves: { anthropic: config.anthropic.trim(), openai: config.openai.trim() },
+    tamanho: config.tamanho,
+    sugestoes: config.sugestoes,
+    simular: config.dev && config.simularIA,
+  };
+}

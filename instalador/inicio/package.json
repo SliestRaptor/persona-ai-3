@@ -1,0 +1,6 @@
+{
+  "name": "persona-ai-3-inicio",
+  "private": true,
+  "type": "module",
+  "main": "inicio.js"
+}

@@ -1,0 +1,473 @@
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/bricolage-grotesque';
+
+/* ==========================================================================
+   TOKENS DO P.AI 3 (paleta "Noite quente", aprovada em 22/10/2026)
+   Para trocar uma cor, mude só o valor aqui; o resto do app lê estas variáveis.
+   ========================================================================== */
+
+:root,
+:root[data-tema='escuro'] {
+  /* Cores: fundo, superfícies e bordas */
+  --fundo: #120d11;
+  --superficie: #1b141a;
+  --elevado: #261c24;
+  --borda: #34262f;
+
+  /* Cores: texto em 3 níveis (forte, médio, fraco) */
+  --texto-1: #f6ebdd;
+  --texto-2: #bbac9f;
+  --texto-3: #988980;
+
+  /* Cores: ação e estados */
+  --acento: #ff8a5b;
+  --sobre-acento: #1a0e0a;
+  --sucesso: #7fd1a6;
+  --erro: #ff7a7a;
+  --aviso: #f2c14e;
+
+  color-scheme: dark;
+}
+
+:root[data-tema='claro'] {
+  --fundo: #fbf4ea;
+  --superficie: #ffffff;
+  --elevado: #f4eadb;
+  --borda: #e6d9c6;
+
+  --texto-1: #2a1d20;
+  --texto-2: #6a5852;
+  --texto-3: #6f5f58;
+
+  --acento: #be3f18;
+  --sobre-acento: #ffffff;
+  --sucesso: #1f7048;
+  --erro: #c23a3a;
+  --aviso: #865a00;
+
+  color-scheme: light;
+}
+
+:root {
+  /* Espaçamento (escala de 4 em 4, nunca valor solto) */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-6: 24px;
+  --e-8: 32px;
+  --e-12: 48px;
+  --e-16: 64px;
+
+  /* Tipografia: 5 tamanhos */
+  --t-mini: 0.75rem;
+  --t-pequeno: 0.875rem;
+  --t-corpo: 1rem;
+  --t-titulo: 1.375rem;
+  --t-grande: 1.875rem;
+  --fonte-corpo: 'Figtree Variable', system-ui, sans-serif;
+  /* Display face for names and titles: a warm grotesque with optical sizes (no serif, folder rule since 31/10/2026). */
+  --fonte-nome: 'Bricolage Grotesque Variable', 'Figtree Variable', system-ui, sans-serif;
+
+  /* Formas: um valor por nível */
+  --raio-card: 14px;
+  --raio-balao: 18px;
+  --raio-ponta: 4px;
+  --raio-pilula: 999px;
+
+  /* Movimento: uma rápida e uma normal */
+  --mov-rapido: 150ms;
+  --mov-normal: 300ms;
+  --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Strong curves (2.0.0): entering or leaving, and moving across the screen. */
+  --curva-saida: cubic-bezier(0.23, 1, 0.32, 1);
+  --curva-movimento: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Distance multiplier for every slide and zoom: 0 with "reduce motion", so only fades stay. */
+  --desloc: 1;
+
+  /* Área segura do celular (entalhe e barra de gestos) */
+  --seguro-topo: env(safe-area-inset-top, 0px);
+  --seguro-base: env(safe-area-inset-bottom, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--fundo);
+  color: var(--texto-1);
+  font-family: var(--fonte-corpo);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+/* Colours of the dynamic chat background, registered so they fade instead of jumping. They inherit
+   so the colour patches and the night veil inside the background follow the same fade. */
+@property --bd-top { syntax: '<color>'; inherits: true; initial-value: #22171f; }
+@property --bd-bottom { syntax: '<color>'; inherits: true; initial-value: #120d11; }
+@property --bd-glow { syntax: '<color>'; inherits: true; initial-value: #ff8a5b; }
+@property --bd-tint { syntax: '<color>'; inherits: true; initial-value: #000000; }
+@property --bd-spot { syntax: '<color>'; inherits: true; initial-value: #8a3d6b; }
+@property --bd-glow-a { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+@property --bd-tint-a { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --bd-dim { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+/* Browser parts follow the palette instead of the browser defaults. */
+:root {
+  accent-color: var(--acento);
+  caret-color: var(--acento);
+  scrollbar-color: var(--borda) transparent;
+  font-optical-sizing: auto;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--acento) 35%, transparent);
+  color: var(--texto-1);
+}
+
+a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Anything clickable sinks a little when pressed. */
+button:not(:disabled):active,
+a.ui-botao:active {
+  transform: scale(0.97);
+  transition: transform 120ms var(--curva);
+}
+
+/* "Reduce motion" means less, not zero: fades and colour changes stay, slides and zooms go
+   (every movement is multiplied by --desloc). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --desloc: 0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  button:not(:disabled):active,
+  a.ui-botao:active {
+    transform: none;
+  }
+}
+
+/* The on/off options (editor and settings) are sliding switches instead of plain checkboxes (2.0.0). */
+.interruptor input[type='checkbox'] {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  margin: 1px 0 0;
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--texto-3);
+  background: var(--elevado);
+  cursor: pointer;
+  transition:
+    background 200ms var(--curva),
+    border-color 200ms var(--curva);
+}
+
+.interruptor input[type='checkbox']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--texto-2);
+  transition:
+    transform 260ms var(--curva-saida),
+    background 200ms var(--curva);
+}
+
+.interruptor input[type='checkbox']:checked {
+  background: var(--acento);
+  border-color: var(--acento);
+}
+
+.interruptor input[type='checkbox']:checked::before {
+  transform: translateX(18px);
+  background: var(--sobre-acento);
+}
+
+.interruptor input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+.interruptor input[type='checkbox']:active::before {
+  width: 20px;
+}
+
+.interruptor input[type='checkbox']:checked:active::before {
+  transform: translateX(14px);
+}
+
+.interruptor input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}
+
+/* ---------- moving between screens (View Transitions) ----------
+   The side menu stays put; only the stage changes: the old screen fades out fast,
+   the new one comes in with a short rise. */
+.palco {
+  view-transition-name: palco;
+}
+
+::view-transition-old(palco) {
+  animation: vt-sai 120ms var(--curva-saida) both;
+}
+
+::view-transition-new(palco) {
+  animation: vt-entra 280ms var(--curva-saida) both;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+
+@keyframes vt-sai {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-entra {
+  from {
+    opacity: 0;
+    transform: translateY(calc(14px * var(--desloc)));
+  }
+}
+
+/* ---------- shared entrances ---------- */
+@keyframes entra-subindo {
+  from {
+    opacity: 0;
+    transform: translateY(calc(10px * var(--desloc)));
+  }
+}
+
+@keyframes entra-crescendo {
+  from {
+    opacity: 0;
+    transform: scale(calc(1 - 0.04 * var(--desloc)));
+  }
+}
+
+/* ==========================================================================
+   PEÇAS COMUNS (formulários e botões usados em várias telas)
+   ========================================================================== */
+
+.ui-rotulo {
+  display: block;
+  margin: var(--e-4) 0 var(--e-2);
+  font-size: var(--t-pequeno);
+  color: var(--texto-2);
+}
+
+.ui-ajuda {
+  margin: var(--e-1) 0 var(--e-3);
+  font-size: var(--t-pequeno);
+  color: var(--texto-2);
+}
+
+.ui-campo {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 var(--e-4);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-card);
+  background: var(--elevado);
+  color: var(--texto-1);
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático do iPhone ao focar o campo */
+}
+
+.ui-campo::placeholder {
+  color: var(--texto-3);
+}
+
+textarea.ui-campo {
+  height: auto;
+  padding: var(--e-3) var(--e-4);
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.ui-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-2);
+  min-height: 44px;
+  padding: 0 var(--e-4);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pilula);
+  background: var(--superficie);
+  color: var(--texto-1);
+  font-size: var(--t-pequeno);
+  text-decoration: none;
+  transition:
+    border-color var(--mov-rapido) var(--curva),
+    opacity var(--mov-rapido) var(--curva);
+}
+
+.ui-botao:hover:not(:disabled) {
+  border-color: var(--texto-3);
+}
+
+.ui-botao:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ui-botao.principal {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: 600;
+}
+
+.ui-botao.perigo {
+  border-color: var(--erro);
+  color: var(--erro);
+}
+
+.ui-erro {
+  margin: var(--e-2) 0 0;
+  font-size: var(--t-pequeno);
+  color: var(--erro);
+}
+
+.ui-ok {
+  margin: var(--e-2) 0 0;
+  font-size: var(--t-pequeno);
+  color: var(--sucesso);
+}
+
+/* ==========================================================================
+   VISUAL DA LOJA (4.0.0): cor do app, balões e anel do personagem.
+   O <html> recebe data-cor, data-balao e data-moldura (src/economia/wallet.svelte.ts).
+   Cada cor tem o par escuro e claro, todos medidos em AA (texto e acento).
+   ========================================================================== */
+
+:root {
+  --balao-raio: var(--raio-balao);
+  --balao-ponta: var(--raio-ponta);
+  --balao-usuario-fundo: var(--acento);
+  --balao-usuario-texto: var(--sobre-acento);
+  --balao-usuario-borda: 0 solid transparent;
+  --balao-bot-fundo: var(--superficie);
+
+  --anel-largura: 2px;
+  --anel-estilo: solid;
+  --anel-cor: var(--acento);
+  --anel-sombra: none;
+  --anel-animacao: none;
+}
+
+:root:not([data-tema='claro'])[data-cor='ameixa'] { --acento: #c99bf5; --sobre-acento: #1a0e18; }
+:root[data-tema='claro'][data-cor='ameixa'] { --acento: #7b3aa6; --sobre-acento: #ffffff; }
+:root:not([data-tema='claro'])[data-cor='jade'] { --acento: #5fd0a2; --sobre-acento: #08170f; }
+:root[data-tema='claro'][data-cor='jade'] { --acento: #17704d; --sobre-acento: #ffffff; }
+:root:not([data-tema='claro'])[data-cor='ambar'] { --acento: #f2b34a; --sobre-acento: #1a1206; }
+:root[data-tema='claro'][data-cor='ambar'] { --acento: #8a5600; --sobre-acento: #ffffff; }
+:root:not([data-tema='claro'])[data-cor='aurora'] { --acento: #93a6ff; --sobre-acento: #0d1026; }
+:root[data-tema='claro'][data-cor='aurora'] { --acento: #3b4fc0; --sobre-acento: #ffffff; }
+:root:not([data-tema='claro'])[data-cor='rubi'] { --acento: #ff7591; --sobre-acento: #1f070d; }
+:root[data-tema='claro'][data-cor='rubi'] { --acento: #b01f42; --sobre-acento: #ffffff; }
+
+/* The colour of the user's bubble follows the accent: redeclared where the accent changes. */
+:root[data-cor] {
+  --balao-usuario-fundo: var(--acento);
+  --balao-usuario-texto: var(--sobre-acento);
+  --anel-cor: var(--acento);
+}
+
+:root[data-balao='nuvem'] {
+  --balao-raio: 26px;
+  --balao-ponta: 26px;
+}
+
+:root[data-balao='carta'] {
+  --balao-raio: 6px;
+  --balao-ponta: 6px;
+  --balao-usuario-borda: 1px solid color-mix(in srgb, var(--sobre-acento) 25%, transparent);
+}
+
+:root[data-balao='contorno'] {
+  --balao-usuario-fundo: transparent;
+  --balao-usuario-texto: var(--texto-1);
+  --balao-usuario-borda: 1.5px solid var(--acento);
+  --balao-bot-fundo: transparent;
+}
+
+:root[data-moldura='dupla'] {
+  --anel-largura: 4px;
+  --anel-estilo: double;
+}
+
+:root[data-moldura='dourada'] {
+  --anel-largura: 3px;
+  --anel-cor: #c9a24a;
+  --anel-sombra: 0 0 0 1px #6e5418;
+}
+
+:root[data-moldura='brilho'] {
+  --anel-sombra: 0 0 10px 1px color-mix(in srgb, var(--acento) 70%, transparent);
+  --anel-animacao: anel-respira 3.2s ease-in-out infinite;
+}
+
+@keyframes anel-respira {
+  50% {
+    box-shadow: 0 0 18px 3px color-mix(in srgb, var(--acento) 45%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-moldura='brilho'] {
+    --anel-animacao: none;
+  }
+}

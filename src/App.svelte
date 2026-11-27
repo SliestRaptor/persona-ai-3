@@ -1,0 +1,117 @@
+<script lang="ts">
+  import SideNav from './componentes/SideNav.svelte';
+  import { rota } from './estado/rota.svelte';
+  import { sideNav } from './estado/sideNav.svelte';
+  import Chat from './telas/Chat.svelte';
+  import Config from './telas/Config.svelte';
+  import Editor from './telas/Editor.svelte';
+  import Lista from './telas/Lista.svelte';
+  import Memoria from './telas/Memoria.svelte';
+  import Bemvindo from './telas/Bemvindo.svelte';
+  import Voce from './telas/Voce.svelte';
+  import Loja from './telas/Loja.svelte';
+  import Conquistas from './telas/Conquistas.svelte';
+  import Legal from './telas/Legal.svelte';
+  import NovaConquista from './componentes/NovaConquista.svelte';
+  import AgeGate from './componentes/AgeGate.svelte';
+  import { adultConfirmed, confirmAdult } from './estado/idade';
+  import { applyLook, wallet } from './economia/wallet.svelte';
+
+  // The look bought in the shop (6.0.0: kept on the device, with the rest of the wallet).
+  applyLook(wallet.equipped);
+
+  // 6.1.0: the 18+ confirmation covers the app until it is given (the terms and privacy stay readable).
+  let adult = $state(adultConfirmed());
+  const gateOpen = $derived(!adult && rota.atual.tela !== 'termos' && rota.atual.tela !== 'privacidade');
+
+  // The welcome steps are a full-screen moment of their own: no side navigation there.
+  const withNav = $derived(rota.atual.tela !== 'bemvindo');
+</script>
+
+<!-- Behind the 18+ question nothing can be reached, not even with the keyboard. -->
+<div class="shell" class:com-lado={withNav} class:recolhida={sideNav.collapsed} inert={gateOpen}>
+  {#if withNav}
+    <div class="lado"><SideNav /></div>
+  {/if}
+
+  <div class="palco">
+    <!-- `{#key}` recria a tela ao mudar de personagem, para não herdar o estado do anterior. -->
+    {#if rota.atual.tela === 'chat'}
+      {#key rota.atual.personagemId}
+        <Chat personagemId={rota.atual.personagemId} />
+      {/key}
+    {:else if rota.atual.tela === 'memoria'}
+      {#key rota.atual.personagemId}
+        <Memoria personagemId={rota.atual.personagemId} />
+      {/key}
+    {:else if rota.atual.tela === 'novo'}
+      <Editor />
+    {:else if rota.atual.tela === 'editar'}
+      {#key rota.atual.personagemId}
+        <Editor personagemId={rota.atual.personagemId} />
+      {/key}
+    {:else if rota.atual.tela === 'config'}
+      <Config />
+    {:else if rota.atual.tela === 'voce'}
+      <Voce />
+    {:else if rota.atual.tela === 'bemvindo'}
+      <Bemvindo />
+    {:else if rota.atual.tela === 'loja'}
+      <Loja />
+    {:else if rota.atual.tela === 'conquistas'}
+      <Conquistas />
+    {:else if rota.atual.tela === 'termos' || rota.atual.tela === 'privacidade'}
+      {#key rota.atual.tela}
+        <Legal pagina={rota.atual.tela} />
+      {/key}
+    {:else}
+      <Lista />
+    {/if}
+  </div>
+</div>
+
+<NovaConquista />
+
+{#if gateOpen}
+  <AgeGate
+    onConfirm={() => {
+      confirmAdult();
+      adult = true;
+    }}
+  />
+{/if}
+
+<style>
+  .shell {
+    height: 100%;
+  }
+
+  .palco {
+    height: 100%;
+    min-width: 0;
+    overflow-y: auto;
+  }
+
+  .lado {
+    display: none;
+  }
+
+  /* On a computer the navigation lives in a fixed side column instead of each screen's top bar. */
+  @media (min-width: 1024px) {
+    .shell.com-lado {
+      display: grid;
+      grid-template-columns: clamp(260px, 16vw, 340px) minmax(0, 1fr);
+      transition: grid-template-columns 280ms var(--curva-movimento);
+    }
+
+    .shell.com-lado.recolhida {
+      grid-template-columns: 72px minmax(0, 1fr);
+    }
+
+    .shell.com-lado .lado {
+      display: block;
+      height: 100%;
+      min-height: 0;
+    }
+  }
+</style>

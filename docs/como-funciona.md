@@ -1,0 +1,655 @@
+# Como uma mensagem vira resposta
+
+O que o app faz entre você apertar enviar e a resposta aparecer. Vale para a
+versão 3.0.0.
+
+## 1. O que vai para a IA
+
+Toda resposta é um pedido novo, montado do zero com cinco coisas (a seção 11
+conta o que a 1.1.0 acrescentou a elas):
+
+1. **A ficha da personagem** (quem ela é, jeito de falar) e **quem é você**
+   (nome e "sobre você" da persona). Onde a ficha diz `{char}` e `{user}`, entram
+   os nomes. Sem nome na persona, a personagem chama você de "você".
+2. **O que ela sabe sobre você**: as notas da memória, se houver.
+3. **As regras de conversa**, num lugar só: falar como pessoa e não como
+   assistente, nunca falar por você, puxar assunto quando a conversa esfria,
+   malícia e flerte na medida da ficha, cena de sexo pulando para depois do ato
+   (seção 12), clima mudando por conta própria quando a cena pede,
+   algo estranho em público podendo virar fofoca.
+4. **As últimas 20 a 60 mensagens** da conversa, palavra por palavra. O que ficou
+   para trás vem resumido em capítulos (seção 16, desde a 3.0.0).
+5. **Um lembrete curto** colado na sua última fala (tamanho, "não fale por
+   você", formato). É onde a IA olha com mais atenção; o resto fica distante.
+
+A IA também recebe a **hora do dia** (manhã, tarde, noite, madrugada) e o dia da
+semana, tirados do relógio do aparelho. Desde a 3.0.0, isso e tudo o que muda a
+cada turno (lugar, clima, tipo de cena, lore do momento, lembranças) vai junto do
+lembrete, no bloco "O MOMENTO", para não quebrar o cache (seção 16).
+
+## 2. O que a IA devolve
+
+A fala com três marcas, e nada mais (desde a 1.8.0):
+
+- `*ação*` em primeira pessoa (*pego o copo e bebo*), desenhada em itálico;
+- `(pensamento)` da personagem: aparece para quem lê, mais claro e com os
+  parênteses, e a personagem do outro lado da história não ouve. O lembrete de
+  cada turno pede um na maioria das respostas. O pensamento do usuário entre
+  parênteses continua sendo marcado como silencioso antes de ir para a IA;
+- `{fora da história}`: conversa entre o usuário e a IA, desenhada como uma
+  etiqueta. A IA só usa chaves depois que o usuário usou, e o pedido feito ali
+  ("fala em inglês") vale dali em diante.
+
+E os blocos opcionais que o app lê e esconde:
+
+- `[CELULAR]...[/CELULAR]`: vira o balão de contorno pontilhado. Só vale quando a
+  ficha deixa (interruptor "Mensagens de celular" nas Opções; sem mexer nele,
+  fantasia, histórico e pós-apocalipse começam desligados, ver `phoneAllowed` em
+  `servicos/genres.ts`). Desligado, o prompt diz que não existe celular naquele mundo.
+- `[SUGESTOES] 1) 2) 3) [/SUGESTOES]`: viram os três botões embaixo. Se a IA
+  esquecer o bloco, os botões só não aparecem naquela vez; o app não repete a
+  chamada.
+
+## 3. O que acontece quando algo falha
+
+| O que houve | O que o app faz |
+|---|---|
+| Servidor da Anthropic fora do ar, lento, limite por minuto, sem crédito, sem internet, resposta vazia | Troca para o GPT-6 luna, se você tiver a chave da OpenAI, e avisa embaixo da resposta. Por 2 minutos o Claude fica de molho |
+| Chave recusada | Mostra o erro e o atalho para as configurações. Não troca de modelo |
+| A IA recusa escrever a cena | Tenta uma vez de novo, pedindo para desviar a cena dentro da história. Se recusar de novo, avisa que a personagem não quis seguir por esse caminho. Nunca troca de modelo |
+| O pedido tem um parâmetro opcional que a API não aceitou | Repete uma vez só com o essencial |
+| Qualquer erro | A sua fala continua guardada e aparece "Tentar de novo" |
+
+## 4. Memória
+
+A cada 8 falas suas, uma chamada separada relê as últimas 16 mensagens e anota
+fatos novos sobre você, em frases curtas. Desde a 3.0.0 o total vai até 150 notas;
+passando disso, a IA junta as repetidas e as desatualizadas (o que você escreveu
+fica intacto), e só se a junção falhar somem as mais antigas acima de 200. No
+pedido vão sempre as notas que você escreveu e as 20 mais recentes; das outras,
+só as que têm a ver com o que acabou de ser dito. Se a atualização falhar, a
+conversa nem percebe, e a próxima rodada cobre. O que aconteceu na história (e não
+só o que ela sabe de você) mora nos capítulos da seção 16.
+
+## 5. O estado escondido
+
+No fim de cada resposta a IA também escreve um bloco `[ESTADO]{...}[/ESTADO]`
+que o app lê e esconde. Dele saem:
+
+- **local e clima** da cena (a IA muda o clima sozinha quando a cena pede) e,
+  se o personagem usa tempo da história, **hora e dia**;
+- **o relacionamento**: a IA só diz se a relação `subiu`, `desceu` ou ficou
+  `igual`, nunca um número. O app anda **no máximo um estágio por vez**. Os
+  estágios de romance são Desconhecidos, Conhecidos, Amigos, Próximos,
+  Apaixonados e Juntos; os de ficção, Estranhos, Conhecidos, Aliados, Amigos e
+  Inseparáveis; com rivalidade, Inimigos, Rivais, Trégua, Atraídos e Juntos. O
+  estágio entra no prompt como tom ("vocês estão como Conhecidos: ainda há certa
+  cerimônia"). Só aparece na tela (uma faixa embaixo do nome, com os pontinhos)
+  se quem criou o personagem escolheu mostrar.
+
+Se a IA esquecer o bloco, ou escrever algo ilegível, o estado só não muda
+naquela vez: o app nunca repete a chamada por isso.
+
+## 6. Quando a personagem fala primeiro
+
+Sem notificação (o app instalável não recebe push sem servidor), só com o app aberto:
+
+- **Volta:** ao abrir uma conversa parada há mais de 3 horas, a personagem
+  escreve primeiro, sentindo quanto tempo passou. No máximo uma vez a cada 6
+  horas, e nunca em cima de uma fala sua que ainda não foi respondida.
+- **Cutucada:** com a conversa aberta, se ela respondeu e você ficou 10 minutos
+  sem escrever nada, ela puxa assunto uma vez só, continuando o assunto de agora.
+  Se a última fala dela foi uma pergunta, ela espera a resposta e não cutuca. No
+  máximo uma cutucada a cada meia hora. Se você estiver digitando, ou a aba
+  estiver escondida, ela espera.
+
+Se a iniciativa falhar, a conversa segue como estava e nada aparece na tela.
+
+## 7. Regerar, editar, copiar e voltar
+
+Tocar numa mensagem abre as opções dela. Na última resposta da personagem o botão
+**Regerar** fica sempre à vista.
+
+- **Regerar** escreve outra versão da última resposta. As anteriores ficam
+  guardadas (‹ 2/3 ›) e dá para voltar a qualquer uma. O estado volta ao de
+  antes daquela resposta e a nova versão aplica o dela, então regerar não faz a
+  relação subir duas vezes.
+- **Editar** uma fala sua apaga o que veio depois (o app pergunta antes) e a
+  personagem responde de novo. O estado volta ao que era antes do que foi apagado.
+- **Voltar uma mensagem** apaga a última e desfaz o que ela mudou. A primeira
+  fala da conversa nunca é apagada.
+- **Copiar** leva o texto sem as marcações de celular.
+
+## 8. Modo desenvolvedor
+
+Cinco toques seguidos na versão, no fim das configurações, ligam um botão "dev"
+no topo de cada conversa. Ele mostra o estado escondido, o gasto estimado da
+conversa, o pedido exato que iria para a IA (nunca com chave) e o interruptor
+**Simular a IA**, que responde com texto de teste sem rede e sem gastar nada.
+
+## 9. Seu perfil, seus traços e os apelidos
+
+Em Configurações, "Você" abre a tela dos perfis. Cada perfil tem nome, "sobre
+você", idade e traços; o ativo é o que todos os personagens conhecem.
+
+- **Traços** (até 5): entram no prompt como "Caio é: tímido, brincalhão", com a
+  ordem de deixar isso aparecer na reação da personagem sem nunca listar.
+- **Apelidos por estágio:** o prompt só leva os do estágio em que a conversa
+  está ("neste estágio Mei chama Caio de Cai ou Caiozinho, de vez em quando").
+  "Sugerir com IA" gera dois por estágio a partir do seu nome, do "sobre você" e
+  dos traços.
+- A idade menor de 18 anos continua travando cena romântica com contato e
+  sensual.
+
+## 10. Instalar no celular
+
+O app é um PWA: abre em tela cheia pelo ícone da tela inicial e, depois da
+primeira visita, abre sem internet (a conversa com a IA, claro, precisa dela).
+O service worker guarda só os arquivos do próprio app; nunca a API.
+
+- **Android:** menu do navegador, "Instalar app".
+- **iPhone:** Compartilhar, "Adicionar à Tela de Início". Fora da tela inicial, o
+  iPhone pode apagar os dados de um site que fica uma semana sem ser aberto;
+  por isso existe o backup (só na versão do GitHub) e o aviso único da home.
+
+## 11. O mundo da história (1.1.0)
+
+Tudo isto é decidido pelo código, sem custo, antes de cada resposta. Nada
+aparece como menu: a personagem só passa a agir assim.
+
+- **Foco da cena** (`src/servicos/foco.ts`): lê as últimas falas por palavras e
+  escolhe um de dez tipos (romântico, flerte, tensão, conflito, consolo, humor,
+  mistério, dia a dia, saudade, íntimo). Cada um muda a ênfase de uma linha no
+  prompt, quanta lore entra e o máximo de memórias. Sem sinal nenhum, é dia a dia.
+- **Lore** (`lore.ts`): o texto grande do personagem vira tópicos com palavras
+  de ativação. Só entram os que aparecem nas últimas falas (palavra inteira, sem
+  acento e sem caixa), com no máximo 6 tópicos e cerca de 2400 caracteres.
+- **Fases** (`fases.ts`): só a fase atual vai ao prompt; das passadas, só o
+  nome; das futuras, nada. Passar de fase exige pelo menos 6 respostas nela e a
+  IA marcar `fase_evento` quando o gatilho da fase aconteceu (a oferta só vai no
+  pedido quando já pode mudar). Fase sem gatilho acompanha o estágio da relação.
+- **Arco** (`arco.ts`): o ritmo vem de quantas respostas passaram desde o
+  último passo: respirar (começo da conversa e logo depois de um passo), normal
+  e retomar (a trama parou). O prompt oferece só o próximo passo e a IA marca
+  `arco_beat: "feito"`.
+- **Atrito da cena** (`consequencias.ts`): dez regras que cruzam clima, lugar e
+  hora (chuva na rua, café fechando à noite, silêncio longo). Uma por vez, com 8
+  respostas de silêncio entre elas, e a mesma regra não repete seguida.
+- **Pessoas ao redor** (`secundarios.ts`): uma chamada ao abrir a conversa
+  nova, guardada nela. Falha de rede não marca nada (tenta de novo na próxima
+  abertura).
+- **Continuidade** (`continuidade.ts`): a cada 3 respostas, uma chamada em
+  segundo plano compara a conversa com o estado e a memória e guarda um lembrete
+  curto, que vai colado na fala seguinte. Falhar não derruba a conversa.
+- **Aviso de estilo** (`qualidade.ts`): padrões de português que denunciam tom
+  de terapeuta, de assistente, de novela, emoção explicada e abertura repetida.
+  O achado vira um aviso na resposta seguinte; a resposta atual nunca é refeita.
+- **Direção** (`direcao.ts`): o botão ao lado do campo de texto. A escolha vai
+  guardada na sua fala e vira uma instrução só para aquela resposta. Se você ou
+  o personagem têm menos de 18 anos, a opção sensual não existe nem chega à IA.
+
+Regerar, editar e voltar desfazem também fase, arco e atrito, porque cada
+resposta guarda o estado de antes dela.
+
+## 12. Romance, malícia e o pulo do ato (1.5.0)
+
+- **Em qualquer tipo de história**, malícia e flerte são permitidos na medida da
+  ficha: se ela faz o personagem safado, ele é, mesmo fora de romance.
+- **Nos romances**, o sentimento começa do tamanho que a ficha diz e cresce com a
+  relação. A malícia também cresce com o estágio, e desde a 1.8.1 aparece no
+  corpo, em ação concreta, e não só em palavra: no primeiro terço, duplo sentido,
+  falar baixinho no ouvido, encostar de propósito; no meio, encurralar contra a
+  parede, o quase beijo, a mão que demora na cintura; no fim, iniciativa sem pedir
+  licença (beijar contra a parede, puxar para o quarto). Sem o relacionamento
+  ligado, cresce com a conversa. O lembrete de cada turno pede um gesto desses
+  quando a cena deixa, e se o usuário recua ou diz não, o personagem para na hora.
+  Fora de romance não há esse padrão: a ficha decide.
+- **Cena de sexo** corta para depois do ato (*mais tarde...*, a manhã seguinte) e
+  a história continua dali. Nada é descrito, e a IA não recusa nem fala em regras.
+- **Com alguém menor de 18 anos** (personagem ou perfil), nada disso entra: só a
+  trava de idade.
+
+O código fica em `intimacyRule` e `romanceHeat`, em `src/ai/prompt.ts`.
+
+## 13. A abertura e o recomeço (1.5.0)
+
+A primeira mensagem é uma cena: narração entre asteriscos com o mundo, quem você
+é ali e a fama do personagem, depois ele agindo e falando, com um sinal do que
+sente. Desde a 1.5.3, enquanto a abertura está entre as últimas 30 mensagens, os
+parágrafos de narração vão para a IA num bloco à parte ("Como a história começou")
+e só a cena conta como a fala dela, para ela não aprender a escrever como narrador
+(`splitOpening` em `src/ai/prompt.ts`). O "Gerar" do editor pede isso. Quem você é na história também mora na
+descrição e no cartão, porque a abertura sai das últimas 30 mensagens.
+
+Os personagens do catálogo criados antes da 1.5.0 recebem os textos novos uma vez
+(`catalogo-textos-1.5` em `ajustes`): só o campo que ainda está igual ao da
+versão antiga muda, e só a conversa que ainda tem apenas a abertura antiga ganha a
+nova.
+
+"Recomeçar a história" apaga as conversas e a memória daquele personagem e abre
+uma conversa nova com a abertura. As pessoas ao redor são inventadas de novo.
+
+## 14. Gêneros e o fundo da cena (1.6.0)
+
+**Gênero.** Cada personagem pode ter até 3 gêneros (`src/servicos/genres.ts`). Cada
+um tem uma regra forte que vai para a IA num bloco próprio ("O gênero da história",
+que manda acima da ficha e do tipo de cena) e uma frase curta no lembrete colado na
+sua última fala, onde a IA presta mais atenção. Comédia nunca fica triste nem
+medonha; terror nunca faz piada. Com mais de um gênero, a IA mistura. Desde a
+1.9.0 são 22: os 12 primeiros e mais cyberpunk, steampunk, isekai, máfia e crime,
+realeza e intriga, piratas e mar, faroeste, esporte, trabalho e mitologia. Os de
+mundo sem celular (`NO_PHONE_GENRES`) começam com as mensagens de celular desligadas.
+
+**Sortear nome.** O botão "Sortear" ao lado do nome, no editor, tira um nome e um
+sobrenome de listas locais (`src/servicos/names.ts`): sem chave, sem gasto, na hora.
+O estilo (moderno, fantasia, futurista, de época, japonês) segue os gêneros da ficha
+até a pessoa escolher outro, e o campo Gênero (feminino, masculino, ela, ele...)
+escolhe a lista; sem gênero reconhecido, sai de qualquer uma.
+
+**Fundo da cena.** No bloco escondido, a IA marca também `ambiente` (quente, frio,
+natureza, água, neve, cidade, deserto, tecnologia, mágico), `luz` (dia,
+entardecer, noite), `tom` (calmo, romântico, íntimo, alegre, tenso, medo, triste,
+mistério) e `efeito` (nenhum, chuva, tempestade, neve, neblina, vaga-lumes, brasas,
+pétalas, poeira, estrelas). Palavra fora da lista é ignorada e a anterior continua,
+para o fundo não piscar. `src/servicos/backdrop.ts` traduz isso em cores (duas por lugar, espalhadas em
+manchas que derivam devagar desde a 1.6.1); sem tom marcado, vale o do gênero
+(terror = medo). Os efeitos são um canvas atrás das falas
+(`SceneEffects.svelte`), param com a aba escondida e não existem com "reduzir
+animações". Medido a 125 fps (o teto do painel) com o canvas em 2928 × 1440, nos 9
+efeitos.
+
+## 15. Animações (2.0.0)
+
+Só CSS e a troca de tela do próprio navegador (View Transitions), sem biblioteca.
+As curvas e o multiplicador `--desloc` ficam no topo do `src/app.css`: todo
+deslocamento e zoom é multiplicado por ele, que vale 0 com "reduzir animações" do
+sistema, então só os fades ficam. As entradas usam `backwards`, para nunca segurar
+o valor final por cima do hover.
+
+- **Troca de tela** (`src/estado/rota.svelte.ts`): a tela antiga some em 120 ms e a
+  nova entra subindo; o menu do lado não se mexe. O navegador só roda a troca no
+  quadro seguinte, então, se nenhum quadro vier (janela que não está desenhando),
+  a tela troca sozinha depois de 400 ms. A troca sempre lê o endereço na hora, para
+  um clique atrasado nunca trazer de volta uma tela antiga.
+- **Início:** o retrato do topo assenta e o texto entra linha a linha (o momento
+  caprichado); pôsteres levantam no mouse e o número do Top 10 acende.
+- **Chat:** sugestões em cascata, a mensagem de celular mais nova vibra uma vez, a
+  faixa do estágio brilha quando a relação sobe, o painel abre e fecha deslizando.
+- **Editor e Configurações:** a barra da etapa enche, o gênero escolhido dá um
+  pulinho, o dado gira no Sortear, e as opções liga/desliga são interruptores
+  deslizantes (estilo global em `.interruptor input[type='checkbox']`).
+- **Menu lateral e janelas:** o menu dobra deslizando e as janelas de confirmação
+  crescem um pouco do centro.
+
+Medido a 250 fps de mediana (o teto) em 3440 × 1440, com GPU, abrindo o Início,
+trocando de tela, mandando mensagem, dobrando os painéis e sorteando nome.
+
+## 16. Memória longa, cache, busca e linhas da história (3.0.0)
+
+Feito para conversas de 100 a 10.000 mensagens. Código em `src/servicos/chapters.ts`
+(capítulos), `src/servicos/recall.ts` (lembrança por assunto), `src/servicos/search.ts`
+(busca) e `src/dados/repositorio.ts` (linhas). Conferido com uma conversa falsa de
+10.000 mensagens: o chat abre em cerca de 0,3 s desenhando só as 80 últimas, a
+resposta simulada sai em 0,1 a 0,6 s, e os 249 capítulos, 31 partes e o resumo se
+montaram sozinhos.
+
+**As camadas da memória**, do mais detalhado ao mais resumido:
+
+- **A janela:** as últimas 20 a 60 mensagens vão palavra por palavra. Ela anda em
+  degraus de 40, nunca uma mensagem por vez, para o começo do pedido ficar igual
+  entre um degrau e outro (é isso que deixa o cache funcionar).
+- **Capítulos:** quando a janela passa de 60, as 40 mais antigas viram um capítulo:
+  a IA escreve título, resumo de 80 a 140 palavras, até 8 fatos que valem lembrar e
+  até 2 marcos (o que a história nunca pode contradizer, como o primeiro beijo).
+  Cena íntima entra só como "aconteceu", sem detalhe. Nos resumos os dois são
+  `{char}` e `{user}`, então trocar o nome da persona não estraga nada.
+- **Partes:** cada 8 capítulos (umas 320 mensagens) viram uma parte, resumida de novo.
+- **A história até aqui:** um texto de 250 a 450 palavras escrito a partir de todas
+  as partes, refeito quando fecha uma parte. Vai sempre no pedido.
+- **No pedido**, além da janela: a história até aqui, as 2 partes mais recentes, os
+  capítulos que ainda não viraram parte, os marcos (até 40) e os fatos sobre você.
+- **Lembrança por assunto:** a cada resposta, o app procura nos capítulos (título,
+  resumo, fatos e todas as mensagens que cada um guarda) o que tem a ver com a sua
+  fala e com a última dela, e manda até 3, com o trecho exato que bateu. A busca é
+  por palavras, no próprio aparelho, sem chamar IA: sem acento, sem maiúscula, e
+  "beijou", "beijo" e "beijos" se encontram.
+
+**Organização em segundo plano:** depois de cada resposta, e ao abrir o chat, o app
+escreve o que estiver atrasado, uma chamada por vez, do mais antigo para o mais novo.
+Conversa antiga ou importada vai sendo organizada assim. Falha para e espera 5
+minutos, sem repetir a cada mensagem; enquanto isso a janela sozinha segura a
+conversa. Custo estimado: cerca de US$ 0,0005 por capítulo no Haiku 5.5.
+
+**Editar o passado:** editar uma fala, voltar ou apagar mensagens apaga os capítulos
+que cobriam aquele trecho (e a parte e a história até aqui que dependem deles), e o
+organizador escreve de novo. Na aba "O que ela sabe", dá para ler e corrigir a
+história até aqui e cada capítulo; a correção da história é mantida quando ela for
+reescrita.
+
+**Cache do prompt** (só no Claude): o pedido vai em três partes, cada uma com um
+ponto de cache. 1) a parte fixa (ficha, voz, regras, formato), que só muda quando o
+estágio ou a fase mudam; 2) a memória longa, que muda quando fecha um capítulo ou
+entra um fato novo; 3) a conversa até a última fala dela. O que muda a cada turno vai
+no bloco "O MOMENTO", colado na sua última fala, depois do último ponto de cache.
+Leitura do cache custa um décimo do preço normal; o modo desenvolvedor mostra no
+console quantos tokens vieram do cache, e o medidor de gasto já desconta. O GPT
+reserva também aproveita, porque a OpenAI faz cache sozinha de começo de pedido que
+não muda. **Ainda não conferido com chave de verdade.**
+
+**Chat leve:** a tela desenha só as últimas 80 mensagens e carrega mais 60 quando
+você chega no topo, sem pular a posição. O Início lê só a última mensagem e conta as
+suas falas pelo índice do banco, sem ler a conversa inteira.
+
+**Busca:** a lupa no topo do chat procura na linha da história em uso. Todas as
+palavras precisam estar na mensagem, sem ligar para acento. Mostra as 60 mais
+recentes; tocar numa leva até ela, com as vizinhas em volta e um contorno aceso, e
+"Ir para as mais recentes" volta.
+
+**Linhas da história:** "Tentar diferente daqui" em qualquer mensagem (menos a
+última) abre uma linha nova que divide tudo até ali com a antiga, inclusive os
+capítulos e o estado escondido daquele ponto. Feito numa fala sua, a linha começa
+logo antes dela e o seu texto volta para o campo para ser reescrito. A antiga fica
+salva; o seletor de linhas (no "mais" do celular e no painel do computador) troca,
+renomeia e apaga. O que ela sabe de você é do personagem e vale em todas as linhas.
+"Recomeçar a história" continua apagando tudo, todas as linhas juntas.
+
+**Celular:** o topo do chat ficou com o nome, a lupa e o botão "mais" (⋯), que abre
+O que ela sabe, Editar, Linhas e Recomeçar. No computador o painel do lado já tem
+tudo isso.
+
+## 17. Tudo no aparelho: carteira, missões e IA local (6.0.0)
+
+Decisão dele em 27/11/2026: configurar conta, assinatura, pagamento e anúncio dava trabalho demais e
+tinha custo. Desde a 6.0.0 o app é grátis, sem conta, sem servidor e sem anúncio. A versão com tudo
+isso (4.0.0 a 5.1.0, com a seção 17 antiga e o guia de publicação, monetizacao.md) está no ramo `com-servidor` e
+na tag `v5.1.0-com-servidor`.
+
+**A IA.** Ou a chave própria (Anthropic ou OpenAI, direto do aparelho, como antes da 4.0.0), ou uma
+IA que roda no aparelho. A segunda é a "casa" `local` (`src/ai/local/`): o WebLLM 0.2.89 roda o
+modelo num Web Worker, pela placa de vídeo (WebGPU), e o modelo fica no cache do navegador depois de
+baixado. São quatro faixas, de 0,7 GB a 4,6 GB:
+
+| Faixa | Modelo | Para quê |
+|---|---|---|
+| Leve | Llama 3.2 1B | celular e placa fraca |
+| Pequena | Llama 3.2 3B | celular bom, computador sem placa dedicada |
+| Média | Gemma 4 E2B | placa de entrada, Mac |
+| Grande | Qwen3 8B (sem raciocínio) | placa dedicada de 8 GB ou mais |
+
+`recommendTier` escolhe a faixa pelo que o navegador conta da placa (fabricante, recurso
+`shader-f16`, tamanho de buffer, se é celular, memória). Nenhum navegador informa a memória de
+vídeo, então placa dedicada (NVIDIA, AMD, Intel Arc) recebe a Média como recomendada, e a Grande
+aparece com "Se a placa tiver 8 GB ou mais"; as outras maiores que a recomendada aparecem com "Pode
+não caber", e o que não cabe no espaço do navegador fica travado. Sem `shader-f16`, vai a versão
+f32. O contexto é de 8192 tokens; a resposta usa no máximo um quarto dele, as falas mais antigas
+saem quando não cabe, e o que ainda sobra é cortado pelo meio (`squeeze`), guardando o começo e o
+fim, onde estão as regras de segurança e as instruções de JSON. Carregar, gerar e apagar passam por
+uma fila só: o "Parar" do WebLLM vale para o motor inteiro, então só para o pedido que está rodando.
+Com chave de reserva, o pedido com imagem (a checagem de foto) vai direto para ela, porque o modelo
+do aparelho não vê imagem.
+
+O modelo do aparelho recebe o **prompt enxuto** (`montarSistemaCompacto`): ficha ou resumo, exemplos
+de fala, quem é a pessoa, o que a IA sabe dela, a cena de abertura e umas poucas regras, inclusive
+as de segurança (sem cena explícita, trava de idade), sem os blocos escondidos de estado e de
+sugestões. No primeiro teste, com o prompt completo (uns 3.700 tokens), o Llama 1B recusou e se
+repetiu; com o enxuto, ficou no personagem. Com o modelo carregado numa placa de vídeo dedicada, a resposta do 1B saiu
+em 1,5 segundo. A checagem de foto precisa de chave (o modelo local não vê imagem).
+
+**O service worker** apaga só os caches que começam com `pai3-`: os modelos ficam em caches do
+WebLLM (`webllm/...`), e apagar todos a cada atualização jogaria fora gigabytes que a pessoa baixou.
+
+**A carteira** (`src/economia/wallet.svelte.ts`, chave `pai3_carteira`): diamantes, itens, conquistas,
+missões do dia, bônus do dia, sequência e histórico, tudo no aparelho, contado quando uma resposta
+chega (`recordReply`) ou quando um personagem é salvo (`recordSheetSaved`). O dia é o do calendário do
+aparelho. Diamante só vem de conquista (paga uma vez), missão do dia (uma vez por dia cada) e bônus do
+dia (20, mais 5 por dia seguido, até 60); os prêmios das conquistas subiram umas três vezes. As
+missões: conversar 10 mensagens (25), 40 mensagens (45), dois personagens (25) e criar ou editar um
+personagem (20). "Elenco" só conta personagem com cinco respostas.
+
+**Apagar todos os dados** (`src/servicos/wipe.ts`, nas Configurações, com confirmação): apaga os
+modelos baixados, o banco do app (e qualquer outro banco do site), as chaves `pai3...` do
+`localStorage`, a sessão e os caches, e recarrega o app do zero.
+
+**Maior de 18** (6.1.0): a confirmação morava na conta. Agora `AgeGate.svelte` cobre o app inteiro
+(o resto fica `inert`, nem o teclado chega) até a pessoa dizer que tem 18 anos ou mais; a resposta
+fica em `pai3_maior_de_idade`, então o apagar tudo leva junto. Os termos e a privacidade abrem por
+cima da pergunta, e "Ainda não tenho 18" mantém o app fechado.
+
+## 18. Personagem que já existe (4.2.0)
+
+No começo de "Novo personagem" (`src/telas/Editor.svelte`, só ao criar), a pessoa escreve quem
+é ("Makima, de Chainsaw Man"), escolhe a relação (romance, amizade e aventura, nenhuma) e pode
+dizer como quer a história ("como colega de faculdade"). Uma chamada só (`src/servicos/canon.ts`,
+`createFromCanon`, teto de 3.200 tokens de saída) devolve a ficha inteira em JSON: obra, nome,
+papel, idade, gênero, até 3 gêneros da lista do app, descrição, personalidade, aparência,
+exemplos de fala, primeira mensagem, lore e objetivo, no mesmo formato dos campos gerados um a
+um (`GUIA_DE_CAMPO`). A ficha entra por cima da atual (a foto e as opções ficam; resumo, tópicos,
+rituais, arco e fases antigos saem, porque descreviam outro), passa pela moderação de palavras
+e o editor pula para "Revisar", com um aviso e o botão "Desfazer". O pacote de criação (resumo,
+tópicos de lore, rituais, arco) roda ao salvar, como em qualquer personagem.
+
+**Sonnet nesta chamada (4.3.0).** `canonModel` usa o `claude-sonnet-5-5` pelo servidor do P.AI
+ou com a chave da Anthropic da pessoa (só com chave da OpenAI, vale o modelo escolhido). A
+chamada vai marcada como `x-pai-kind: create`, e o servidor só libera o Sonnet para esse tipo
+(conversa e bastidores são forçados para o Haiku, mesmo que o pedido diga Sonnet); conta como
+bastidor no limite do dia, com o preço do Sonnet no custo. Motivo: no teste com a chave real
+(24/11/2026) o Haiku errou a personalidade e o cabelo da Yor e deu 14 anos à Tatsumaki (tem 28);
+o Sonnet acertou os três, em uns 21 s e US$ 0,027 por personagem.
+
+**O pedido manda no cenário (4.2.2).** A IA escreve primeiro o campo `cenario` (onde e quando
+a história se passa) e o resto da ficha acontece nele. Com pedido de outro mundo ("na faculdade,
+fora do universo dela, mas com os poderes"), descrição, abertura, lore e objetivo se passam no
+cenário novo e do mundo original só vem o que a pessoa mandou manter; os gêneros seguem o
+cenário, não a obra. Sem pedido, é o mundo da obra. O aviso do editor mostra o cenário. Antes da
+4.2.2 a lore voltava para o mundo original (o prompt mandava usar "o mundo e os acontecimentos
+da obra" e tratava o pedido só como dado); conferido com o Haiku 5.5 pelo `claude -p`, o mesmo
+pedido saía no mundo da obra com o prompt antigo e na faculdade com o novo.
+
+Regras que não se dobram, no prompt e no código:
+- **idade da obra:** personagem menor na obra fica menor, mesmo que o pedido peça versão adulta;
+  adulto na obra fica adulto, mesmo que pareça jovem (o modelo pode lembrar errado: no teste, o
+  Haiku deu 14 anos à Tatsumaki, que tem 28; o erro cai para o lado seguro e a pessoa corrige
+  a idade no editor);
+  adolescente ou estudante do ensino médio sem idade dita recebe a idade que a obra sugere (idade
+  vazia desligaria a trava de idade). Menor com romance pedido vira `ficcao` e perde o objetivo
+  de romance, e a tela explica;
+- **a trava de idade é do código (4.2.3):** a IA informa a idade NA OBRA (`idadeNaObra`) e a
+  idade na história; obra menor de 18 com ficha mais velha é recusada pelo `readCanonSheet`, sem
+  aplicar nada. Motivo: no teste com a chave real (24/11/2026), "versão adulta" no pedido fez o
+  Haiku 5.5 devolver um Shinji de 24 anos; a instrução sozinha não segura. Pedido que as regras
+  não deixam vira ficha dentro das regras com `aviso`, e `{"conhecido": false}` fica só para
+  personagem que a IA não conhece;
+- **pessoa real:** a IA responde `{"real": true}` e o app recusa;
+- **não conhece com segurança:** a IA responde `{"conhecido": false}` com o motivo, em vez de
+  inventar;
+- exemplos de fala e abertura são texto novo na voz do personagem, nunca falas copiadas da obra.
+
+Desde a 4.4.1 o "Do seu jeito" aceita até 2000 caracteres (`MAX_TWIST`, era 300). Pedido de até
+400 caracteres é repetido no lembrete do fim do prompt; mais longo que isso, o lembrete só aponta
+para ele, para não mandar o mesmo texto duas vezes.
+
+Desde a 4.5.0 a ficha de um cenário fora da obra é escrita de dentro dele: o prompt proíbe "fora do
+universo de...", "universo alternativo", "AU" e o nome da obra fora do campo `cenario`, e
+`withoutUniverseNotes` (em `canon.ts`) ainda tira as formas que escapam (entre parênteses, entre
+vírgulas e no começo da frase) de todos os campos de texto. O `(pensamento)` do personagem não é
+tocado: só sai o parêntese que fala de universo alternativo ou original.
+
+O editor ganhou o botão **Acrescentar** (`CampoComIA.svelte`, modo `acrescentar` em `campos.ts`): uma
+caixinha pergunta o que acrescentar, o pedido vai entre `<pedido>` (até 500 letras) e a IA devolve o
+campo inteiro, com o texto atual quase igual e o detalhe encaixado, dentro do limite do campo
+(`LIMITE_DE_CAMPO`). Em branco, ela inventa um detalhe que ainda não está na ficha. A resposta ganha
+espaço para o texto atual (`maxTokens` cresce com ele). Só aparece em campo grande e com texto.
+
+O **Alterar** (4.6.0, modo `alterar`) usa a mesma caixinha, mas o pedido é obrigatório: a IA aplica a
+mudança e ajusta todo o resto do campo para ficar coerente (fatos, nomes, pronomes, falas), sem
+deixar resto da versão antiga, e mantém igual o que não tem a ver com ela. Sem pedido, cai no
+aprimorar comum (a tela não deixa mandar vazio). A mudança vale só para aquele campo: se ela
+contradiz outro campo, a pessoa altera o outro também, ou usa o "Alterar o personagem todo".
+
+**Alterar o personagem todo** (4.7.0, `src/servicos/alterAll.ts` e `ChangeEverything.svelte`, no topo
+do editor quando a ficha tem descrição ou personalidade): uma chamada com a ficha inteira como dado
+(inclusive rituais, passos e fases, que `fichaComoDados` não leva) e o pedido entre `<pedido>`. A IA
+devolve só os campos que mudaram, cada um inteiro, mais um resumo e um aviso. O app aplica dentro dos
+limites de cada campo, nunca apaga nome, descrição ou personalidade, recusa a resposta se a idade
+cruzar os 18 (em qualquer direção) ou se a moderação barrar, e limpa o que dependia dos textos velhos:
+o resumo (refeito ao salvar), os tópicos de lore se a lore mudou e os passos se o objetivo mudou sem
+passos novos. "Desfazer" volta à ficha de antes da primeira alteração não salva.
+
+**Gênero de quem conversa nas fichas** (4.7.0, `src/servicos/userGender.ts`): todos os geradores levam
+`USER_GENDER_RULE`, com exemplos do que não fazer. `findUserGenderSlips` acha as frases em que `{user}`
+(ou o "você" das falas) ganha gênero: adjetivo ou particípio depois de verbo de ligação ("foi
+colocado", "tá cansada"), "um/uma" antes de papel, aposto ("{user}, o vizinho") e particípio solto
+("sentado na pedra, {user}"). `repairUserGender` manda só essas frases, com o trecho marcado, numa
+chamada pequena no modelo da conversa; sem deslize não chama nada, e em erro devolve o texto como
+estava. No teste real, o Sonnet ainda escorregava às vezes ("você tá atrasado", "{user} é sincero"),
+e o conserto trocou por "você tá chegando tarde" e "{user} fala com sinceridade".
+
+### O resumo e a tela de criação (4.8.0)
+
+O resumo (`cartao`) é o que o chat lê no lugar da ficha (`QUEM VOCÊ É` em `prompt.ts`), então
+desde a 4.8.0 ele acompanha o tamanho da ficha: `summaryWords` (em `criacao.ts`) conta as palavras
+de tudo o que está escrito (descrição, personalidade, aparência, falas, abertura, objetivo, lore,
+fases e rituais) e pede 3/4 disso, entre 150 e 1100 palavras. O teto do texto guardado subiu para
+8000 letras e o de saída da chamada cresce junto. Na revisão sobrou só a caixa "Criar o resumo"
+(`resumo` em `salvarFicha`: marcada refaz mesmo um resumo em dia; desmarcada nunca pede um, e um
+resumo velho cai para o chat ler os campos). Enquanto a IA escreve, `packageProgress` lê o JSON que
+chega por streaming (qual parte está sendo escrita e quanto dela já chegou, nunca 100% antes do fim)
+e o `CreatingScreen.svelte` mostra o círculo, a parte e as últimas palavras do resumo.
+
+Desde a 4.9.0, quando o salvar escreveu um resumo novo, a tela não fecha sozinha: passa para a
+etapa "pronto" com o resumo num campo de texto. O editor guarda em `review` o texto da IA, o texto
+editado e o que o salvar faria em seguida (abrir o chat, voltar ou mostrar o que faltou); ao
+confirmar, um texto mudado passa pela moderação e é gravado no personagem já salvo. A tela tem
+brilho (gradiente que respira) e 26 faíscas em CSS que saem do anel; medido no Edge sem janela, em
+3440 x 1440 e em 390 x 844: 250 fps de mediana, pior 5% dos quadros em 4,1 ms.
+
+### Exemplos de fala feitos pela IA (5.0.0)
+
+Os exemplos de fala saíram da etapa "Quem é" e funcionam como o resumo: na revisão, a caixa "Criar os
+exemplos de fala com a IA" (`falas` em `salvarFicha`, marcada por padrão quando a ficha não tem
+exemplos) pede ao pacote de criação a lista `falas`, escrita logo depois do `cartao` e a partir dele
+(sem resumo novo, a partir do resumo que já está na ficha). São `SPEECH_COUNT` (10) exemplos de 1 a 3
+frases, em situações diferentes, com a ação sempre em primeira pessoa (no primeiro teste real a IA
+escreveu quase todas em terceira, e o pedido ganhou o exemplo do certo e do errado). Viram um por
+parágrafo em `exemplosDeFala`, sem travessão e com o conserto de gênero. Desmarcada, aparece o campo
+"Exemplos de fala (opcional)". O chat já mandava os exemplos em toda mensagem, no bloco `COMO VOCÊ
+FALA` da parte fixa do prompt (que fica no cache), mesmo com resumo; isso não mudou. No fim da
+criação, a tela mostra os exemplos junto do resumo para editar.
+
+Desde a 5.1.0 os dois campos da tela final são `CampoComIA` com "Acrescentar" e "Alterar" (o resumo
+virou um `CampoGeravel`, `cartao`, só para esses dois modos, com limite de 8000 letras), e o editor
+guarda o texto antes da última mudança da IA para o "Desfazer". O campo opcional de exemplos da
+revisão também usa os dois botões.
+
+### Sem travessão nas falas (4.8.0)
+
+Pedido dele: travessão (o traço comprido, nas duas larguras) é proibido no que o personagem fala. O prompt diz isso nas regras de
+conversa e no lembrete, com exemplo; os geradores de ficha também. O que escapa é limpo por
+`withoutDashes` (`src/ai/dashes.ts`): a fala que abre com travessão perde a marca, travessão no meio
+vira "...", faixa de números vira hífen. Passa na resposta guardada, nos balões (inclusive as
+mensagens antigas), no histórico que a IA relê e nas falas e na abertura da ficha. A fala de quem
+conversa fica como foi escrita.
+
+## 19. Gênero de quem conversa e narração em primeira pessoa (4.3.0)
+
+A persona ganhou `genero` (`masculino`, `feminino`, `neutro` ou vazio = não disse), escolhido em
+"Você" e nas boas-vindas. `regraDeGenero` (em `src/ai/prompt.ts`) vira uma linha no bloco "QUEM É"
+e outra no lembrete perto da última mensagem: masculino e feminino dizem as formas certas;
+neutro e vazio mandam evitar adjetivos, artigos e pronomes com gênero (sem a regra, o modelo
+chamava todo mundo de "marinheiro"). O próprio prompt deixou de chamar a pessoa de "ele" nos
+textos fixos. As fichas geradas (campos, pacote de criação e personagem que já existe) nunca
+marcam o gênero de `{user}`, porque o personagem serve para qualquer pessoa.
+
+As ações do personagem são sempre em primeira pessoa, com exemplo do que não fazer, no bloco de
+formato e no lembrete: no teste com a chave real o modelo misturava "arranca a moeda" (terceira)
+com "solto um suspiro" (primeira), provavelmente imitando a narração da abertura.
+
+## 20. Escrita casual e efeitos sonoros (4.4.0)
+
+Pedido dele: a IA estava "poética" demais. Três camadas cuidam disso:
+
+- **Prompt do chat** (`src/ai/prompt.ts`): o bloco de como conversar pede palavras do dia a dia e
+  frases curtas, e uma regra própria proíbe metáfora, comparação enfeitada, descrição de luz, vento,
+  cheiro ou silêncio para fazer clima, com um exemplo errado e um certo. O lembrete perto da última
+  mensagem (`ancora()`) repete o tom numa linha, porque é ali que o modelo presta mais atenção.
+- **Detector** (`src/servicos/qualidade.ts`): a categoria `poetico` pega os vícios mais comuns
+  (tempo que para, luz que banha, vento que sussurra, silêncio que pesa, sombras que dançam, olhos
+  feito o mar, coração que dança). Achou, o turno seguinte leva o aviso de estilo. Os padrões são
+  estreitos de propósito: "o tempo passou rápido" e "liga a luz" não contam.
+- **Geradores** (`campos.ts`, `criacao.ts`, `canon.ts`): todos levam a mesma regra de escrever
+  simples e casual; a abertura ficou mais curta (120 a 220 palavras) e com narração de quem resume a
+  situação.
+
+Teste com a chave real (Haiku, mesma conversa antes e depois): antes saíam frases como "como quem
+prende a respiração" e vapor "morno e preguiçoso"; depois, "Tá, respira. Sou real sim". A abertura
+de personagem que já existe, no Sonnet, saiu em narração simples.
+
+Os sons (`src/servicos/sounds.ts`) são sintetizados na hora pelo Web Audio (sem arquivo de áudio):
+envio, resposta, mensagem de celular (vibração), conquista, diamantes e erro. São curtos (menos de
+meio segundo) e baixos, seguem o interruptor `sons` das configurações (ligado por padrão) e não
+tocam com a página escondida. O contexto de áudio só nasce no primeiro som, depois de um toque da
+pessoa, como o navegador exige.
+
+## 21. Onde ficam as coisas
+
+- Conversas, personagens, memória e persona: no banco do navegador (IndexedDB),
+  só neste aparelho.
+- Chaves de API e configurações: no `localStorage`, só neste aparelho. Nunca
+  entram em arquivo, em log nem em backup.
+- Diamantes, itens, conquistas e missões (desde a 6.0.0): no `localStorage` (`pai3_carteira`), só
+  neste aparelho. Da 4.0.0 à 5.1.0 moravam no servidor (ramo `com-servidor`).
+- IAs baixadas: no cache do navegador (`webllm/...`).
+- No app de janela (6.2.0), tudo isso fica na pasta de dados do Electron, `%APPDATA%\P.AI 3`,
+  separada da do navegador.
+
+## 22. App de janela no PC (6.2.0)
+
+O P.AI 3 também roda como programa de Windows, em Electron, com o mesmo código do site. Molde do
+P.AI 1, sem a tranca por senha que ele tem.
+
+- **Como a janela recebe o app** (`electron/main.mjs`, `electron/static-server.mjs`): um servidor
+  só em `127.0.0.1:8093` entrega a pasta `dist/` (o build). Precisa ser uma origem http segura
+  porque IndexedDB, Cache API (os modelos da IA local) e WebGPU querem isso, e a porta é **fixa**:
+  porta nova seria origem nova, com o app vazio. Se a 8093 estiver ocupada, o app avisa e não abre
+  em outra. Só a janela entra: o Electron põe o cabeçalho `X-Pai3-Token` (novo a cada abertura) em
+  todo pedido dela, inclusive do worker da IA local; quem abre a porta num navegador leva 403.
+- **Dados**: `%APPDATA%\P.AI 3` (o `userData` é fixado no código, igual para o atalho e para o
+  `npm run app`). O app de janela começa vazio; o caminho do navegador para ele é o backup.
+- **Service worker**: não registra dentro do app (`desktopApp()` em `src/servicos/desktop.ts`), senão
+  uma cópia guardada esconderia a versão recém-instalada. O servidor manda tudo com `no-store`.
+- **Janela**: lembra tamanho e posição (`window-position.mjs`, copiado do P.AI 1: posição que caiu
+  fora das telas volta para o centro), link para fora abre no navegador, F5, F11 e zoom com Ctrl.
+- **Instalação** (`instalar.bat` chama `instalador/instalar.ps1`): roda `npm run pacote`, baixa o
+  Electron oficial da versão de `versaoElectron` no `package.json` (ou pega o do cache do npm),
+  confere pelo SHASUMS256 da release do Electron, e monta em `%LOCALAPPDATA%\P.AI 3`: `electron/`,
+  `inicio/` (o inicializador, que a atualização nunca troca), `app/` (a versão em uso),
+  `estado.json` e o ícone. O atalho **P.AI 3** do menu Iniciar abre `electron.exe` apontando para
+  `inicio/`.
+- **Atualização** (`electron/updater.mjs`, cartão `DesktopUpdate.svelte` nas Configurações): lê a
+  release mais nova de `SliestRaptor/persona-ai-3`, mostra as notas, baixa
+  `persona-ai-3-<versão>.zip`, confere o SHA-256 (o do GitHub ou o `.sha256`), confere nome,
+  versão, arquivos obrigatórios e a versão do Electron, e grava em `nova/`. Ao reabrir, o
+  inicializador (`instalador/inicio/inicio.js` e `swap.js`, copiado do P.AI 1) põe a nova em `app/`,
+  guarda a anterior em `anterior/` e espera 45 s o app dizer que abriu (`pai3:abriu`); se ela não
+  abrir ou quebrar antes (`pai3:falhou`), a anterior volta e a quebrada vai para `recusada/`.
+  Rodando da pasta do projeto, o botão só mostra a versão nova e manda usar o git.
+- **Token do GitHub**: o repositório é privado, então o botão pede um token só de leitura. Quem
+  guarda é o processo principal, cifrado pelo Windows (`safeStorage`) em `github-token.bin` na pasta
+  de dados; a janela nunca vê o token, só se ele existe. Antes de guardar, o app confere se o token
+  enxerga o repositório.
+- **Publicar** (decisão do dono do repositório, nenhum agente roda): `ferramentas\publicar-versao.ps1` confere
+  que o topo do CHANGELOG é a versão do `package.json`, que está tudo commitado e enviado, monta o
+  pacote (`ferramentas/empacotar.mjs`: `dist/`, `electron/`, `instalador/`, `icone/`,
+  `package.json`, `CHANGELOG.md` e `LICENSE`) e cria a release com o `.zip`, o `.sha256` e as notas
+  da versão.
+- **Ícone** (`icone/icone.ico` e `icone.png`): o mesmo anel coral com o ponto verde do ícone do
+  site, com um balão no meio.
+- **Configurações no PC**: as seções ficam em colunas, e as colunas moram num elemento por dentro
+  da caixa que rola (`.colunas` dentro de `.conteudo`). Com as colunas direto na caixa de altura
+  limitada, o conteúdo vazava para o lado em colunas extras (2.968 px medidos na 6.2.0). As seções
+  que são componentes próprios (IA no aparelho, atualização) ganham o cartão por `:global`.
+- **Testes** (`tests/desktop.test.mjs`, entram no `npm test`): servidor com token, Host e caminhos
+  proibidos; atualizador contra um GitHub de mentira (token, pacote adulterado, de outro app, de
+  outra versão, incompleto); troca e volta atrás; e a janela de verdade (WebGPU, IndexedDB, Cache
+  API, sem service worker, sem erro no console), a porta ocupada e uma instalação de mentira em que
+  a versão nova entra e uma quebrada volta atrás. Os de janela pulam sem o Electron ou sem o build.
