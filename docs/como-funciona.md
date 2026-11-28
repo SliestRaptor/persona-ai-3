@@ -732,3 +732,23 @@ Os personagens leem em voz alta o que falam. A escolha do motor e o porquê est�
   conversa para a voz.
 - **Testes:** `voice.test.ts` (o que é lido, a voz de cada um, o corte do texto, a instrução da
   OpenAI e o nome do cache). O motor local foi testado na janela do app com o download de verdade.
+
+## 26. Regerar com opções e fala automática no topo (6.7.0)
+
+- **Regerar com opções:** o "Regerar" da última resposta abre um painel com cinco jeitos
+  (`RedoKind`): `outra` (o regerar de antes), `curta` e `longa` (trocam o `tamanho` só desta
+  chamada, então o limite de tokens muda junto, e pedem a nova versão mais curta ou mais longa que a
+  anterior), `emocao` (mais emoção, mostrada no corpo e na voz, sem dar nome à emoção) e
+  `personalizada` (o pedido da pessoa, até 300 letras, sem aspas duplas para não fechar a instrução,
+  e com o lembrete de não quebrar as regras da história nem falar por {user}). O pedido entra no
+  `extra` da resposta, junto da Direção da fala e do "escreva bem diferente da anterior"
+  (`redoInstruction` em `src/servicos/conversa.ts`).
+- **Voltar à original:** as versões continuam em `variantes`, com a primeira no índice 0;
+  "Voltar à original" chama `escolherVersao(m, 0)`. As setas ‹ › seguem passando por todas.
+  Limite que já existia: o índice da versão mostrada é achado pelo texto (`lastIndexOf`), então duas
+  versões com o mesmo texto (só acontece com a IA simulada) parecem a mesma.
+- **Fala automática no topo:** o alto-falante da barra de cima da conversa liga e desliga
+  `config.vozAuto` (o mesmo "Ler as respostas sozinho" das Configurações); se a voz estava desligada,
+  ligar escolhe a do aparelho. Erro da voz aparece na conversa, com atalho para as Configurações.
+- **Testes:** `src/servicos/redo.test.ts` (cada opção, o limite do pedido, o tamanho só daquela
+  versão e a volta à original).

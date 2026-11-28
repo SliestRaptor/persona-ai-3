@@ -31,7 +31,7 @@
     type StoryLine,
   } from '../dados/repositorio';
   import { completarPersona, type Conversa, type Mensagem, type Persona, type Personagem } from '../dados/tipos';
-  import { config, iaPronta, opcoesDeIA } from '../estado/config.svelte';
+  import { config, iaPronta, opcoesDeIA, salvarConfig } from '../estado/config.svelte';
   import { finishText } from '../servicos/autocorrect';
   import { speak, stopVoice, voice } from '../ai/voice/voice.svelte';
   import { autocorrect } from '../servicos/autocorrectDom';
@@ -52,7 +52,10 @@
     tomarIniciativa,
     voltarUmaMensagem,
     type PedidoDeResposta,
+    type RedoKind,
+    type RedoStyle,
     type Resposta,
+    MAX_REDO_REQUEST,
   } from '../servicos/conversa';
   import { copiarTexto } from '../servicos/copiar';
   import { acharDirecao, direcoesPermitidas } from '../servicos/direcao';
@@ -566,9 +569,47 @@
     avisarNota('Linha apagada.');
   }
 
-  function pedirRegerar() {
+  // 6.7.0: the redo choices (another version, shorter, longer, more feeling, the person's own way).
+  const REDO_CHOICES: { kind: RedoKind; label: string }[] = [
+    { kind: 'outra', label: 'Outra versão' },
+    { kind: 'curta', label: 'Mais curta' },
+    { kind: 'longa', label: 'Mais longa' },
+    { kind: 'emocao', label: 'Com mais emoção' },
+    { kind: 'personalizada', label: 'Do meu jeito...' },
+  ];
+  let redoOpen = $state(false);
+  let redoAsking = $state(false);
+  let redoText = $state('');
+
+  function pedirRegerar(style?: RedoStyle) {
     if (!regerarAgora) return;
-    void executar((p) => regerar(p));
+    redoOpen = false;
+    redoAsking = false;
+    redoText = '';
+    void executar((p) => regerar(p, {}, style));
+  }
+
+  function escolherRegerar(kind: RedoKind) {
+    if (kind === 'personalizada') {
+      redoAsking = true;
+      return;
+    }
+    pedirRegerar({ kind });
+  }
+
+  /** 6.7.0: back to the first version, the one that came before any redo. */
+  async function voltarAOriginal(m: Mensagem) {
+    if (!(m.variantes?.length)) return;
+    await escolherVersao(m, 0);
+    await recarregar();
+  }
+
+  /** 6.7.0: the speaker in the top bar turns reading the replies out loud on and off. */
+  function alternarVozAuto() {
+    config.vozAuto = !config.vozAuto;
+    if (config.vozAuto && config.voz === 'off') config.voz = 'local';
+    if (!config.vozAuto) stopVoice();
+    salvarConfig();
   }
 
   async function trocarVersao(m: Mensagem, passo: -1 | 1) {
@@ -623,6 +664,7 @@
         <button class="botao-icone dev" type="button" onclick={() => (devAberto = true)} aria-label="Ferramentas de desenvolvedor">dev</button>
       {/if}
       <!-- Search stays in the top bar on every screen size; the rest is in the "more" sheet (phone) or the side panel (wide screens). -->
+      <button class="botao-icone voz-auto" class:ligada={config.vozAuto && config.voz !== 'off'} type="button" onclick={alternarVozAuto} aria-pressed={config.vozAuto && config.voz !== 'off'} aria-label={config.vozAuto && config.voz !== 'off' ? 'Parar de falar as respostas sozinho' : 'Falar as respostas sozinho'} title={config.vozAuto && config.voz !== 'off' ? 'Falando as respostas sozinho (toque para desligar)' : 'Falar as respostas sozinho'}><Icone nome="falar" /></button>
       <button class="botao-icone" data-tour="buscar" type="button" onclick={abrirBusca} aria-label="Procurar na conversa" title="Procurar na conversa" disabled={!carregou}><Icone nome="lupa" /></button>
       <span class="acoes-do-topo">
         <button class="botao-icone" data-tour="mais" class:novo={memoriaNova} type="button" onclick={() => { void carregarLinhas(); menuAberto = true; }} aria-label="Mais opções" title="Mais opções"><Icone nome="pontos" /></button>
@@ -733,9 +775,12 @@
                   <span>{atual + 1}/{lista.length}</span>
                   <button class="acao" type="button" onclick={() => trocarVersao(m, 1)} disabled={atual >= lista.length - 1} aria-label="Próxima versão">›</button>
                 </span>
+                {#if atual > 0}
+                  <button class="acao" type="button" onclick={() => voltarAOriginal(m)} disabled={gerando}>Voltar à original</button>
+                {/if}
               {/if}
               {#if ehUltima && m.papel === 'personagem' && regerarAgora}
-                <button class="acao" type="button" onclick={pedirRegerar}><Icone nome="tentar" tamanho={16} /> Regerar</button>
+                <button class="acao" class:principal={redoOpen} type="button" aria-expanded={redoOpen} aria-controls="regerar-opcoes" onclick={() => { redoOpen = !redoOpen; redoAsking = false; }}><Icone nome="tentar" tamanho={16} /> Regerar</button>
               {/if}
               {#if aberta}
                 {#if m.papel === 'personagem' && config.voz !== 'off'}
@@ -757,6 +802,33 @@
                 {/if}
               {/if}
             </div>
+            {#if redoOpen && ehUltima && m.papel === 'personagem' && regerarAgora}
+              <div class="regerar-opcoes" id="regerar-opcoes">
+                {#if !redoAsking}
+                  <p class="regerar-titulo">Como você quer a nova versão? A de agora fica guardada.</p>
+                  <div class="acoes">
+                    {#each REDO_CHOICES as c (c.kind)}
+                      <button class="acao" type="button" onclick={() => escolherRegerar(c.kind)}>{c.label}</button>
+                    {/each}
+                  </div>
+                {:else}
+                  <form
+                    class="regerar-pedido"
+                    onsubmit={(e) => {
+                      e.preventDefault();
+                      if (redoText.trim()) pedirRegerar({ kind: 'personalizada', request: redoText });
+                    }}
+                  >
+                    <label class="regerar-titulo" for="regerar-texto">Do seu jeito: como deve ser a nova versão?</label>
+                    <input id="regerar-texto" class="ui-campo" type="text" bind:value={redoText} maxlength={MAX_REDO_REQUEST} placeholder="mais ciumenta, fala do passado dela, termina com uma pergunta..." autocomplete="off" />
+                    <div class="acoes">
+                      <button class="acao" type="button" onclick={() => (redoAsking = false)}>Voltar</button>
+                      <button class="acao principal" type="submit" disabled={!redoText.trim()}><Icone nome="tentar" tamanho={16} /> Regerar assim</button>
+                    </div>
+                  </form>
+                {/if}
+              </div>
+            {/if}
           {/if}
         {/if}
       </div>
@@ -791,6 +863,9 @@
 
     {#if aviso}
       <p class="aviso-troca">{aviso}</p>
+    {/if}
+    {#if voice.error}
+      <p class="aviso-troca" role="status">{voice.error} <a href="#/config">Abrir as configurações</a></p>
     {/if}
 
     {#if erro || pendente}
@@ -1338,6 +1413,33 @@
   }
 
   .acao.principal {
+    border-color: var(--acento);
+  }
+
+  /* 6.7.0: the redo choices, under the last reply. */
+  .regerar-opcoes {
+    display: grid;
+    gap: var(--e-2);
+    margin-top: var(--e-2);
+    padding: var(--e-3);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-card);
+    background: var(--superficie);
+  }
+
+  .regerar-titulo {
+    margin: 0;
+    color: var(--texto-2);
+    font-size: var(--t-pequeno);
+  }
+
+  .regerar-pedido {
+    display: grid;
+    gap: var(--e-2);
+  }
+
+  :global(.topo .botao-icone.voz-auto.ligada) {
+    color: var(--acento);
     border-color: var(--acento);
   }
 

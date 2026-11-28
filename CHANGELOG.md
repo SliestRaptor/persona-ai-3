@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.7.0 (28/11/2026)
+
+### Novo
+- **Fala automática na conversa:** um botão de alto-falante no topo da conversa liga e desliga a leitura das respostas em voz alta, sem precisar ir às Configurações. Aceso, cada resposta nova já sai falada.
+- **Regerar com opções:** o botão "Regerar" da última resposta agora pergunta como você quer a nova versão: outra versão, mais curta, mais longa, com mais emoção, ou do seu jeito (você escreve o que quer, como "mais ciumenta" ou "termina com uma pergunta").
+- **Voltar à original:** depois de regerar, um botão leva direto de volta à primeira versão da resposta. As setas ‹ › continuam passando por todas as versões.
+
+### Mudou
+- Se a voz não conseguir falar (por exemplo, sem a voz baixada), o aviso agora aparece na própria conversa, com um atalho para as Configurações.
+
 ## 6.6.0 (28/11/2026)
 
 ### Novo

@@ -393,6 +393,39 @@ export async function responder(p: PedidoDeResposta, dep: DependenciasDoChat = {
 const PEDIDO_DE_OUTRA_VERSAO = (comeco: string) =>
   `Esta é uma nova tentativa de responder à mesma fala. Escreva uma resposta bem diferente da anterior (outro gesto, outra abertura, outro rumo), que começava assim: "${comeco}".`;
 
+/**
+ * 6.7.0: how the new version should come out. "outra" is the plain redo of before; "curta" and
+ * "longa" also change the size the reply is asked for; "personalizada" carries the person's own words.
+ */
+export type RedoKind = 'outra' | 'curta' | 'longa' | 'emocao' | 'personalizada';
+export interface RedoStyle {
+  kind: RedoKind;
+  /** Only for "personalizada": what the person wants, in their own words. */
+  request?: string;
+}
+
+export const MAX_REDO_REQUEST = 300;
+
+/** The extra order for the new version (empty for the plain redo). */
+export function redoInstruction(style: RedoStyle | undefined): string {
+  switch (style?.kind) {
+    case 'curta':
+      return 'Desta vez, bem mais curta que a anterior: poucas frases, direto ao ponto, sem perder o jeito do personagem.';
+    case 'longa':
+      return 'Desta vez, mais longa e mais cheia que a anterior: mais ação, mais fala e mais detalhe da cena, sem enrolar nem repetir.';
+    case 'emocao':
+      return 'Desta vez, com mais emoção: mostre o que o personagem sente no corpo, na voz e no que ele faz, sem dizer o nome da emoção.';
+    case 'personalizada': {
+      const req = (style.request ?? '').replace(/["“”]/g, "'").replace(/\s+/g, ' ').trim().slice(0, MAX_REDO_REQUEST);
+      return req
+        ? `Para esta nova versão, a pessoa pediu (siga o pedido sem quebrar as regras da história, o jeito do personagem nem a regra de nunca falar ou agir por ${'{user}'}): "${req}".`
+        : '';
+    }
+    default:
+      return '';
+  }
+}
+
 /** Dá para regerar quando a última fala é da personagem e responde a uma fala do usuário. */
 export function podeRegerar(mensagens: Pick<Mensagem, 'papel' | 'iniciativa'>[]): boolean {
   const ultima = mensagens.at(-1);
@@ -403,7 +436,9 @@ export function podeRegerar(mensagens: Pick<Mensagem, 'papel' | 'iniciativa'>[])
  * Escreve outra versão da última resposta. A antiga fica em `variantes`; o estado volta
  * ao de antes dela e a nova versão aplica o seu. Se a IA falhar, nada muda.
  */
-export async function regerar(p: PedidoDeResposta, dep: DependenciasDoChat = {}): Promise<Resposta> {
+export async function regerar(p: PedidoDeResposta, dep: DependenciasDoChat = {}, style?: RedoStyle): Promise<Resposta> {
+  // 6.7.0: shorter or longer also changes the size the reply is asked for, only for this version.
+  if (style?.kind === 'curta' || style?.kind === 'longa') p = { ...p, opcoes: { ...p.opcoes, tamanho: style.kind } };
   const { conversaId } = exigirIds(p);
   const mensagens = await listarMensagens(conversaId);
   if (!podeRegerar(mensagens)) throw new Error('Só dá para regerar a resposta a uma fala sua.');
@@ -418,7 +453,7 @@ export async function regerar(p: PedidoDeResposta, dep: DependenciasDoChat = {})
     estadoBase: base,
     ausenciaMs: 0,
     // A Direção escolhida na fala do usuário vale também para a outra versão da resposta.
-    extra: [direcaoDaUltimaFala(mensagens, p.personagem, preparo.persona), PEDIDO_DE_OUTRA_VERSAO(antiga.texto.slice(0, 160))].filter(Boolean).join(' '),
+    extra: [direcaoDaUltimaFala(mensagens, p.personagem, preparo.persona), PEDIDO_DE_OUTRA_VERSAO(antiga.texto.slice(0, 160)), redoInstruction(style)].filter(Boolean).join(' '),
   });
 
   const { passo } = await guardarEstadoNovo(p, base, pronta, preparo, historico);
