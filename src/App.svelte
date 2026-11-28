@@ -14,6 +14,8 @@
   import Legal from './telas/Legal.svelte';
   import NovaConquista from './componentes/NovaConquista.svelte';
   import AgeGate from './componentes/AgeGate.svelte';
+  import Tour from './componentes/Tour.svelte';
+  import { closeTour, requestTour, tour } from './estado/tour.svelte';
   import { adultConfirmed, confirmAdult } from './estado/idade';
   import { applyLook, wallet } from './economia/wallet.svelte';
 
@@ -23,6 +25,12 @@
   // 6.1.0: the 18+ confirmation covers the app until it is given (the terms and privacy stay readable).
   let adult = $state(adultConfirmed());
   const gateOpen = $derived(!adult && rota.atual.tela !== 'termos' && rota.atual.tela !== 'privacidade');
+
+  // 6.4.0: each screen shows its guided tour the first time it opens (after the 18+ question).
+  $effect(() => {
+    const screen = rota.atual.tela;
+    if (!gateOpen) requestTour(screen);
+  });
 
   // The welcome steps are a full-screen moment of their own: no side navigation there.
   const withNav = $derived(rota.atual.tela !== 'bemvindo');
@@ -71,6 +79,12 @@
 </div>
 
 <NovaConquista />
+
+{#if tour.active && !gateOpen}
+  {#key tour.active}
+    <Tour id={tour.active} onClose={closeTour} />
+  {/key}
+{/if}
 
 {#if gateOpen}
   <AgeGate

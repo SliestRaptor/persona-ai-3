@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.4.0 (28/11/2026)
+
+### Novo
+- **Guia do app:** na primeira vez, um passeio pelas telas com a tela escurecida, um destaque no que importa e um balão explicando, com Voltar, Próximo e Pular. São três partes, cada uma aparece uma vez só: o início (escolher a IA, as histórias, criar personagem, diamantes, Você e Configurações), a primeira conversa (como escrever, Direção, sugestões, as opções de cada fala, procurar e mais opções) e a primeira criação de personagem (as etapas, personagem que já existe, os botões da IA e a revisão).
+- **Ver o guia de novo:** nas Configurações, o botão mostra o guia outra vez, a partir do início. "Apagar todos os dados" também faz o guia voltar.
+
+### Corrigido
+- Três avisos ainda falavam em "entrar na sua conta", que não existe desde a 6.0.0. Agora dizem para colocar a chave ou baixar uma IA grátis nas configurações.
+
 ## 6.3.1 (27/11/2026)
 
 ### Novo

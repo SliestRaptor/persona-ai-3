@@ -701,7 +701,7 @@
     </div>
   {:else}
     <div class="area">
-    <nav class="passos" aria-label="Etapas">
+    <nav class="passos" data-tour="etapas" aria-label="Etapas">
       <p class="passo-atual">Etapa {etapa + 1} de {ETAPAS.length}: <strong>{ETAPAS[etapa]}</strong></p>
       <div class="barra">
         {#each ETAPAS as nome, i (nome)}
@@ -798,7 +798,7 @@
       <!-- ===== 1. Básico ===== -->
       {#if etapa === 0}
         {#if !editando}
-          <section class="canon">
+          <section class="canon" data-tour="canon">
             <h2>Personagem que já existe</h2>
             <p class="ui-ajuda">De um anime, jogo, livro, filme ou série. A IA monta a ficha inteira com o que sabe da obra, e você confere antes de criar.</p>
             <label class="ui-rotulo" for="e-canon-quem">Quem é</label>
@@ -814,7 +814,7 @@
             <button class="ui-botao principal" type="button" onclick={createCanon} disabled={!temChave || !canonWho.trim() || ocupado}>
               <Icone nome="magia" tamanho={18} />{canonBusy ? 'Montando a ficha...' : 'Criar com IA'}
             </button>
-            {#if !temChave}<p class="ui-ajuda">Para usar a IA, entre na sua conta ou coloque a sua chave nas configurações.</p>{/if}
+            {#if !temChave}<p class="ui-ajuda">Para usar a IA, coloque a sua chave ou baixe uma IA grátis nas configurações.</p>{/if}
             {#if canonError}<p class="ui-erro" role="alert">{canonError}</p>{/if}
           </section>
           <p class="ou">ou crie do zero</p>
@@ -1163,7 +1163,7 @@
     <div class="rodape">
       <button class="ui-botao" type="button" onclick={() => irParaEtapa(etapa - 1)} disabled={etapa === 0}>Voltar</button>
       {#if etapa < ULTIMA}
-        <button class="ui-botao principal" type="button" onclick={() => irParaEtapa(etapa + 1)}>Continuar<Icone nome="direita" tamanho={18} /></button>
+        <button class="ui-botao principal" data-tour="continuar" type="button" onclick={() => irParaEtapa(etapa + 1)}>Continuar<Icone nome="direita" tamanho={18} /></button>
       {/if}
     </div>
     </div>

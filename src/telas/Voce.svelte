@@ -259,7 +259,7 @@
           <div class="linha">
             <button class="ui-botao" type="button" onclick={sugerirApelidos} disabled={gerando || !iaPronta()}><Icone nome="magia" tamanho={16} /> {gerando ? 'Pensando...' : 'Sugerir com IA'}</button>
           </div>
-          {#if !iaPronta()}<p class="ui-ajuda">Para pedir sugestões, entre na sua conta ou coloque a sua chave nas configurações.</p>{/if}
+          {#if !iaPronta()}<p class="ui-ajuda">Para pedir sugestões, coloque a sua chave ou baixe uma IA grátis nas configurações.</p>{/if}
           {#if erro}<p class="ui-erro">{erro}</p>{/if}
         </section>
       </div>

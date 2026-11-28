@@ -8,6 +8,7 @@
   import LocalAiPanel from '../componentes/LocalAiPanel.svelte';
   import DesktopUpdate from '../componentes/DesktopUpdate.svelte';
   import { desktopApp } from '../servicos/desktop';
+  import { restartTours } from '../estado/tour.svelte';
   import { findLocalModel, LOCAL_PREFIX } from '../ai/local/models';
   import { wipeEverything } from '../servicos/wipe';
   import Icone from '../componentes/Icone.svelte';
@@ -329,6 +330,12 @@
     {#if desktop}
       <DesktopUpdate bridge={desktop} />
     {/if}
+
+    <section class="bloco">
+      <h2>Guia do app</h2>
+      <p class="ajuda">O passeio pelas telas que aparece na primeira vez: o início, a primeira conversa e a criação de personagem.</p>
+      <button class="botao largo" type="button" onclick={restartTours}><Icone nome="restart" /> Ver o guia de novo</button>
+    </section>
 
     <section class="bloco">
       <button class="versao" type="button" onclick={tocarNaVersao}>P.AI 3, versão {__VERSAO__}</button>

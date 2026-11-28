@@ -653,3 +653,30 @@ P.AI 1, sem a tranca por senha que ele tem.
   outra versão, incompleto); troca e volta atrás; e a janela de verdade (WebGPU, IndexedDB, Cache
   API, sem service worker, sem erro no console), a porta ocupada e uma instalação de mentira em que
   a versão nova entra e uma quebrada volta atrás. Os de janela pulam sem o Electron ou sem o build.
+
+## 23. Guia do app (6.4.0)
+
+Na primeira vez, um passeio pelas telas, no molde do guia do Clave: a tela escurece, um destaque
+laranja cerca o elemento e um balão com seta explica, com Voltar, Próximo e Pular (Esc pula, as
+setas e o Enter andam, clicar fora vai para o próximo). O app por trás não responde enquanto o guia
+está aberto.
+
+- **Três partes** (`TOURS` em `src/servicos/tour.ts`): `inicio` na tela inicial, `chat` na primeira
+  conversa e `editor` no primeiro "Criar personagem". O do início vem sempre primeiro; os outros só
+  aparecem depois dele (`tourFor`). A tela pede o guia ao abrir (`requestTour` em
+  `src/estado/tour.svelte.ts`, chamado pelo `App.svelte`), espera 700 ms a tela terminar de desenhar
+  e só abre se a pessoa continua nela. Nunca abre com a pergunta dos 18 anos na frente, e as
+  boas-vindas não têm guia: quem passa por elas cai no início, e o guia começa ali.
+- **Alvos:** marcas `data-tour="..."` nos elementos (início, conversa, editor, menu lateral e o botão
+  Gerar do `CampoComIA`). Passo cujo alvo não está na tela (o menu lateral no celular, o aviso de
+  escolher a IA quando ela já está escolhida, as sugestões antes da primeira resposta) fica de fora
+  sem erro. Alvo maior que a tela (uma primeira mensagem longa) é cercado só na parte visível.
+- **Posição do balão** (`placeBalloon`): à direita do alvo; sem espaço, embaixo; sem espaço, em cima;
+  e nunca sai da tela. Ele se posiciona na hora e de novo no quadro seguinte, porque janela coberta
+  segura os quadros.
+- **Uma vez só:** os guias vistos ficam em `pai3_tours_vistos` no `localStorage` (o "Apagar todos os
+  dados" leva junto). "Ver o guia de novo", nas Configurações, limpa a lista e volta ao início.
+- **Fotos de teste do app de janela:** com `PAI3_TESTE` ligado, o `electron/main.mjs` desliga a
+  economia do Windows para janela coberta (`CalculateNativeWinOcclusion`) e o freio de segundo plano,
+  senão a janela de teste, coberta pelas outras, não redesenha e o print sai velho. O app normal não
+  muda.

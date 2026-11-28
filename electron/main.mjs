@@ -29,6 +29,10 @@ app.setAppUserModelId('com.persona-ai-3.app');
 // One data folder for both ways of opening (installed shortcut and `npm run app`): same origin, same data.
 app.setPath('userData', process.env.PAI3_DADOS || path.join(app.getPath('appData'), 'P.AI 3'));
 
+// Tests only: a test window is usually covered by other windows, and Windows then tells Chromium to stop
+// drawing it, so screenshots came out stale. The real app keeps the normal behavior.
+if (process.env.PAI3_TESTE) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
 const notFirst = !app.requestSingleInstanceLock();
 if (notFirst) app.quit();
 
@@ -127,6 +131,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       devTools: process.env.PAI3_DEVTOOLS === '1',
+      backgroundThrottling: !process.env.PAI3_TESTE,
     },
   });
   if (saved.maximizada) win.maximize();

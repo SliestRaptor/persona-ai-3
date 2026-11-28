@@ -115,6 +115,7 @@
       {#if aoGerar}
         <button
           class="gerar"
+          data-tour="gerar"
           type="button"
           disabled={!podeGerar || ocupado || gerando}
           title={podeGerar ? '' : 'Cole a chave de API nas configurações para usar a IA.'}

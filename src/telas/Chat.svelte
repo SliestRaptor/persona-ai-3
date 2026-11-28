@@ -609,9 +609,9 @@
         <button class="botao-icone dev" type="button" onclick={() => (devAberto = true)} aria-label="Ferramentas de desenvolvedor">dev</button>
       {/if}
       <!-- Search stays in the top bar on every screen size; the rest is in the "more" sheet (phone) or the side panel (wide screens). -->
-      <button class="botao-icone" type="button" onclick={abrirBusca} aria-label="Procurar na conversa" title="Procurar na conversa" disabled={!carregou}><Icone nome="lupa" /></button>
+      <button class="botao-icone" data-tour="buscar" type="button" onclick={abrirBusca} aria-label="Procurar na conversa" title="Procurar na conversa" disabled={!carregou}><Icone nome="lupa" /></button>
       <span class="acoes-do-topo">
-        <button class="botao-icone" class:novo={memoriaNova} type="button" onclick={() => { void carregarLinhas(); menuAberto = true; }} aria-label="Mais opções" title="Mais opções"><Icone nome="pontos" /></button>
+        <button class="botao-icone" data-tour="mais" class:novo={memoriaNova} type="button" onclick={() => { void carregarLinhas(); menuAberto = true; }} aria-label="Mais opções" title="Mais opções"><Icone nome="pontos" /></button>
       </span>
     {/snippet}
   </Topo>
@@ -689,7 +689,7 @@
             </div>
           </div>
         {:else}
-          <div class="grupo" role="button" tabindex="0" aria-label="Opções desta mensagem" aria-expanded={aberta} onclick={() => selecionar(m)} onkeydown={(e) => aoTeclarNaMensagem(e, m)}>
+          <div class="grupo" data-tour={m.papel !== 'usuario' && !visiveis.slice(0, j).some((x) => x.papel !== 'usuario') ? 'mensagem' : undefined} role="button" tabindex="0" aria-label="Opções desta mensagem" aria-expanded={aberta} onclick={() => selecionar(m)} onkeydown={(e) => aoTeclarNaMensagem(e, m)}>
             {#if m.papel === 'usuario'}
               <div class="balao usuario">
                 {#if m.direcao && acharDirecao(m.direcao)}<span class="rotulo-direcao">Direção: {acharDirecao(m.direcao)?.nome}</span>{/if}{@render falaDesenhada(nomeNaTela(m.texto))}
@@ -794,7 +794,7 @@
   {/if}
 
   {#if sugestoes.length}
-    <div class="sugestoes" aria-label="Sugestões do que dizer">
+    <div class="sugestoes" data-tour="sugestoes" aria-label="Sugestões do que dizer">
       {#each sugestoes as s}
         <button class="chip" type="button" onclick={() => enviar(s)}>{nomeNaTela(s)}</button>
       {/each}
@@ -815,9 +815,10 @@
       enviar(texto);
     }}
   >
-    <button class="direcao" type="button" onclick={() => (direcoesAberta = true)} aria-label="Direção: empurrar a história" disabled={!carregou || gerando}><Icone nome="magia" /></button>
+    <button class="direcao" data-tour="direcao" type="button" onclick={() => (direcoesAberta = true)} aria-label="Direção: empurrar a história" disabled={!carregou || gerando}><Icone nome="magia" /></button>
     <textarea
       class="campo"
+      data-tour="chat-texto"
       rows="1"
       placeholder={personagem ? `Escreva para ${personagem.nome}` : 'Escreva'}
       bind:value={texto}

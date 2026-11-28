@@ -72,7 +72,7 @@
       <ul class="menu">
         {#each MENU as item (item.href)}
           <li>
-            <a href={item.href} class:ativo={screen === item.tela} title={folded ? item.label : undefined} aria-label={folded ? item.label : undefined}>
+            <a href={item.href} data-tour={item.tela === 'voce' ? 'nav-voce' : undefined} class:ativo={screen === item.tela} title={folded ? item.label : undefined} aria-label={folded ? item.label : undefined}>
               <Icone nome={item.icon} />{#if !folded}<span>{item.label}</span>{#if item.tela === 'loja' && diamantes !== null}<span class="contador">{diamantes}</span>{/if}{/if}
             </a>
           </li>

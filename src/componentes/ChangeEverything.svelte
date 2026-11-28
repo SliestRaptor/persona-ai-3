@@ -57,7 +57,7 @@
       aria-expanded={open}
       aria-controls="alterar-tudo-caixa"
       disabled={blocked}
-      title={canUse ? '' : 'Para usar a IA, entre na sua conta ou coloque a sua chave nas configurações.'}
+      title={canUse ? '' : 'Para usar a IA, coloque a sua chave ou baixe uma IA grátis nas configurações.'}
       onclick={toggle}
     >
       <Icone nome="lapis" tamanho={16} />

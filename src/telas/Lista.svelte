@@ -240,18 +240,18 @@
       <h1 class="saudacao">{saudacao(new Date())}{nome ? `, ${nome}` : ''}</h1>
     {/snippet}
     {#snippet acoes()}
-      <a class="pilula-diamantes" href="#/loja" aria-label={`${wallet.diamonds} diamantes, abrir a loja`}><Icone nome="diamante" tamanho={16} />{wallet.diamonds}</a>
-      <a class="botao-icone" href="#/novo" aria-label="Criar personagem"><Icone nome="mais" /></a>
+      <a class="pilula-diamantes" data-tour="diamantes" href="#/loja" aria-label={`${wallet.diamonds} diamantes, abrir a loja`}><Icone nome="diamante" tamanho={16} />{wallet.diamonds}</a>
+      <a class="botao-icone" data-tour="criar" href="#/novo" aria-label="Criar personagem"><Icone nome="mais" /></a>
       {#if SO_GITHUB}
         <button class="botao-icone" type="button" aria-label="Importar personagem de um arquivo" onclick={() => entrada?.click()}><Icone nome="subir" /></button>
       {/if}
-      <a class="botao-icone" href="#/config" aria-label="Configurações"><Icone nome="ajustes" /></a>
+      <a class="botao-icone" data-tour="config" href="#/config" aria-label="Configurações"><Icone nome="ajustes" /></a>
     {/snippet}
   </Topo>
 
   <section class="conteudo">
     {#if !iaPronta()}
-      <a class="aviso" href="#/config">
+      <a class="aviso" data-tour="aviso-ia" href="#/config">
         <strong>Falta escolher a IA</strong>
         <span>Para conversar, cole a sua chave da Anthropic ou baixe uma IA grátis que roda no aparelho, nas configurações.</span>
       </a>
@@ -278,7 +278,7 @@
 
     {#if featured}
       {@const f = featured.p}
-      <a class="destaque" href={`#/chat/${f.id}`}>
+      <a class="destaque" data-tour="destaque" href={`#/chat/${f.id}`}>
         {#if f.avatar}
           <img class="destaque-fundo" src={f.avatar} alt="" aria-hidden="true" />
           <img class="destaque-retrato" src={f.avatar} alt={`Retrato de ${f.nome}`} />
@@ -320,7 +320,7 @@
 
     {#each blocks as b (b.id)}
       {#if b.kind === 'explore'}
-        <nav class="explorar" aria-label="Explorar por gênero">
+        <nav class="explorar" data-tour="explorar" aria-label="Explorar por gênero">
           <button class="chip-explorar surpresa" type="button" onclick={surprise}><Icone nome="magia" tamanho={16} /> Surpreenda-me</button>
           {#each b.genres as g (g.id)}
             <button class="chip-explorar" type="button" onclick={() => jumpTo(`g-${g.id}`)}>{g.name}<small>{g.count}</small></button>
