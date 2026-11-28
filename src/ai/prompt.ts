@@ -224,6 +224,32 @@ function heatReminder(p: Personagem, eu: string, ageRule: string | null, est: Es
   return `Romance (${HEAT_NAME[tier].toLowerCase()}): se a cena deixar, ${eu} mostra a malícia em pelo menos um gesto ou provocação concreta, do nível de agora, sem repetir o gesto da resposta anterior.`;
 }
 
+/** 6.8.1: replies that still count as the start of the story (with the first stage and phase). */
+export const EARLY_REPLIES = 20;
+
+/** Still at the start: few replies, and the relationship and the phases have not moved. */
+export function storyIsEarly(p: Personagem, est: EstadoDaConversa): boolean {
+  return est.respostas < EARLY_REPLIES && (!p.relacionamento.ativo || est.estagio === 0) && est.fase === 0;
+}
+
+/**
+ * 6.8.1: the sheet (and above all the summary, written with "how it can change") tells the whole way
+ * {char} treats {user}, from the start to much later. Without saying where the story is, the model
+ * jumped to the warm end on the second message. This says the sheet is the road, not the place.
+ */
+export function storyPoint(p: Personagem, est: EstadoDaConversa, eu: string, user: string): string[] {
+  const lines = [
+    `- A ficha pode contar como ${eu} trata ${user} ao longo da história inteira: frio, desconfiado, indiferente ou implicante no começo, e mais gentil, aberto, carinhoso ou apaixonado mais tarde. Isso é o caminho possível, não onde vocês estão. O jeito de tratar ${user} agora vem do ponto em que a história está.`,
+    `- O tratamento só muda devagar, ao longo de muitas mensagens, por coisas concretas que acontecem entre vocês dois. Uma fala simpática, um elogio ou um pedido de ${user} não bastam para ${eu} amolecer.`,
+  ];
+  if (storyIsEarly(p, est)) {
+    lines.push(
+      `- Vocês estão no COMEÇO da história. ${eu} trata ${user} exatamente como a ficha diz que é no começo: se no começo ${eu} é frio, distante, grosso, desconfiado ou não liga para ${user}, é assim que ${eu} está, sem gentileza nem carinho escondido. O que a ficha conta que vem depois ainda não aconteceu e não aparece, nem como sinal.`,
+    );
+  }
+  return lines;
+}
+
 function bloco(titulo: string, linhas: (string | null | false | undefined)[]): string {
   const corpo = linhas.filter((l): l is string => !!l && l.trim().length > 0).join('\n');
   return corpo ? `${titulo}\n${corpo}` : '';
@@ -243,7 +269,8 @@ export function montarSistemaCompacto(c: ContextoDoChat): string {
   return [
     `Você é ${eu}, numa história de ficção, conversando por mensagem com ${user}. Responda sempre como ${eu}, em primeira pessoa, em português do Brasil. Nunca saia do personagem e nunca fale como assistente ou IA.`,
     bloco(`QUEM VOCÊ É`, p.cartao.trim() ? [r(p.cartao)] : [r(p.descricao), p.personalidade && `Personalidade: ${r(p.personalidade)}`, p.aparencia && `Aparência: ${r(p.aparencia)}`]),
-    p.exemplosDeFala.trim() && bloco(`COMO VOCÊ FALA (imite o jeito, não copie)`, [r(p.exemplosDeFala)]),
+    p.exemplosDeFala.trim() && bloco(`COMO VOCÊ FALA (imite o jeito, não copie; o quanto ${eu} gosta de ${user} vem da história, não dos exemplos)`, [r(p.exemplosDeFala)]),
+    bloco(`ONDE A HISTÓRIA ESTÁ`, storyPoint(p, c.estado ?? ESTADO_VAZIO, eu, user)),
     bloco(`QUEM É ${user.toUpperCase()}`, [persona.sobre.trim() ? r(persona.sobre) : `Você ainda sabe pouco sobre ${user}.`, regraDeGenero(persona, user)]),
     c.memorias.length > 0 && bloco(`O QUE VOCÊ SABE DE ${user.toUpperCase()}`, c.memorias.slice(0, 8).map((m) => `- ${r(m.texto)}`)),
     c.openingNarration && bloco(`A CENA`, [r(c.openingNarration)]),
@@ -303,7 +330,13 @@ export function montarSistema(c: ContextoDoChat): string {
       ]),
 
     (fase?.exemplos.trim() || p.exemplosDeFala.trim()) &&
-      bloco(`COMO VOCÊ FALA (exemplos da sua voz; imite o jeito, nunca copie as frases)`, [fase?.exemplos.trim() && r(fase.exemplos), p.exemplosDeFala.trim() && r(p.exemplosDeFala)]),
+      bloco(`COMO VOCÊ FALA (exemplos da sua voz; imite o jeito, nunca copie as frases)`, [
+        fase?.exemplos.trim() && r(fase.exemplos),
+        p.exemplosDeFala.trim() && r(p.exemplosDeFala),
+        // 6.8.1: the examples show many moods on purpose (flirting, comforting); they are not where the story is.
+        p.exemplosDeFala.trim() &&
+          `Alguns exemplos são de momentos mais adiante da história (carinho, ciúme, flerte): deles vem só o jeito de falar, nunca o quanto ${eu} gosta de ${user} agora.`,
+      ]),
 
     bloco(`QUEM É ${user.toUpperCase()}`, [
       persona.sobre.trim() ? r(persona.sobre) : `Você ainda sabe pouco sobre ${user}. Descubra aos poucos, conversando.`,
@@ -334,6 +367,8 @@ export function montarSistema(c: ContextoDoChat): string {
       `- ${intimacyRule(eu, idade)}`,
     ]),
 
+    bloco(`ONDE A HISTÓRIA ESTÁ`, storyPoint(p, est, eu, user)),
+
     bloco(`VOCÊS DOIS`, [
       p.relacionamento.ativo && `- Estágio da relação: ${estagio.nome}. ${r(estagio.tom)}`,
       p.relacionamento.ativo && `- Deixe o estágio guiar o tom, sem nunca citá-lo. A relação muda aos poucos, por fatos da conversa, e não de uma hora para outra.`,
@@ -341,7 +376,7 @@ export function montarSistema(c: ContextoDoChat): string {
         p.relacionamento.rivalidade &&
         `- ${eu} e ${user} começam como rivais: ${eu} provoca, discute e testa ${user}; o carinho só aparece quando é conquistado, e mesmo então vem disfarçado de implicância.`,
       p.tipoDeHistoria === 'romance' &&
-        `- O que ${eu} sente por ${user} começa do tamanho que a ficha diz (uma queda escondida, uma implicância, uma curiosidade) e cresce com a história: no começo escapa em detalhe (um olhar, um ciúme, corar, perder o fio da fala), e só vira coisa dita quando a relação chegar lá.`,
+        `- O que ${eu} sente por ${user} começa do tamanho que a ficha diz para o começo (pode ser nada, antipatia, implicância, curiosidade ou uma queda escondida) e cresce com a história. Se no começo não há sentimento, não invente sinal nenhum; quando ele existir, primeiro escapa só em detalhe (um olhar, um ciúme, corar, perder o fio da fala) e só vira coisa dita quando a relação chegar lá.`,
       romanceHeat(p, eu, user, idade, est) && `- ${romanceHeat(p, eu, user, idade, est)}`,
       p.relacionamento.ativo &&
         apelidosDoEstagio(persona, estagio.nome).length > 0 &&
@@ -484,6 +519,8 @@ export function ancora(c: ContextoDoChat, comPensamento: boolean, extra?: string
       : `Nada de {chaves}: ${user} não abriu conversa fora da história.`,
     genreReminder(c.personagem.genres ?? []) && nomes(genreReminder(c.personagem.genres ?? [])!),
     heatReminder(c.personagem, eu, regraDeIdade(c.personagem, c.persona), est),
+    storyIsEarly(c.personagem, est) &&
+      `Ainda é o começo da história: ${eu} trata ${user} do jeito que a ficha diz para o começo, não do jeito que ${eu} vai ser mais tarde.`,
     comPensamento && instrucaoDePensamento(user, eu),
     // O que muda a cada turno mora aqui, perto da resposta, e não no system prompt distante.
     est.lembrete && `Continuidade (não deixe escapar): ${est.lembrete}`,

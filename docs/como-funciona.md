@@ -79,7 +79,8 @@ que o app lê e esconde. Dele saem:
 - **local e clima** da cena (a IA muda o clima sozinha quando a cena pede) e,
   se o personagem usa tempo da história, **hora e dia**;
 - **o relacionamento**: a IA só diz se a relação `subiu`, `desceu` ou ficou
-  `igual`, nunca um número. O app anda **no máximo um estágio por vez**. Os
+  `igual`, nunca um número. O app anda **no máximo um estágio por vez**, e desde
+  a 6.8.1 só sobe depois de pelo menos 6 respostas no estágio (descer, a qualquer hora). Os
   estágios de romance são Desconhecidos, Conhecidos, Amigos, Próximos,
   Apaixonados e Juntos; os de ficção, Estranhos, Conhecidos, Aliados, Amigos e
   Inseparáveis; com rivalidade, Inimigos, Rivais, Trégua, Atraídos e Juntos. O
@@ -782,3 +783,36 @@ Os personagens leem em voz alta o que falam. A escolha do motor e o porquê est�
   ligar escolhe a do aparelho. Erro da voz aparece na conversa, com atalho para as Configurações.
 - **Testes:** `src/servicos/redo.test.ts` (cada opção, o limite do pedido, o tamanho só daquela
   versão e a volta à original).
+
+## 27. Onde a história está (6.8.1)
+
+O bug: um personagem frio com {user} no começo, que só depois passa a tratar {user} bem, já tratava
+bem na segunda mensagem. Três coisas empurravam para o fim do caminho:
+
+- o **resumo** (que vai em toda resposta no lugar da ficha) era pedido com "o que sente por {user} no
+  começo e como isso pode mudar", então trazia o depois junto, sem marcar que era depois;
+- os **exemplos de fala** são feitos de propósito em vários humores (flertando, consolando, com
+  ciúme), e o modelo imitava o carinho deles;
+- o **estágio da relação** podia subir já na primeira resposta, e a segunda saía num estágio mais quente.
+
+O que mudou:
+
+- **Bloco "ONDE A HISTÓRIA ESTÁ"** no prompt (`storyPoint` em `src/ai/prompt.ts`), antes de "VOCÊS
+  DOIS", também no prompt enxuto da IA do aparelho: a ficha é o caminho possível, não onde vocês estão;
+  o tratamento só muda devagar, por fatos concretos, e uma fala simpática de {user} não basta. No
+  **começo** (`storyIsEarly`: menos de 20 respostas, primeiro estágio e primeira fase) ele diz com todas
+  as letras que o personagem está como a ficha diz para o começo, sem carinho escondido. O "começo" só
+  muda quando sai dessas condições, então o bloco fica estável e o cache do prompt continua valendo.
+- **Âncora** (o lembrete perto da última fala): no começo, uma linha repete que ainda é o começo.
+- **Exemplos de fala:** uma linha avisa que alguns são de momentos mais adiante, e que deles vem só o
+  jeito de falar.
+- **Regra de romance:** se no começo não há sentimento, não se inventa sinal nenhum (antes ela dizia
+  que o sentimento "escapa em detalhe" desde o começo).
+- **Estágio:** `MIN_REPLIES_PER_STAGE` (6) em `src/servicos/estado.ts`, contado a partir de
+  `estagioDesde` (a resposta em que o estágio mudou pela última vez). Subir antes disso é ignorado;
+  descer, nunca. Conversas antigas não têm `estagioDesde` (vale 0), então não travam.
+- **Resumo novo:** o pedido do pacote de criação separa o começo do "só mais tarde". Resumos que já
+  existem não são refeitos; o bloco novo cobre eles.
+
+Testes: `src/ai/story-pace.test.ts` e `src/servicos/estado.test.ts`. Não testado com a IA de verdade
+(sem chave aqui); a IA simulada não muda de tom, então só a conversa real mostra o efeito.

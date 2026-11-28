@@ -184,6 +184,8 @@ export interface EstadoDaConversa {
   /** Índice do estágio de relacionamento (no conjunto do personagem). */
   estagio: number;
   motivoDoEstagio: string;
+  /** 6.8.1: the reply count when the stage last moved (pacing: it never climbs twice in a row). */
+  estagioDesde: number;
   /** Fase de personalidade atual (índice) e quantas respostas a personagem já escreveu nela. */
   fase: number;
   mensagensNaFase: number;
@@ -219,6 +221,7 @@ export const ESTADO_VAZIO: EstadoDaConversa = {
   dia: 1,
   estagio: 0,
   motivoDoEstagio: '',
+  estagioDesde: 0,
   fase: 0,
   mensagensNaFase: 0,
   arcoConcluidos: 0,

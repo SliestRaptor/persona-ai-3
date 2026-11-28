@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { completarEstado, completarPersonagem } from '../dados/tipos';
-import { aplicarEstadoDaIA, lerEstadoDaIA, normalizarHora } from './estado';
+import { aplicarEstadoDaIA, lerEstadoDaIA, MIN_REPLIES_PER_STAGE, normalizarHora } from './estado';
 import { estagioAtual, estagiosDe, lerDirecao, moverEstagio } from './relacionamento';
 
 const mei = completarPersonagem({ nome: 'Mei' });
@@ -89,11 +89,29 @@ describe('aplicarEstadoDaIA', () => {
     expect(b.respostas).toBe(2);
   });
 
-  it('relação sobe um passo e guarda o motivo', () => {
-    const r = aplicarEstadoDaIA(ini, mei, lerEstadoDaIA('{"relacao":"subiu","motivo":"ela contou um segredo"}'));
+  it('relação sobe um passo e guarda o motivo (depois de alguns turnos no estágio)', () => {
+    const later = completarEstado({ respostas: MIN_REPLIES_PER_STAGE });
+    const r = aplicarEstadoDaIA(later, mei, lerEstadoDaIA('{"relacao":"subiu","motivo":"ela contou um segredo"}'));
     expect(r.estado.estagio).toBe(1);
     expect(r.estado.motivoDoEstagio).toBe('ela contou um segredo');
+    expect(r.estado.estagioDesde).toBe(MIN_REPLIES_PER_STAGE + 1);
     expect(r.passo).toBe(1);
+  });
+
+  it('6.8.1: a relação não sobe logo nas primeiras respostas nem duas vezes seguidas', () => {
+    // The bug: the AI marked "subiu" on the first reply and the second one was already warmer.
+    const first = aplicarEstadoDaIA(ini, mei, lerEstadoDaIA('{"relacao":"subiu","motivo":"foi simpático"}'));
+    expect(first.estado.estagio).toBe(0);
+    expect(first.passo).toBe(0);
+    // It climbed once; right after, another "subiu" waits its turn.
+    const climbed = aplicarEstadoDaIA(completarEstado({ respostas: 10 }), mei, lerEstadoDaIA('{"relacao":"subiu"}')).estado;
+    expect(climbed.estagio).toBe(1);
+    const again = aplicarEstadoDaIA(climbed, mei, lerEstadoDaIA('{"relacao":"subiu"}'));
+    expect(again.estado.estagio).toBe(1);
+    // Going back is never held.
+    const down = aplicarEstadoDaIA(climbed, mei, lerEstadoDaIA('{"relacao":"desceu"}'));
+    expect(down.estado.estagio).toBe(0);
+    expect(down.passo).toBe(-1);
   });
 
   it('relação desligada ignora subir e descer', () => {

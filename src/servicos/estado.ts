@@ -62,6 +62,9 @@ export interface ResultadoDoEstado {
   arcoBeat: string;
 }
 
+/** 6.8.1: replies a relationship stage lasts at least before it can climb again. */
+export const MIN_REPLIES_PER_STAGE = 6;
+
 /** Aplica o que a IA leu ao estado anterior e devolve o novo (o anterior não é alterado). */
 export function aplicarEstadoDaIA(anterior: EstadoDaConversa, p: Pick<Personagem, 'tipoDeHistoria' | 'relacionamento' | 'tempoNarrativo'>, lido: EstadoDaIA | null): ResultadoDoEstado {
   const estado: EstadoDaConversa = { ...anterior, consequenciasUsadas: [...anterior.consequenciasUsadas], respostas: anterior.respostas + 1 };
@@ -83,10 +86,14 @@ export function aplicarEstadoDaIA(anterior: EstadoDaConversa, p: Pick<Personagem
 
   if (p.relacionamento.ativo && lido.relacao !== 'igual') {
     const total = estagiosDe(p).length;
-    const novo = moverEstagio(anterior.estagio, lido.relacao, total);
+    // 6.8.1: climbing needs a few replies in the stage first, so one friendly line does not jump the
+    // story ahead (the AI used to mark "subiu" on the first reply). Going back can happen any time.
+    const tooSoon = lido.relacao === 'subiu' && estado.respostas - (anterior.estagioDesde ?? 0) < MIN_REPLIES_PER_STAGE;
+    const novo = tooSoon ? anterior.estagio : moverEstagio(anterior.estagio, lido.relacao, total);
     if (novo !== anterior.estagio) {
       estado.estagio = novo;
       estado.motivoDoEstagio = lido.motivo;
+      estado.estagioDesde = estado.respostas;
       passo = novo > anterior.estagio ? 1 : -1;
     }
   }

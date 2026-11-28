@@ -141,7 +141,7 @@ export function montarPedidoDoPacote(f: Ficha, pedidos: PedidosDoPacote): Mensag
     partes.push(
       `"cartao": o resumo do personagem para o prompt de outra IA, que vai ler SÓ este resumo no lugar da ficha, então nada importante pode ficar de fora. ` +
         `Use cerca de ${n} palavras (entre ${Math.round(n * 0.8)} e ${n}), em parágrafos curtos de texto corrido: quem é e o que os outros sabem dele, quem {user} é nesta história e como os dois se conheceram, ` +
-        'o que sente por {user} no começo e como isso pode mudar, como fala (com o jeito e as expressões dos exemplos de fala), o que esconde, o que quer, manias, gostos e medos, a aparência, ' +
+        'o que sente por {user} e como trata {user} no começo da história e, numa frase separada que deixa claro que é só mais tarde, como isso pode mudar, como fala (com o jeito e as expressões dos exemplos de fala), o que esconde, o que quer, manias, gostos e medos, a aparência, ' +
         'as pessoas e os lugares que importam e o que a lore conta. Guarde os detalhes concretos da ficha (nomes, números, lugares, objetos, frases típicas); não invente nada que não está nela. Sem rótulos nem listas.',
     );
   }

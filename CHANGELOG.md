@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.8.1 (28/11/2026)
+
+### Corrigido
+- Personagem que começa frio com você e só depois passa a te tratar bem já estava te tratando bem na segunda mensagem. A ficha e o resumo contam o caminho inteiro da relação, e a IA pulava direto para o fim. Agora ela recebe onde a história está: no começo, o personagem fica do jeito que a ficha diz para o começo, e o tratamento só muda devagar, ao longo de muitas mensagens, pelo que acontece entre vocês.
+- A relação não sobe mais de estágio logo nas primeiras respostas nem duas vezes seguidas: cada estágio dura pelo menos 6 respostas antes de poder subir. Descer continua podendo a qualquer hora.
+- Os exemplos de fala (que mostram o personagem com carinho, ciúme, flerte) deixaram de puxar o carinho para antes da hora.
+
+### Mudou
+- O resumo de personagens novos separa como ele trata você no começo do que só acontece mais tarde. Os resumos que já existem ficam como estão (a correção acima vale para eles também).
+
 ## 6.8.0 (28/11/2026)
 
 ### Novo
