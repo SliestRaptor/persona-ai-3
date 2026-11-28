@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.2.2 (27/11/2026)
+
+### Corrigido
+- **Primeira mensagem do começo da história:** gerar a abertura com a IA não adianta mais o que só deveria acontecer depois. Um personagem que no começo não sente nada por você abre a história assim, sem corar nem dar sinal de interesse. A IA agora recebe como o personagem está na primeira fase de personalidade e o aviso de que as fases seguintes, a paixão e os segredos revelados depois ficam para depois. Vale para gerar, aprimorar, acrescentar e alterar a abertura, e também para a ficha de personagem que já existe.
+
 ## 6.2.1 (27/11/2026)
 
 ### Corrigido

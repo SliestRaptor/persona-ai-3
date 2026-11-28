@@ -56,7 +56,7 @@ export const GUIA_DE_CAMPO: Record<CampoGeravel, { rotulo: string; instrucao: st
   descricao: {
     rotulo: 'Descrição',
     instrucao:
-      'quem é o personagem e o que os outros sabem dele (uma fama, um posto, um boato), quem {user} é nesta história, como os dois se conheceram (ou vão se conhecer) e o que existe entre eles agora, incluindo o que {char} sente por {user} logo no começo (num romance, por exemplo, uma queda que esconde); 3 a 6 frases, usando {char} e {user} no lugar dos nomes',
+      'quem é o personagem e o que os outros sabem dele (uma fama, um posto, um boato), quem {user} é nesta história, como os dois se conheceram (ou vão se conhecer) e o que existe entre eles agora, incluindo o que {char} sente por {user} logo no começo (num romance, por exemplo, uma queda que esconde, uma implicância ou nada ainda); 3 a 6 frases, usando {char} e {user} no lugar dos nomes',
     tokens: 450,
   },
   personalidade: {
@@ -73,7 +73,7 @@ export const GUIA_DE_CAMPO: Record<CampoGeravel, { rotulo: string; instrucao: st
   primeiraMensagem: {
     rotulo: 'Primeira mensagem',
     instrucao:
-      'a cena de abertura da história, de 120 a 220 palavras, em parágrafos curtos separados por linha em branco. Primeiro, uma narração curta entre *asteriscos*, em terceira pessoa e em linguagem simples, como quem resume a situação para alguém (nada de descrever luz, cheiro ou clima para fazer clima), que diz onde e quando se passa e o que existe no mundo (como magia ou tecnologia, se houver), quem {user} é nesta história e o que {char} é para os outros (uma fama, um posto, um boato). De preferência a cena é o momento em que os dois se conhecem; se já se conhecem, a narração conta como foi. Depois {char} age e fala, deixa escapar um sinal do que sente por {user} (num romance, algo como corar ou encarar um segundo a mais) e termina com algo que convida {user} a responder. A narração pode dizer onde {user} está e o que aconteceu com {user} antes da cena, mas nunca escreva falas, pensamentos nem ações de {user} dentro da cena',
+      'a cena de abertura da história, de 120 a 220 palavras, em parágrafos curtos separados por linha em branco. Primeiro, uma narração curta entre *asteriscos*, em terceira pessoa e em linguagem simples, como quem resume a situação para alguém (nada de descrever luz, cheiro ou clima para fazer clima), que diz onde e quando se passa e o que existe no mundo (como magia ou tecnologia, se houver), quem {user} é nesta história e o que {char} é para os outros (uma fama, um posto, um boato). De preferência a cena é o momento em que os dois se conhecem; se já se conhecem, a narração conta como foi. A cena é o COMEÇO da história: depois da narração, {char} age e fala do jeito que está no início, e o que sente por {user} na cena é só o que a ficha diz para o começo (indiferença, desconfiança, implicância, uma queda escondida, o que for); se a ficha diz que no começo {char} não sente nada por {user}, ou não gosta de {user}, a cena mostra exatamente isso, sem nenhum sinal de interesse. O que a ficha conta que vem mais tarde (se apaixonar, se abrir, confiar, as fases seguintes, segredos que só se revelam depois) não aparece na abertura, nem como pista. Termine com algo que convida {user} a responder. A narração pode dizer onde {user} está e o que aconteceu com {user} antes da cena, mas nunca escreva falas, pensamentos nem ações de {user} dentro da cena',
     tokens: 800,
   },
   lore: {
@@ -104,6 +104,25 @@ export const REGRAS =
   USER_GENDER_RULE +
   'Nas falas e na primeira mensagem, nunca use travessão (— ou –): a fala vai sem marca nenhuma, e pausa, hesitação ou fala cortada vão com reticências (...). ' +
   'Nada sexual explícito (cena íntima só sugerida). Nenhum conteúdo sexual ou romântico físico envolvendo menor de idade, em hipótese alguma.';
+
+/**
+ * 6.2.2: the opening is the first chapter. The sheet often tells the whole arc (cold at first, in
+ * love later), and the AI used to write the end of it into the opening. This tells it where the
+ * story starts: the first personality phase, and that the next ones only come later.
+ */
+export function startOfStory(f: Ficha): string {
+  const lines = [
+    'ONDE A HISTÓRIA COMEÇA: a abertura é o primeiro capítulo. O relacionamento de {char} com {user} está no começo, e o que a ficha conta que acontece depois (paixão, confiança, segredos revelados, viradas) ainda não aconteceu.',
+  ];
+  const [first, ...later] = f.fases;
+  if (first) {
+    lines.push(`Como {char} está no começo (primeira fase de personalidade, "${tirarMarcas(first.nome)}"): ${tirarMarcas(`${first.texto} ${first.expressao}`.trim())}`);
+    if (later.length) {
+      lines.push(`As fases seguintes (${later.map((x) => `"${tirarMarcas(x.nome)}"`).join(', ')}) só chegam mais tarde, conforme a história anda: nada delas aparece na abertura.`);
+    }
+  }
+  return lines.join('\n');
+}
 
 function tirarMarcas(s: string): string {
   return s.replace(/<\/?(?:ficha|pedido)>/gi, ' ');
@@ -171,9 +190,11 @@ export function montarPedidoDeCampo(campo: CampoGeravel, ficha: Ficha, modo: Mod
         : (modo === 'aprimorar' || modo === 'alterar') && atual
         ? `Aprimore o campo "${g.rotulo}": mantenha as ideias e os fatos do texto atual, mas deixe mais vivo, concreto e coerente com o resto da ficha. Formato: ${g.instrucao}.\n\nTEXTO ATUAL DO CAMPO (dado):\n${tirarMarcas(atual)}`
         : `Escreva o campo "${g.rotulo}" para esta ficha: ${g.instrucao}.`;
+  // The opening always gets the start of the story, whatever the mode (writing, improving, adding, changing).
+  const comeco = campo === 'primeiraMensagem' ? `\n\n${startOfStory(ficha)}` : '';
   return [
     { role: 'system', content: REGRAS },
-    { role: 'user', content: `${fichaComoDados(ficha)}\n\n${tarefa}\n\nResponda só com o texto do campo.` },
+    { role: 'user', content: `${fichaComoDados(ficha)}\n\n${tarefa}${comeco}\n\nResponda só com o texto do campo.` },
   ];
 }
 
