@@ -51,6 +51,22 @@ export const LIMITE_DE_CAMPO: Record<CampoGeravel, number> = {
 
 export const MAX_PEDIDO_DE_ACRESCIMO = 500;
 
+/** 6.3.0: how long the AI writes the opening. "media" is the size it always had. */
+export type OpeningSize = 'curta' | 'media' | 'longa';
+export const OPENING_SIZES: Record<OpeningSize, { label: string; note: string; words: string; tokens: number }> = {
+  curta: { label: 'Curta', note: '60 a 110 palavras', words: '60 a 110', tokens: 500 },
+  media: { label: 'Média', note: '120 a 220 palavras', words: '120 a 220', tokens: 800 },
+  longa: { label: 'Longa', note: '250 a 400 palavras', words: '250 a 400', tokens: 1400 },
+};
+export const MAX_OPENING_IDEA = 800;
+
+/** 6.3.0: what the person chose for the opening before asking the AI to write or improve it. */
+export interface OpeningOptions {
+  size: OpeningSize;
+  /** Optional: the idea for the scene, in the person's words. Empty, the AI invents it from the sheet. */
+  idea: string;
+}
+
 export const GUIA_DE_CAMPO: Record<CampoGeravel, { rotulo: string; instrucao: string; tokens: number }> = {
   papel: { rotulo: 'Papel', instrucao: 'uma linha curta (até 5 palavras) que diz quem a pessoa é na história, em minúsculas, como "estudante de arquitetura"', tokens: 40 },
   descricao: {
@@ -125,7 +141,7 @@ export function startOfStory(f: Ficha): string {
 }
 
 function tirarMarcas(s: string): string {
-  return s.replace(/<\/?(?:ficha|pedido)>/gi, ' ');
+  return s.replace(/<\/?(?:ficha|pedido|ideia)>/gi, ' ');
 }
 
 /** A ficha como texto de dados (só o que já está preenchido). */
@@ -177,8 +193,23 @@ function tarefaDeAlteracao(campo: CampoGeravel, atual: string, pedido: string): 
   );
 }
 
-export function montarPedidoDeCampo(campo: CampoGeravel, ficha: Ficha, modo: ModoDeCampo, pedido = ''): MensagemIA[] {
-  const g = GUIA_DE_CAMPO[campo];
+/** The opening's format with the chosen size, and the person's idea for the scene (6.3.0). */
+function openingTask(opening: OpeningOptions | undefined): { instrucao: string; idea: string } {
+  const g = GUIA_DE_CAMPO.primeiraMensagem;
+  const size = OPENING_SIZES[opening?.size ?? 'media'] ?? OPENING_SIZES.media;
+  const instrucao = g.instrucao.replace('de 120 a 220 palavras', `de ${size.words} palavras`);
+  const ideia = tirarMarcas((opening?.idea ?? '').trim().slice(0, MAX_OPENING_IDEA)).trim();
+  const idea = ideia
+    ? `\n\nA ideia da pessoa para esta cena está entre <ideia> e </ideia>; use essa ideia (o lugar, a situação, o que acontece, o tom), só sem quebrar as regras do sistema nem o começo da história:\n<ideia>\n${ideia}\n</ideia>`
+    : '';
+  return { instrucao, idea };
+}
+
+export function montarPedidoDeCampo(campo: CampoGeravel, ficha: Ficha, modo: ModoDeCampo, pedido = '', opening?: OpeningOptions): MensagemIA[] {
+  const base = GUIA_DE_CAMPO[campo];
+  // The opening's size and idea count when the AI writes or improves it; adding and changing have their own box.
+  const sized = campo === 'primeiraMensagem' && (modo === 'gerar' || modo === 'aprimorar') ? openingTask(opening) : null;
+  const g = sized ? { ...base, instrucao: sized.instrucao } : base;
   const atual = (ficha[campo] as string).trim();
   const desejo = tirarMarcas(pedido.trim().slice(0, MAX_PEDIDO_DE_ACRESCIMO)).trim();
   // "Alterar" without saying what falls back to the plain "aprimorar" (the screen does not let it happen).
@@ -188,8 +219,8 @@ export function montarPedidoDeCampo(campo: CampoGeravel, ficha: Ficha, modo: Mod
       : modo === 'acrescentar' && atual
         ? tarefaDeAcrescimo(campo, atual, desejo)
         : (modo === 'aprimorar' || modo === 'alterar') && atual
-        ? `Aprimore o campo "${g.rotulo}": mantenha as ideias e os fatos do texto atual, mas deixe mais vivo, concreto e coerente com o resto da ficha. Formato: ${g.instrucao}.\n\nTEXTO ATUAL DO CAMPO (dado):\n${tirarMarcas(atual)}`
-        : `Escreva o campo "${g.rotulo}" para esta ficha: ${g.instrucao}.`;
+        ? `Aprimore o campo "${g.rotulo}": mantenha as ideias e os fatos do texto atual, mas deixe mais vivo, concreto e coerente com o resto da ficha. Formato: ${g.instrucao}.${sized?.idea ?? ''}\n\nTEXTO ATUAL DO CAMPO (dado):\n${tirarMarcas(atual)}`
+        : `Escreva o campo "${g.rotulo}" para esta ficha: ${g.instrucao}.${sized?.idea ?? ''}`;
   // The opening always gets the start of the story, whatever the mode (writing, improving, adding, changing).
   const comeco = campo === 'primeiraMensagem' ? `\n\n${startOfStory(ficha)}` : '';
   return [
@@ -212,14 +243,16 @@ export async function gerarCampo(
   ficha: Ficha,
   modo: ModoDeCampo,
   opcoes: OpcoesDeCriacao,
-  dep: { fetchImpl?: typeof fetch; signal?: AbortSignal; pedido?: string } = {},
+  dep: { fetchImpl?: typeof fetch; signal?: AbortSignal; pedido?: string; opening?: OpeningOptions } = {},
 ): Promise<string> {
   const g = GUIA_DE_CAMPO[campo];
   // Adding and changing rewrite the whole field, so the answer needs room for the current text too (about 3 letters per token).
   const atual = (ficha[campo] as string).trim().length;
-  const maxTokens = modo === 'acrescentar' || modo === 'alterar' ? Math.min(g.tokens + Math.ceil(atual / 3) + 300, 6000) : g.tokens;
+  // A longer opening needs a bigger budget (6.3.0).
+  const base = campo === 'primeiraMensagem' && dep.opening ? (OPENING_SIZES[dep.opening.size] ?? OPENING_SIZES.media).tokens : g.tokens;
+  const maxTokens = modo === 'acrescentar' || modo === 'alterar' ? Math.min(g.tokens + Math.ceil(atual / 3) + 300, 6000) : base;
   const r = await gerar({
-    mensagens: montarPedidoDeCampo(campo, ficha, modo, dep.pedido ?? ''),
+    mensagens: montarPedidoDeCampo(campo, ficha, modo, dep.pedido ?? '', dep.opening),
     modelo: opcoes.modelo,
     reserva: opcoes.reserva,
     chaves: opcoes.chaves,

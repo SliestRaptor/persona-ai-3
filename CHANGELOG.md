@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.3.0 (27/11/2026)
+
+### Novo
+- **Tamanho da primeira mensagem:** no editor, logo acima do campo da primeira mensagem, dá para escolher Curta (60 a 110 palavras), Média (120 a 220, o tamanho de antes) ou Longa (250 a 400) antes de a IA escrever.
+- **Ideia para a cena:** uma caixa opcional para contar a ideia da abertura (onde se passa, o que acontece, o tom). A IA usa a ideia sem sair do começo da história; em branco, ela inventa a cena a partir da ficha como antes.
+- O tamanho e a ideia valem quando a IA escreve ou aprimora a primeira mensagem. Acrescentar e Alterar continuam com a caixa deles.
+
 ## 6.2.3 (27/11/2026)
 
 ### Mudou

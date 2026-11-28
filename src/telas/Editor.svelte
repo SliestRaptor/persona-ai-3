@@ -26,7 +26,7 @@
   import { descreverAchado, moderarCampos, type Achado } from '../moderacao/palavras';
   import { exportarPersonagem, nomeDoArquivoExportado } from '../servicos/arquivo';
   import { baixarTexto } from '../servicos/baixar';
-  import { gerarCampo, gerarFases, GUIA_DE_CAMPO, type CampoGeravel, type ModoDeCampo } from '../servicos/campos';
+  import { gerarCampo, gerarFases, GUIA_DE_CAMPO, MAX_OPENING_IDEA, OPENING_SIZES, type CampoGeravel, type ModoDeCampo, type OpeningSize } from '../servicos/campos';
   import { cartaoDesatualizado, gerarPacote, MAX_TOPICOS_DE_LORE, summaryWords, type PackageProgress } from '../servicos/criacao';
   import CreatingScreen from '../componentes/CreatingScreen.svelte';
   import { withoutDashes } from '../ai/dashes';
@@ -273,13 +273,18 @@
     return e instanceof ErroIA || e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.';
   }
 
+  // 6.3.0: the size and the optional idea for the opening, chosen before asking the AI (not saved with the character).
+  let openingSize = $state<OpeningSize>('media');
+  let openingIdea = $state('');
+
   async function gerarDoCampo(campo: CampoGeravel, modo: ModoDeCampo, pedido = '') {
     if (ocupado) return;
     gerandoCampo = campo;
     erros[campo] = '';
     controle = new AbortController();
     try {
-      const t = await gerarCampo(campo, $state.snapshot(ficha) as Ficha, modo, opcoes(), { signal: controle.signal, pedido });
+      const opening = campo === 'primeiraMensagem' ? { size: openingSize, idea: openingIdea } : undefined;
+      const t = await gerarCampo(campo, $state.snapshot(ficha) as Ficha, modo, opcoes(), { signal: controle.signal, pedido, opening });
       if (!t) throw new Error('A IA não devolveu nada. Tente de novo.');
       if (moderarCampos([{ campo: GUIA_DE_CAMPO[campo].rotulo, texto: t }]).length) {
         erros[campo] = 'A IA escreveu algo que o app não aceita. Tente de novo.';
@@ -922,6 +927,21 @@
             {/each}
           </div>
 
+          <div class="abertura-ia">
+            <p class="ui-rotulo" id="e-abertura-tamanho">Tamanho da primeira mensagem</p>
+            <div class="tipos curtos" role="radiogroup" aria-labelledby="e-abertura-tamanho">
+              {#each Object.entries(OPENING_SIZES) as [id, s] (id)}
+                <button class="tipo" class:ativa={openingSize === id} type="button" role="radio" aria-checked={openingSize === id} onclick={() => (openingSize = id as OpeningSize)}>
+                  <strong>{s.label}</strong>
+                  <span>{s.note}</span>
+                </button>
+              {/each}
+            </div>
+            <label class="ui-rotulo" for="e-abertura-ideia">Ideia para a cena (opcional)</label>
+            <textarea id="e-abertura-ideia" class="ui-campo" rows="3" maxlength={MAX_OPENING_IDEA} bind:value={openingIdea} placeholder="os dois ficam presos no elevador do prédio; ela acha que {'{user}'} é o vizinho barulhento"></textarea>
+            <p class="ui-ajuda">O tamanho e a ideia valem quando a IA escreve ou aprimora a primeira mensagem. Sem ideia, ela inventa a cena a partir da ficha.</p>
+          </div>
+
           <CampoComIA id="e-primeira" rotulo="Primeira mensagem" linhas={8} bind:valor={ficha.primeiraMensagem} maxlength={3000} ajuda={'A cena que abre a história: o mundo, quem {user} é ali, como os dois se conhecem e como o personagem está com {user} no começo (o que ele passa a sentir depois fica para depois). Nunca escreva falas de {user}.'} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'primeiraMensagem'} erro={erros.primeiraMensagem} aoGerar={(m) => gerarDoCampo('primeiraMensagem', m)} aoAcrescentar={(p) => gerarDoCampo('primeiraMensagem', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('primeiraMensagem', 'alterar', p)} aoDesfazer={anteriores.primeiraMensagem !== undefined ? () => desfazer('primeiraMensagem') : undefined} />
 
           <CampoComIA id="e-obj" rotulo="Objetivo (opcional)" curto bind:valor={ficha.objetivo} maxlength={200} ajuda={'O que quem conversa quer alcançar nesta história, como "Conquistar o coração de {char}".'} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'objetivo'} erro={erros.objetivo} aoGerar={(m) => gerarDoCampo('objetivo', m)} aoDesfazer={anteriores.objetivo !== undefined ? () => desfazer('objetivo') : undefined} />
@@ -1447,6 +1467,19 @@
 
   .tipo.ativa {
     border-color: var(--acento);
+  }
+
+  /* 6.3.0: the opening's size choice is a lighter version of the same buttons. */
+  .tipos.curtos .tipo {
+    min-height: 64px;
+  }
+
+  .abertura-ia {
+    margin-top: var(--e-4);
+  }
+
+  .abertura-ia textarea {
+    resize: vertical;
   }
 
   .nome-linha {
