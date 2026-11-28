@@ -680,3 +680,28 @@ está aberto.
   economia do Windows para janela coberta (`CalculateNativeWinOcclusion`) e o freio de segundo plano,
   senão a janela de teste, coberta pelas outras, não redesenha e o print sai velho. O app normal não
   muda.
+
+## 24. Corretor automático (6.5.0)
+
+Corrige enquanto a pessoa digita, como o teclado do celular, no chat e no editor de personagem. Roda
+no aparelho, sem IA e sem custo (pedido dele: "corretor enquanto digita", no chat e no editor).
+
+- **Quando age** (`src/servicos/autocorrectDom.ts`): um ouvinte só na tela inteira
+  (`use:autocorrect` no `<main>` do Chat e do Editor). Quando uma palavra termina (espaço, pontuação,
+  quebra de linha, fecha de marca), ela passa por `fixWordBefore`. A última palavra, que não tem nada
+  depois, é corrigida no Enter que envia (antes da tela ler o texto, por isso o ouvinte de tecla é de
+  captura), no botão de enviar (`finishText` no `onsubmit` do chat, porque no celular o botão nem
+  sempre tira o foco) e ao sair do campo.
+- **O que troca** (`CORRECTIONS` em `src/servicos/autocorrect.ts`): abreviação de chat ("vc", "tbm",
+  "hj", "agr", "msm"...) e palavra que não existe sem acento ("nao", "ja", "mae", "historia"...),
+  mantendo a caixa de quem digitou. Primeira letra de frase vira maiúscula (começo do campo, depois de
+  . ! ? … ou de quebra de linha), menos logo depois de `*`, `(` ou `{` e em risada (kkk, haha, rs).
+  Espaço antes de , ; : ! ? sai.
+- **O que nunca troca:** palavra que pode estar certa ("esta"/"está", "e"/"é", "pq", "obg", "medico",
+  "manha", "pais", "nos"): um teste trava isso. Também pedaço de token (link, número, `{user}`, palavra
+  com hífen como "vê-la"), campos com `data-sem-corretor` (o nome do personagem e o "Quem é" do
+  personagem que já existe), e campos que não são texto comum (senha, número, busca). Dentro de
+  `data-sem-maiuscula` (o "Papel", em minúsculas de propósito) corrige sem pôr maiúscula.
+- **Desfazer:** Backspace logo depois de uma troca devolve o que foi digitado e põe a palavra numa
+  lista de ignoradas daquele campo, até a tela fechar.
+- **Interruptor:** `autocorrect` nas Configurações ("Corretor automático"), ligado por padrão.

@@ -18,7 +18,8 @@
   import { resolverNomes } from '../ai/prompt';
   import { apagarPersonagem, obterPersonagem, salvarPersonagem } from '../dados/repositorio';
   import { completarPersona, type Fase, type Personagem, type TipoDeHistoria, type TopicoDeLore } from '../dados/tipos';
-  import { iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
+  import { config, iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
+  import { autocorrect } from '../servicos/autocorrectDom';
   import { pegarImportado } from '../estado/importado';
   import { SO_GITHUB } from '../estado/loja';
   import { ir, voltar } from '../estado/rota.svelte';
@@ -684,7 +685,7 @@
 
 <svelte:window onbeforeunload={aoFechar} />
 
-<main class="tela">
+<main class="tela" use:autocorrect={() => config.autocorrect}>
   <Topo comVoltar={false} titulo={editando ? 'Editar personagem' : 'Novo personagem'}>
     {#snippet esquerda()}
       <button class="voltar" type="button" onclick={pedirSaida} aria-label="Voltar"><Icone nome="voltar" /></button>
@@ -802,7 +803,7 @@
             <h2>Personagem que já existe</h2>
             <p class="ui-ajuda">De um anime, jogo, livro, filme ou série. A IA monta a ficha inteira com o que sabe da obra, e você confere antes de criar.</p>
             <label class="ui-rotulo" for="e-canon-quem">Quem é</label>
-            <input id="e-canon-quem" class="ui-campo" type="text" bind:value={canonWho} maxlength={MAX_WHO} placeholder="Makima, de Chainsaw Man" autocomplete="off" disabled={canonBusy} />
+            <input id="e-canon-quem" data-sem-corretor class="ui-campo" type="text" bind:value={canonWho} maxlength={MAX_WHO} placeholder="Makima, de Chainsaw Man" autocomplete="off" disabled={canonBusy} />
             <label class="ui-rotulo" for="e-canon-jeito">Do seu jeito (opcional)</label>
             <textarea id="e-canon-jeito" class="ui-campo" rows="3" bind:value={canonTwist} maxlength={MAX_TWIST} placeholder="como colega de faculdade, depois do fim da história..." disabled={canonBusy}></textarea>
             {#if canonTwist.length > MAX_TWIST - 200}<p class="ui-ajuda">{canonTwist.length} de {MAX_TWIST} caracteres</p>{/if}
@@ -863,7 +864,7 @@
 
           <label class="ui-rotulo" for="e-nome">Nome</label>
           <div class="nome-linha">
-            {#key rolls}<input id="e-nome" class="ui-campo" class:sorteado={rolls > 0} type="text" bind:value={ficha.nome} maxlength="40" autocomplete="off" />{/key}
+            {#key rolls}<input id="e-nome" data-sem-corretor class="ui-campo" class:sorteado={rolls > 0} type="text" bind:value={ficha.nome} maxlength="40" autocomplete="off" />{/key}
             <button class="ui-botao sortear" type="button" onclick={rollName} title="Sortear um nome">{#key rolls}<span class="dado" class:rolou={rolls > 0}><Icone nome="dado" tamanho={18} /></span>{/key}Sortear</button>
           </div>
           <div class="nome-estilo">
@@ -874,7 +875,7 @@
             </select>
           </div>
 
-          <CampoComIA id="e-papel" rotulo="Papel (uma linha embaixo do nome)" curto bind:valor={ficha.papel} maxlength={80} placeholder="estudante de arquitetura" podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'papel'} erro={erros.papel} aoGerar={(m) => gerarDoCampo('papel', m)} aoDesfazer={anteriores.papel !== undefined ? () => desfazer('papel') : undefined} />
+          <CampoComIA id="e-papel" semMaiuscula rotulo="Papel (uma linha embaixo do nome)" curto bind:valor={ficha.papel} maxlength={80} placeholder="estudante de arquitetura" podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'papel'} erro={erros.papel} aoGerar={(m) => gerarDoCampo('papel', m)} aoDesfazer={anteriores.papel !== undefined ? () => desfazer('papel') : undefined} />
 
           <div class="duas">
             <div>

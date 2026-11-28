@@ -242,6 +242,14 @@
       </div>
 
       <label class="interruptor">
+        <input type="checkbox" bind:checked={config.autocorrect} onchange={salvarConfig} />
+        <span>
+          <strong>Corretor automático</strong>
+          <small>Enquanto você digita no chat e no editor, troca "vc" por "você", põe o acento que faltou e a letra maiúscula no começo da frase. Apagar logo depois de uma troca desfaz.</small>
+        </span>
+      </label>
+
+      <label class="interruptor">
         <input type="checkbox" bind:checked={config.sons} onchange={salvarConfig} />
         <span>
           <strong>Sons</strong>

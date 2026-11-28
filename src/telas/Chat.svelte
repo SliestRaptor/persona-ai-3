@@ -32,6 +32,8 @@
   } from '../dados/repositorio';
   import { completarPersona, type Conversa, type Mensagem, type Persona, type Personagem } from '../dados/tipos';
   import { config, iaPronta, opcoesDeIA } from '../estado/config.svelte';
+  import { finishText } from '../servicos/autocorrect';
+  import { autocorrect } from '../servicos/autocorrectDom';
   import { recordReply } from '../economia/wallet.svelte';
   import { playSound, soundForReply } from '../servicos/sounds';
   import { ir } from '../estado/rota.svelte';
@@ -591,7 +593,7 @@
 <!-- *action* in italics, (thought) softer, {outside the story} as a small tag: same on both sides. -->
 {#snippet falaDesenhada(texto: string)}{#each segmentos(texto) as s}{#if s.tipo === 'acao'}<em>{s.texto}</em>{:else if s.tipo === 'pensamento'}<span class="pensamento">{s.texto}</span>{:else if s.tipo === 'fora'}<span class="fora" title="Fora da história">{s.texto}</span>{:else}{s.texto}{/if}{/each}{/snippet}
 
-<main class="tela" class:painel-fechado={sideNav.panelCollapsed}>
+<main class="tela" class:painel-fechado={sideNav.panelCollapsed} use:autocorrect={() => config.autocorrect}>
   <div class="coluna">
   <ChatBackdrop mode={config.background} effects={config.effects} avatar={personagem?.avatar ?? null} {estado} genres={personagem?.genres ?? []} theme={tema.atual} />
   <Topo comVoltar>
@@ -812,13 +814,15 @@
     class="entrada"
     onsubmit={(e) => {
       e.preventDefault();
-      enviar(texto);
+      // 6.5.0: the send button may not take the focus away (phones), so the last word is fixed here too.
+      enviar(config.autocorrect ? finishText(texto) : texto);
     }}
   >
     <button class="direcao" data-tour="direcao" type="button" onclick={() => (direcoesAberta = true)} aria-label="Direção: empurrar a história" disabled={!carregou || gerando}><Icone nome="magia" /></button>
     <textarea
       class="campo"
       data-tour="chat-texto"
+      data-corretor-enviar
       rows="1"
       placeholder={personagem ? `Escreva para ${personagem.nome}` : 'Escreva'}
       bind:value={texto}

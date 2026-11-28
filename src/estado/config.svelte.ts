@@ -31,9 +31,11 @@ export interface Config {
   sons: boolean;
   /** 6.0.0: WebLLM ids of the local models downloaded on this device (checked again on the settings screen). */
   localBaixados: string[];
+  /** 6.5.0: fix common slips while typing, in the chat and the editor. On by default. */
+  autocorrect: boolean;
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [] };
+const PADRAO: Config = { anthropic: '', openai: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [], autocorrect: true };
 
 function carregar(): Config {
   try {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.5.0 (28/11/2026)
+
+### Novo
+- **Corretor automático:** enquanto você digita no chat e no editor de personagem, o app corrige na hora, como o teclado do celular: "vc" vira "você", "nao" vira "não", "hj" vira "hoje", o acento que faltou aparece, a primeira letra da frase vira maiúscula e o espaço antes da vírgula ou da interrogação some. Roda no aparelho, sem IA e sem gastar nada.
+- Só troca o que não tem como estar certo: "esta" e "está", "e" e "é" ou "pq" ficam como você escreveu. Nome de personagem, o campo "Quem é" do personagem que já existe, {user}, links e números nunca são mexidos, e o "Papel" é corrigido sem ganhar maiúscula. *Ações* e (pensamentos) continuam começando em minúscula, do jeito do roleplay.
+- Apagar logo depois de uma troca desfaz e deixa aquela palavra em paz dali em diante, naquele campo. A última palavra também é corrigida ao enviar ou ao sair do campo.
+- Dá para desligar em Configurações, "Corretor automático".
+
 ## 6.4.0 (28/11/2026)
 
 ### Novo

@@ -13,6 +13,7 @@
     ajuda = '',
     placeholder = '',
     curto = false,
+    semMaiuscula = false,
     podeGerar = true,
     ocupado = false,
     gerando = false,
@@ -31,6 +32,8 @@
     placeholder?: string;
     /** Campo de uma linha só. */
     curto?: boolean;
+    /** 6.5.0: written in lowercase on purpose (the "Papel"): the autocorrect never capitalizes it. */
+    semMaiuscula?: boolean;
     /** Sem chave de API não dá para gerar. */
     podeGerar?: boolean;
     /** Outro campo está sendo gerado: espera a vez. */
@@ -92,7 +95,7 @@
   }
 </script>
 
-<div class="campo-ia">
+<div class="campo-ia" data-sem-maiuscula={semMaiuscula ? '' : undefined}>
   <div class="cabeca">
     <label class="ui-rotulo" for={id}>{rotulo}</label>
     <!-- One group: on a narrow screen it drops under the label as a whole, never one button alone. -->
