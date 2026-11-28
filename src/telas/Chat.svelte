@@ -405,7 +405,7 @@
   /** 6.6.0: reads a character's message out loud with the voice chosen in the settings. */
   function ouvir(m: Mensagem) {
     if (!personagem) return;
-    return speak(`msg-${m.id}`, nomeNaTela(m.texto), personagem, config.voz, config.openai.trim());
+    return speak(`msg-${m.id}`, nomeNaTela(m.texto), personagem, config.voz, { openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() });
   }
 
   async function copiar(m: Mensagem) {

@@ -1,15 +1,23 @@
 // The characters' voice (6.6.0): reads the lines of a reply out loud with the engine chosen in the
 // settings. "local" is Supertonic 3 on the device (free, downloaded once), "openai" is gpt-4o-mini-tts
 // with the person's own OpenAI key (the most expressive, paid per use), "sistema" is the device's own
-// speech (no download; robotic on the PC, often good on phones). Only what the character SAYS is read:
+// speech (no download; robotic on the PC, often good on phones). Since 6.9.0, "elevenlabs" is Eleven v4
+// with the person's own ElevenLabs key (elevenlabs.ts). Only what the character SAYS is read:
 // *actions*, (thoughts), {notes} and phone messages are left out.
 import { dividirEmPartes } from '../blocos';
 import { segmentos } from '../formato';
 import { genderOf } from '../../servicos/names';
 import { voiceFor } from './catalog';
+import { elevenSpeech, listElevenVoices, pickElevenVoice, type ElevenVoice } from './elevenlabs';
 import type { VoiceReply, VoiceRequest } from './voice.worker';
 
-export type VoiceEngine = 'off' | 'local' | 'openai' | 'sistema';
+export type VoiceEngine = 'off' | 'local' | 'openai' | 'elevenlabs' | 'sistema';
+
+/** The person's keys the voice may need (each one goes only to its own provider). */
+export interface VoiceKeys {
+  openai: string;
+  elevenlabs: string;
+}
 
 export interface VoiceCharacter {
   id?: number;
@@ -157,6 +165,28 @@ async function openaiAudio(text: string, c: VoiceCharacter, key: string, ctx: Au
   return ctx.decodeAudioData(await res.arrayBuffer());
 }
 
+// ---------------------------------------------------------------- ElevenLabs voice
+
+/** The account's voices, asked once per key while the app is open. */
+const elevenVoices = new Map<string, Promise<ElevenVoice[]>>();
+
+function voicesOf(key: string): Promise<ElevenVoice[]> {
+  let p = elevenVoices.get(key);
+  if (!p) {
+    p = listElevenVoices(key);
+    elevenVoices.set(key, p);
+    // A failed list (wrong key, no network) is not kept: the next try asks again.
+    p.catch(() => elevenVoices.delete(key));
+  }
+  return p;
+}
+
+async function elevenAudio(text: string, c: VoiceCharacter, key: string, ac: AudioContext, signal: AbortSignal): Promise<AudioBuffer> {
+  const picked = pickElevenVoice(await voicesOf(key), c);
+  if (!picked) throw new Error('a sua conta da ElevenLabs não tem nenhuma voz. Adicione uma em "My Voices", no site deles.');
+  return ac.decodeAudioData(await elevenSpeech(text, picked.voice_id, key, fetch, signal));
+}
+
 // ---------------------------------------------------------------- system voice
 
 function systemVoice(c: VoiceCharacter): SpeechSynthesisVoice | null {
@@ -201,7 +231,7 @@ export function stopVoice(): void {
  * Reads `displayText` (the reply as the screen shows it) with the character's voice. `key` names the
  * message, so the screen knows which one is preparing or playing. Errors land in `voice.error`.
  */
-export async function speak(key: string, displayText: string, c: VoiceCharacter, engine: VoiceEngine, openaiKey: string): Promise<void> {
+export async function speak(key: string, displayText: string, c: VoiceCharacter, engine: VoiceEngine, keys: VoiceKeys): Promise<void> {
   stopVoice();
   voice.error = '';
   const text = spokenText(displayText);
@@ -226,9 +256,13 @@ export async function speak(key: string, displayText: string, c: VoiceCharacter,
     const ac = audioContext();
     let buffer: AudioBuffer;
     if (engine === 'openai') {
-      if (!openaiKey) throw new Error('falta a chave da OpenAI nas configurações.');
+      if (!keys.openai) throw new Error('falta a chave da OpenAI nas configurações.');
       aborter = new AbortController();
-      buffer = await openaiAudio(text, c, openaiKey, ac, aborter.signal);
+      buffer = await openaiAudio(text, c, keys.openai, ac, aborter.signal);
+    } else if (engine === 'elevenlabs') {
+      if (!keys.elevenlabs) throw new Error('falta a chave da ElevenLabs, em "Voz dos personagens" nas configurações.');
+      aborter = new AbortController();
+      buffer = await elevenAudio(text, c, keys.elevenlabs, ac, aborter.signal);
     } else {
       if (voice.downloaded === null) await checkLocalVoice();
       if (!voice.downloaded) throw new Error('a voz do aparelho ainda não foi baixada. Baixe nas Configurações, em "Voz dos personagens".');

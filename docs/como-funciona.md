@@ -745,7 +745,7 @@ Os personagens leem em voz alta o que falam. A escolha do motor e o porquê est�
 - **O que é lido** (`spokenText`): só a fala. Sai das partes normais da mensagem (não das de celular),
   e dentro delas só os segmentos de fala: `*ações*`, `(pensamentos)` e `{recados}` ficam de fora. O
   texto chega já com os nomes resolvidos (`nomeNaTela`, então `{user}` vira o nome da pessoa).
-- **Três motores** (`config.voz`, escolhido em Configurações, "Voz dos personagens"):
+- **Quatro motores** (`config.voz`, escolhido em Configurações, "Voz dos personagens"; a ElevenLabs entrou na 6.9.0):
   - `local` (padrão): **Supertonic 3** (código MIT, pesos OpenRAIL-M), portado do exemplo oficial
     para `supertonic.ts` e rodando num Web Worker (`voice.worker.ts`) com o `onnxruntime-web` 1.31.1
     (WebGPU quando a placa deixa, senão WASM). Os arquivos (uns 400 MB) vêm do Hugging Face numa
@@ -754,6 +754,18 @@ Os personagens leem em voz alta o que falam. A escolha do motor e o porquê est�
     "Apagar todos os dados" leva junto. Uma fala por vez (fila no worker).
   - `openai`: `gpt-4o-mini-tts` pela chave da OpenAI da pessoa, com `instructions` curtas (quem fala,
     a primeira frase da personalidade, português do Brasil). Paga por uso; a tela diz o custo estimado.
+  - `elevenlabs` (6.9.0, `elevenlabs.ts`): a chave da ElevenLabs da pessoa (`config.elevenlabs`, no
+    `pai3_config` como as outras: nunca em backup, e o "Apagar todos os dados" leva), digitada no próprio
+    painel da voz. Chamada direto do aparelho: a API responde CORS com `*` (conferido em 28/11/2026,
+    inclusive com uma chamada de verdade do navegador, que voltou o 401 da chave falsa). As vozes são
+    as da conta (`GET /v2/voices`, até 100, pedidas uma vez por chave enquanto o app está aberto); cada
+    personagem fica com uma do gênero da ficha (`labels.gender`), preferindo as marcadas como
+    português, e sempre a mesma pelo hash (`pickElevenVoice`). A fala é `POST
+    /v1/text-to-speech/{voz}` em MP3, com `eleven_v4`, `language_code: "pt"` e `stability` 0,4 (a
+    documentação diz que no v4 estabilidade baixa dá mais emoção). Se a conta recusar o modelo (erro
+    400, 403 ou 422 falando de "model"), tenta uma vez com `eleven_multilingual_v2`. Chave errada, falta
+    de crédito, chave sem permissão e o bloqueio de "atividade incomum" do plano grátis viram aviso em
+    português (`elevenError`), sem tentar de novo.
   - `sistema`: `speechSynthesis`. No Electron do PC só existem a Maria e o Daniel (robóticas);
     no celular costuma ter voz boa.
 - **A voz de cada personagem** (`voiceFor`): pelo gênero da ficha (`genderOf`), e sempre a mesma
@@ -763,6 +775,9 @@ Os personagens leem em voz alta o que falam. A escolha do motor e o porquê est�
   conversa para a voz.
 - **Testes:** `voice.test.ts` (o que é lido, a voz de cada um, o corte do texto, a instrução da
   OpenAI e o nome do cache). O motor local foi testado na janela do app com o download de verdade.
+  `elevenlabs.test.ts` (6.9.0): a lista de vozes, a escolha por gênero e português, o pedido (modelo,
+  idioma, MP3, corte do texto), a volta para o Multilingual v2 e os erros. A ElevenLabs **não foi
+  ouvida** com uma chave de verdade: não tinha chave aqui.
 
 ## 26. Regerar com opções e fala automática no topo (6.7.0)
 

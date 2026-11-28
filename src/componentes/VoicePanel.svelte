@@ -10,6 +10,7 @@
   const ENGINES: { id: VoiceEngine; name: string; note: string }[] = [
     { id: 'local', name: 'No aparelho', note: 'Grátis, sem chave. Baixa uns 400 MB uma vez e funciona sem internet.' },
     { id: 'openai', name: 'OpenAI', note: 'A mais expressiva, com o jeito de cada personagem. Usa a sua chave da OpenAI: uns 2 centavos de dólar por minuto de fala (estimativa).' },
+    { id: 'elevenlabs', name: 'ElevenLabs', note: 'A voz mais natural, com o modelo Eleven v4. Usa a sua chave da ElevenLabs e gasta os créditos do seu plano de lá.' },
     { id: 'sistema', name: 'Do sistema', note: 'Sem baixar nada. No computador é robótica; no celular costuma ser boa.' },
     { id: 'off', name: 'Desligada', note: 'Ninguém fala.' },
   ];
@@ -34,7 +35,16 @@
     { key: 'amostra-m', label: 'Ouvir uma voz masculina', who: { id: -2, nome: 'Amostra', genero: 'Masculino' }, text: 'Calma. Eu sei o que vi ontem na biblioteca, e você também sabe.' },
   ];
 
-  const canHear = $derived(config.voz !== 'off' && (config.voz !== 'local' || voice.downloaded === true) && (config.voz !== 'openai' || !!config.openai.trim()));
+  const canHear = $derived(
+    config.voz !== 'off' &&
+      (config.voz !== 'local' || voice.downloaded === true) &&
+      (config.voz !== 'openai' || !!config.openai.trim()) &&
+      (config.voz !== 'elevenlabs' || !!config.elevenlabs.trim()),
+  );
+  const keys = $derived({ openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() });
+
+  // 6.9.0: the ElevenLabs key lives here, next to the voice it is for (kept only on this device).
+  let showElevenKey = $state(false);
 </script>
 
 <section class="bloco" id="voz">
@@ -64,6 +74,25 @@
     {/if}
   {:else if config.voz === 'openai' && !config.openai.trim()}
     <p class="ajuda">Falta a chave da OpenAI, no campo "OpenAI" de "Sua chave de API", aqui em cima.</p>
+  {:else if config.voz === 'elevenlabs'}
+    <label class="chave" for="chave-elevenlabs">
+      <strong>Chave da ElevenLabs</strong>
+      <small>Crie em elevenlabs.io, em "Developers" e depois "API Keys", com permissão de leitura em Text to Speech e Voices. Ela fica só neste aparelho e só vai para a ElevenLabs.</small>
+    </label>
+    <div class="linha-chave">
+      <input
+        id="chave-elevenlabs"
+        class="ui-campo"
+        type={showElevenKey ? 'text' : 'password'}
+        bind:value={config.elevenlabs}
+        onchange={salvarConfig}
+        placeholder="sk_..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="botao" type="button" onclick={() => (showElevenKey = !showElevenKey)} aria-pressed={showElevenKey}>{showElevenKey ? 'Esconder' : 'Mostrar'}</button>
+    </div>
+    <p class="ajuda">Cada personagem usa uma voz da sua conta, conforme o gênero da ficha (as em português primeiro, se você tiver alguma salva).</p>
   {/if}
 
   {#if config.voz !== 'off'}
@@ -80,7 +109,7 @@
         {#if voice.speaking === s.key || voice.preparing === s.key}
           <button class="botao" type="button" onclick={stopVoice}><Icone nome="parar" tamanho={16} /> {voice.preparing === s.key ? 'Preparando...' : 'Parar'}</button>
         {:else}
-          <button class="botao" type="button" disabled={!canHear} onclick={() => speak(s.key, s.text, s.who, config.voz, config.openai.trim())}><Icone nome="falar" tamanho={16} /> {s.label}</button>
+          <button class="botao" type="button" disabled={!canHear} onclick={() => speak(s.key, s.text, s.who, config.voz, keys)}><Icone nome="falar" tamanho={16} /> {s.label}</button>
         {/if}
       {/each}
     </div>
@@ -141,6 +170,33 @@
 
   .motor.ativa {
     border-color: var(--acento);
+  }
+
+  .chave {
+    display: grid;
+    gap: 2px;
+    margin: var(--e-2) 0 var(--e-2);
+  }
+
+  .chave strong {
+    color: var(--texto-1);
+    font-weight: 600;
+  }
+
+  .chave small {
+    color: var(--texto-2);
+    font-size: var(--t-pequeno);
+  }
+
+  .linha-chave {
+    display: flex;
+    gap: var(--e-2);
+    align-items: center;
+  }
+
+  .linha-chave input {
+    flex: 1;
+    min-width: 0;
   }
 
   .interruptor {

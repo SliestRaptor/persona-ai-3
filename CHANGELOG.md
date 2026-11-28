@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.9.0 (28/11/2026)
+
+### Novo
+- **Voz da ElevenLabs:** em Configurações, "Voz dos personagens", tem agora a opção ElevenLabs, com o modelo Eleven v4 (o mais novo deles, que fala português). Você cola a sua chave da ElevenLabs ali mesmo; ela fica só neste aparelho e só vai para a ElevenLabs, e a fala gasta os créditos do seu plano de lá.
+- Cada personagem ganha uma voz da sua conta da ElevenLabs conforme o gênero da ficha, sempre a mesma. Se você salvou vozes em português na sua conta, elas vêm primeiro.
+- Os erros mais comuns aparecem explicados: chave recusada, sem créditos no mês, chave sem permissão de voz e o bloqueio de "atividade incomum" do plano grátis.
+
 ## 6.8.1 (28/11/2026)
 
 ### Corrigido
