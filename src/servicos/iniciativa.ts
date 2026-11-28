@@ -6,6 +6,9 @@
 // - "cutucada": a conversa esfriou com o app aberto e a personagem puxa assunto, uma vez só.
 //   Since 1.5.4 it waits 10 minutes (a long reply takes a while to write), never fires while she
 //   is waiting for an answer to a question, and happens at most once every half hour.
+// Since 6.7.1, when the person deletes one of these messages she does not write it again: the
+// conversation state remembers the message it came after (`declinedAfterId`), and neither kind fires
+// until there is a new message.
 
 import type { PapelNaConversa } from '../dados/tipos';
 
@@ -19,6 +22,7 @@ export const NUDGE_COOLDOWN = 30 * 60_000;
 export type TipoDeIniciativa = 'volta' | 'cutucada';
 
 export interface UltimaFala {
+  id?: number;
   papel: PapelNaConversa;
   criadoEm: number;
   iniciativa?: boolean;
@@ -33,11 +37,19 @@ export interface EntradaDaVolta {
   iniciativaEm: number;
   /** As falas da conversa, em ordem. */
   falas: UltimaFala[];
+  /** The message a deleted initiative came after (0 or missing = none). */
+  declinedAfterId?: number;
+}
+
+/** The person deleted her initiative after this same last message: she keeps quiet. */
+function declined(last: UltimaFala, declinedAfterId: number | undefined): boolean {
+  return !!declinedAfterId && last.id === declinedAfterId;
 }
 
 export function deveTomarIniciativa(e: EntradaDaVolta): boolean {
   const ultima = e.falas.at(-1);
   if (!ultima || ultima.papel === 'usuario') return false;
+  if (declined(ultima, e.declinedAfterId)) return false;
   if (ultima.iniciativa) return false; // já falou sozinha e ninguém respondeu: não insiste
   if (!e.falas.some((f) => f.papel === 'usuario')) return false; // a conversa ainda nem começou
   if (e.agora - e.atualizadaEm < PARADA_DA_VOLTA) return false;
@@ -54,6 +66,10 @@ export interface EntradaDaCutucada {
   gerando: boolean;
   /** O usuário tem algo escrito no campo. */
   digitando: boolean;
+  /** When she last spoke on her own (0 or missing = never); it survives a deleted message. */
+  iniciativaEm?: number;
+  /** The message a deleted initiative came after (0 or missing = none). */
+  declinedAfterId?: number;
 }
 
 export function deveCutucar(e: EntradaDaCutucada): boolean {
@@ -64,6 +80,8 @@ export function deveCutucar(e: EntradaDaCutucada): boolean {
   if (!ultima || ultima.papel !== 'personagem' || ultima.iniciativa) return false;
   if (!anterior || anterior.papel !== 'usuario') return false;
   if (ultima.asked) return false;
+  if (declined(ultima, e.declinedAfterId)) return false;
+  if (e.iniciativaEm && e.agora - e.iniciativaEm < NUDGE_COOLDOWN) return false;
   if (e.falas.some((f) => f.iniciativa && e.agora - f.criadoEm < NUDGE_COOLDOWN)) return false;
   return e.agora - ultima.criadoEm >= ESPERA_DA_CUTUCADA;
 }

@@ -200,6 +200,11 @@ export interface EstadoDaConversa {
   consequenciaEm: number;
   consequenciasUsadas: string[];
   iniciativaEm: number;
+  /**
+   * 6.7.1: id of the message her deleted initiative came after (0 = none). The person said "not now":
+   * she does not speak on her own again until the conversation moves past that message.
+   */
+  declinedAfterId: number;
   /** Scene tags for the dynamic background (1.6.0): kind of place, light, mood, weather effect. */
   sceneAmbient: Ambient | '';
   sceneLight: Light | '';
@@ -224,6 +229,7 @@ export const ESTADO_VAZIO: EstadoDaConversa = {
   consequenciaEm: -99,
   consequenciasUsadas: [],
   iniciativaEm: 0,
+  declinedAfterId: 0,
   sceneAmbient: '',
   sceneLight: '',
   sceneMood: '',

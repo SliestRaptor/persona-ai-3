@@ -518,8 +518,20 @@ export async function voltarUmaMensagem(conversa: Conversa): Promise<Mensagem | 
   const todas = await listarMensagens(conversa.id);
   if (todas.length <= 1) return null;
   const ultima = todas.at(-1)!;
+  const before = estadoDe(conversa);
   await restaurarEstadoDe(conversa, [ultima]);
   await apagarMensagem(ultima.id!);
+  // 6.7.1: deleting what she said on her own is a "not now". The state goes back like any other
+  // message, but the initiative clock stays and she does not say it again after the same message.
+  if (ultima.iniciativa) {
+    const estado = {
+      ...estadoDe(conversa),
+      iniciativaEm: Math.max(before.iniciativaEm, ultima.criadoEm),
+      declinedAfterId: todas.at(-2)?.id ?? 0,
+    };
+    await gravarEstado(conversa.id, estado);
+    conversa.estado = estado;
+  }
   return ultima;
 }
 

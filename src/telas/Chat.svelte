@@ -275,7 +275,9 @@
       if (!personagem || !conversa) return;
       const pode = deveCutucar({
         agora: Date.now(),
-        falas: mensagens.map((m) => ({ papel: m.papel, criadoEm: m.criadoEm, iniciativa: m.iniciativa, asked: m.papel === 'personagem' && endsAsking(m.texto) })),
+        falas: mensagens.map((m) => ({ id: m.id, papel: m.papel, criadoEm: m.criadoEm, iniciativa: m.iniciativa, asked: m.papel === 'personagem' && endsAsking(m.texto) })),
+        iniciativaEm: estadoDe(conversa).iniciativaEm,
+        declinedAfterId: estadoDe(conversa).declinedAfterId,
         abaVisivel: document.visibilityState === 'visible',
         podeResponder: podeResponder(),
         gerando,
@@ -292,7 +294,8 @@
       agora: Date.now(),
       atualizadaEm: conversa.atualizadaEm,
       iniciativaEm: estadoDe(conversa).iniciativaEm,
-      falas: mensagens.map((m) => ({ papel: m.papel, criadoEm: m.criadoEm, iniciativa: m.iniciativa })),
+      declinedAfterId: estadoDe(conversa).declinedAfterId,
+      falas: mensagens.map((m) => ({ id: m.id, papel: m.papel, criadoEm: m.criadoEm, iniciativa: m.iniciativa })),
     });
     if (quando) await executar((p) => tomarIniciativa(p, 'volta'), { silencioso: true });
   }

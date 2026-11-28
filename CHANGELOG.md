@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.7.1 (28/11/2026)
+
+### Corrigido
+- Quando a personagem puxava assunto sozinha (depois de você ficar um tempo sem responder) e você apagava essa mensagem, ela escrevia de novo poucos segundos depois, sem parar. Agora apagar conta como "agora não": ela fica quieta até a conversa andar, ou seja, até você mandar uma fala nova e ela responder. Vale também para a mensagem de quando você volta depois de umas horas.
+
 ## 6.7.0 (28/11/2026)
 
 ### Novo

@@ -102,6 +102,14 @@ Sem notificação (o app instalável não recebe push sem servidor), só com o a
   Se a última fala dela foi uma pergunta, ela espera a resposta e não cutuca. No
   máximo uma cutucada a cada meia hora. Se você estiver digitando, ou a aba
   estiver escondida, ela espera.
+- **Apagou, ela não insiste (6.7.1):** se você apaga uma dessas mensagens com
+  "Voltar uma mensagem", o estado volta como em qualquer outra, mas o relógio da
+  iniciativa (`iniciativaEm`) fica, e o estado guarda a mensagem depois da qual
+  ela foi apagada (`declinedAfterId`). Enquanto essa continuar sendo a última fala
+  da conversa, nem a volta nem a cutucada acontecem. Antes disso, apagar a
+  cutucada deixava como última fala uma resposta antiga, com mais de 10 minutos,
+  e ela cutucava de novo no próximo tique do relógio (10 segundos). Teste:
+  `src/servicos/initiative-declined.test.ts`.
 
 Se a iniciativa falhar, a conversa segue como estava e nada aparece na tela.
 
