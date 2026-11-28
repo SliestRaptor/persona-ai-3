@@ -36,7 +36,7 @@
   import { speak, stopVoice, voice } from '../ai/voice/voice.svelte';
   import { autocorrect } from '../servicos/autocorrectDom';
   import { recordReply } from '../economia/wallet.svelte';
-  import { playSound, soundForReply } from '../servicos/sounds';
+  import { playSound, soundForReply, storySound } from '../servicos/sounds';
   import { ir } from '../estado/rota.svelte';
   import { sideNav, togglePanel } from '../estado/sideNav.svelte';
   import {
@@ -312,6 +312,7 @@
     }
     controle = new AbortController();
     rolar();
+    const effectBefore = estado?.sceneEffect ?? '';
     try {
       const r = await fazer({
         personagem,
@@ -327,7 +328,10 @@
         },
       });
       await recarregar();
-      playSound(soundForReply(r.mensagem.texto));
+      playSound(soundForReply(r.mensagem.texto, !!r.mensagem.iniciativa));
+      // 6.8.0: the story moved (closer, more distant, a storm came in)? A second sound right after.
+      const after = storySound(mostrarFaixa ? r.passo : 0, effectBefore, estado?.sceneEffect ?? '');
+      if (after) playSound(after, 0.38);
       // 6.6.0: the new reply already comes out loud, if the person asked for it.
       if (config.vozAuto && config.voz !== 'off' && personagem) void ouvir(r.mensagem);
       // 6.0.0: today's missions and the achievements count on the device.
@@ -464,6 +468,7 @@
     selecionada = null;
     if (!conversa) return;
     await voltarUmaMensagem(conversa);
+    playSound('delete');
     erro = null;
     aviso = '';
     await recarregar();
@@ -604,6 +609,7 @@
   async function voltarAOriginal(m: Mensagem) {
     if (!(m.variantes?.length)) return;
     await escolherVersao(m, 0);
+    playSound('version');
     await recarregar();
   }
 
@@ -621,6 +627,7 @@
     const novo = atual + passo;
     if (novo < 0 || novo >= lista.length) return;
     await escolherVersao(m, novo);
+    playSound('version');
     await recarregar();
   }
 

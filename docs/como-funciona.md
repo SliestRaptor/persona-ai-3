@@ -598,6 +598,28 @@ meio segundo) e baixos, seguem o interruptor `sons` das configurações (ligado 
 tocam com a página escondida. O contexto de áudio só nasce no primeiro som, depois de um toque da
 pessoa, como o navegador exige.
 
+**Sons novos (6.8.0):**
+
+| Som | Quando toca |
+| --- | --- |
+| `initiative` (duas batidinhas e um toque) | a personagem escreveu sozinha (volta ou cutucada), no lugar do som de resposta; mensagem de celular continua vibrando |
+| `closer` (acorde subindo) | o relacionamento subiu um estágio, logo depois do som da resposta |
+| `distant` (notas caindo) | o relacionamento desceu um estágio |
+| `thunder` (trovão longe, ~1 s) | o efeito da cena passou a ser `tempestade`; segue a história mesmo com os efeitos de tela desligados |
+| `delete` (swish) | "Voltar uma mensagem" |
+| `version` (estalo de papel) | trocar de versão com ‹ › ou "Voltar à original" |
+| `created` (brilho) | um personagem novo foi salvo pela primeira vez no editor |
+
+Os sons da história (`storySound`) tocam 0,38 s depois do som da resposta, para não embolar; se a
+relação mudou e a tempestade chegou na mesma resposta, toca só o da relação. Estágio escondido
+(relacionamento invisível) não toca som, para não entregar o que a tela esconde.
+
+Swish, estalo e trovão são **ruído branco filtrado** (`noise` na nota: o tipo do filtro, com `freq` e
+`to` movendo o corte). O filtro deixa passar só uma fatia da energia, então essas notas têm `gain`
+maior que as de tom (medido: o RMS de todos fica perto de 0,02). `scheduleSound` agenda as notas em
+qualquer contexto de áudio, o que permite renderizar e medir cada som num `OfflineAudioContext`; foi
+assim que o volume foi conferido.
+
 ## 21. Onde ficam as coisas
 
 - Conversas, personagens, memória e persona: no banco do navegador (IndexedDB),

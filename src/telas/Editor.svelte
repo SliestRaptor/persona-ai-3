@@ -35,6 +35,7 @@
   import { fichaDoPersonagem, fichaVazia, limparFicha, moderarFicha, pendenciasDaFicha, type Ficha } from '../servicos/ficha';
   import { apagarRascunho, gravarRascunho, lerRascunho, type Rascunho } from '../servicos/rascunho';
   import { FichaRecusada, gerarOQueFalta, salvarFicha, type SavePhase } from '../servicos/salvar';
+  import { playSound } from '../servicos/sounds';
 
   let { personagemId = null }: { personagemId?: number | null } = $props();
 
@@ -489,6 +490,8 @@
       speechChoice = null;
       recordSheetSaved();
       const ehNovo = idAtual == null;
+      // 6.8.0: a sparkle when a new character comes to life (not on every later edit).
+      if (ehNovo) playSound('created');
       await apagarRascunho(idAtual);
       clearTimeout(relogio);
       idAtual = r.personagem.id ?? null;

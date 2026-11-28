@@ -3,7 +3,7 @@ import { buildCanonRequest } from './canon';
 import { montarPedidoDeCampo } from './campos';
 import { fichaVazia } from './ficha';
 import { detectarDefeitos, lembreteDeEstilo } from './qualidade';
-import { SOUNDS, soundForReply } from './sounds';
+import { SOUNDS, soundForReply, storySound } from './sounds';
 
 describe('escrita casual, sem poesia (4.4.0)', () => {
   it('o detector pega a frase poética que ele pediu para cortar', () => {
@@ -47,9 +47,11 @@ describe('efeitos sonoros (4.4.0)', () => {
     for (const [id, notes] of Object.entries(SOUNDS)) {
       expect(notes.length, id).toBeGreaterThan(0);
       const end = Math.max(...notes.map((n) => n.at + n.dur));
-      expect(end, id).toBeLessThan(0.5);
+      // The thunder rolls a little longer on purpose (6.8.0); everything else stays under half a second.
+      expect(end, id).toBeLessThan(id === 'thunder' ? 1.6 : 0.5);
       for (const n of notes) {
-        expect(n.gain, id).toBeLessThanOrEqual(0.5);
+        // Filtered noise keeps only a slice of its energy, so it gets more gain (measured: still quiet).
+        expect(n.gain, id).toBeLessThanOrEqual(n.noise ? 3 : 0.5);
         expect(n.freq, id).toBeGreaterThan(100);
         expect(n.freq, id).toBeLessThan(4000);
       }
@@ -59,5 +61,27 @@ describe('efeitos sonoros (4.4.0)', () => {
   it('mensagem de celular vibra; o resto toca o som de resposta', () => {
     expect(soundForReply('[CELULAR]chego às 8[/CELULAR]')).toBe('phone');
     expect(soundForReply('*sorrio* Oi!')).toBe('receive');
+  });
+
+  it('6.8.0: iniciativa bate antes; a história que anda tem o próprio som', () => {
+    expect(soundForReply('Sumiu?', true)).toBe('initiative');
+    expect(soundForReply('[CELULAR]sumiu?[/CELULAR]', true)).toBe('phone');
+    expect(storySound(1, '', '')).toBe('closer');
+    expect(storySound(-1, '', '')).toBe('distant');
+    expect(storySound(0, 'chuva', 'tempestade')).toBe('thunder');
+    expect(storySound(0, 'tempestade', 'tempestade')).toBeNull();
+    expect(storySound(0, '', 'chuva')).toBeNull();
+    // Getting closer in the middle of a storm: the relationship wins, one sound only.
+    expect(storySound(1, '', 'tempestade')).toBe('closer');
+  });
+
+  it('6.8.0: os sons novos existem e os de ruído usam um filtro de verdade', () => {
+    for (const id of ['initiative', 'closer', 'distant', 'delete', 'version', 'created', 'thunder'] as const) {
+      expect(SOUNDS[id].length, id).toBeGreaterThan(0);
+    }
+    for (const n of [...SOUNDS.delete, ...SOUNDS.thunder]) {
+      if (n.noise) expect(['lowpass', 'highpass', 'bandpass']).toContain(n.noise);
+    }
+    expect(SOUNDS.thunder.some((n) => n.noise === 'lowpass')).toBe(true);
   });
 });

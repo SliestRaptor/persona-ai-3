@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.8.0 (28/11/2026)
+
+### Novo
+- **Mais efeitos sonoros**, todos curtos, baixos e desligáveis no mesmo interruptor de sons das Configurações:
+  - quando a personagem escreve sozinha (puxando assunto ou quando você volta), duas batidinhas e um toque, no lugar do som normal de resposta;
+  - quando vocês ficam mais próximos, um acorde quente subindo; quando a relação esfria, notas caindo;
+  - quando a cena vira tempestade, um trovão ao longe (segue a história, mesmo com os efeitos de tela desligados);
+  - um "swish" ao apagar a última mensagem;
+  - um estalo de papel ao trocar de versão de uma resposta ou voltar à original;
+  - um brilho quando um personagem novo é criado.
+
 ## 6.7.1 (28/11/2026)
 
 ### Corrigido
