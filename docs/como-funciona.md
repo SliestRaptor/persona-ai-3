@@ -626,7 +626,8 @@ P.AI 1, sem a tranca por senha que ele tem.
   `estado.json` e o ícone. O atalho **P.AI 3** do menu Iniciar abre `electron.exe` apontando para
   `inicio/`.
 - **Atualização** (`electron/updater.mjs`, cartão `DesktopUpdate.svelte` nas Configurações): lê a
-  release mais nova de `SliestRaptor/persona-ai-3`, mostra as notas, baixa
+  release mais nova do repositório público `SliestRaptor/persona-ai-3` (desde a 6.2.3; antes era o
+  privado, que pedia token), mostra as notas, baixa
   `persona-ai-3-<versão>.zip`, confere o SHA-256 (o do GitHub ou o `.sha256`), confere nome,
   versão, arquivos obrigatórios e a versão do Electron, e grava em `nova/`. Ao reabrir, o
   inicializador (`instalador/inicio/inicio.js` e `swap.js`, copiado do P.AI 1) põe a nova em `app/`,
@@ -639,11 +640,8 @@ P.AI 1, sem a tranca por senha que ele tem.
   `precisaToken` e só então mostra o campo do token só de leitura. Quem guarda é o processo principal, cifrado pelo Windows (`safeStorage`) em `github-token.bin` na pasta
   de dados; a janela nunca vê o token, só se ele existe. Antes de guardar, o app confere se o token
   enxerga o repositório.
-- **Publicar** (decisão do dono do repositório, nenhum agente roda): `ferramentas\publicar-versao.ps1` confere
-  que o topo do CHANGELOG é a versão do `package.json`, que está tudo commitado e enviado, monta o
-  pacote (`ferramentas/empacotar.mjs`: `dist/`, `electron/`, `instalador/`, `icone/`,
-  `package.json`, `CHANGELOG.md` e `LICENSE`) e cria a release com o `.zip`, o `.sha256` e as notas
-  da versão.
+- **Publicar**: a release que o botão lê sai neste repositório, com o pacote `persona-ai-3-<versão>.zip`
+  (montado por `ferramentas/empacotar.mjs`) e o `.sha256` dele.
 - **Ícone** (`icone/icone.ico` e `icone.png`): o mesmo anel coral com o ponto verde do ícone do
   site, com um balão no meio.
 - **Configurações no PC**: as seções ficam em colunas, e as colunas moram num elemento por dentro

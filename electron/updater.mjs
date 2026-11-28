@@ -4,7 +4,8 @@ import path from 'node:path';
 import { lerZip } from './zip.mjs';
 
 /**
- * Looks for and installs updates from the GitHub releases (PRIVATE repository).
+ * Looks for and installs updates from the GitHub releases of the PUBLIC repository
+ * (SliestRaptor/persona-ai-3, since 6.2.3: the private one keeps the work, the public one the releases).
  *
  * The app asks GitHub for the latest release, compares it with its own version
  * (`package.json`) and shows what changed (the release notes, which are the

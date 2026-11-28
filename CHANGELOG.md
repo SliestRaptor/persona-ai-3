@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.2.3 (27/11/2026)
+
+### Mudou
+- **Atualização do app sem token:** o botão "Procurar atualização" agora busca as versões no repositório público do P.AI 3, então não pede mais token do GitHub. As versões novas saem sempre lá.
+
 ## 6.2.2 (27/11/2026)
 
 ### Corrigido

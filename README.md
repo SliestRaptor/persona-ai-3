@@ -49,11 +49,8 @@ O mesmo app também abre como programa próprio no Windows (Electron), sem naveg
 - Os dados do app de janela (conversas, personagens, IAs baixadas) ficam em `%APPDATA%\P.AI 3`,
   separados dos do navegador. Para levar o que está no navegador: baixar o backup lá e restaurar no app.
 - Nas Configurações do app aparece **Atualização do app**: procura a versão nova nas releases do
-  GitHub, baixa, confere o SHA-256 e reabre já atualizado; se a versão nova não abrir, a anterior
-  volta sozinha. O repositório é privado, então o botão pede uma vez um token de leitura do GitHub
-  (fine-grained, só este repositório, "Contents: Read"), que fica cifrado pelo Windows.
-- Publicar uma versão para o botão enxergar: `ferramentas\publicar-versao.ps1` (depois do commit e
-  do push).
+  repositório público (`SliestRaptor/persona-ai-3`), baixa, confere o SHA-256 e reabre já
+  atualizado; se a versão nova não abrir, a anterior volta sozinha. Não precisa de token.
 
 ## Licença
 
