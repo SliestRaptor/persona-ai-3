@@ -633,8 +633,10 @@ P.AI 1, sem a tranca por senha que ele tem.
   guarda a anterior em `anterior/` e espera 45 s o app dizer que abriu (`pai3:abriu`); se ela não
   abrir ou quebrar antes (`pai3:falhou`), a anterior volta e a quebrada vai para `recusada/`.
   Rodando da pasta do projeto, o botão só mostra a versão nova e manda usar o git.
-- **Token do GitHub**: o repositório é privado, então o botão pede um token só de leitura. Quem
-  guarda é o processo principal, cifrado pelo Windows (`safeStorage`) em `github-token.bin` na pasta
+- **Token do GitHub** (6.2.1): o botão sempre procura primeiro sem pedir nada; repositório público
+  responde sem token. Quando o GitHub esconde as versões (404 sem token, ou o token não enxerga) ou
+  recusa o token guardado (401), o atualizador lança `AccessError` (`needsToken`), a janela recebe
+  `precisaToken` e só então mostra o campo do token só de leitura. Quem guarda é o processo principal, cifrado pelo Windows (`safeStorage`) em `github-token.bin` na pasta
   de dados; a janela nunca vê o token, só se ele existe. Antes de guardar, o app confere se o token
   enxerga o repositório.
 - **Publicar** (decisão do dono do repositório, nenhum agente roda): `ferramentas\publicar-versao.ps1` confere

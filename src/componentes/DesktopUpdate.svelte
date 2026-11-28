@@ -1,7 +1,8 @@
 <script lang="ts">
   // "Atualização do app" (6.2.0): only inside the desktop app's window. Looks for a new version in the
   // GitHub releases, downloads it (the SHA-256 is checked by the app) and reopens to swap it in.
-  // The repository is private, so it needs a read-only GitHub token, kept encrypted by the app.
+  // 6.2.1: it always looks first without asking anything. Only when GitHub hides the releases (private
+  // repository) or refuses the saved token does it ask for a read-only token, kept encrypted by the app.
   import { onMount } from 'svelte';
   import Icone from './Icone.svelte';
   import type { CheckResult, DesktopBridge, UpdateState } from '../servicos/desktop';
@@ -17,6 +18,8 @@
   let token = $state('');
   let savingToken = $state(false);
   let tokenError = $state('');
+  let needsToken = $state(false);
+  const repoName = $derived(info?.repositorio.split('/')[1] ?? '');
 
   async function refresh() {
     info = await bridge.atualizacao.estado();
@@ -30,8 +33,13 @@
     found = null;
     try {
       const r = await bridge.atualizacao.checar();
-      if (r.ok) found = r;
-      else error = r.erro;
+      if (r.ok) {
+        found = r;
+        needsToken = false;
+      } else {
+        error = r.erro;
+        needsToken = !!r.precisaToken;
+      }
     } finally {
       checking = false;
     }
@@ -42,8 +50,12 @@
     error = '';
     try {
       const r = await bridge.atualizacao.baixar();
-      if (r.ok) ready = r.versao;
-      else error = r.erro;
+      if (r.ok) {
+        ready = r.versao;
+      } else {
+        error = r.erro;
+        needsToken = !!r.precisaToken;
+      }
     } finally {
       downloading = false;
     }
@@ -56,7 +68,9 @@
       const r = await bridge.atualizacao.salvarToken(token);
       if (r.ok) {
         token = '';
+        needsToken = false;
         await refresh();
+        await check();
       } else {
         tokenError = r.erro;
       }
@@ -98,9 +112,20 @@
       {/if}
     </p>
 
-    {#if !info.temToken}
+    <div class="acoes">
+      <button class="ui-botao principal" type="button" disabled={checking || downloading || !!ready} onclick={check}>
+        <Icone nome="tentar" /> {checking ? 'Procurando...' : 'Procurar atualização'}
+      </button>
+      {#if info.temToken}
+        <button class="ui-botao" type="button" onclick={forgetToken}>Esquecer o token</button>
+      {/if}
+    </div>
+
+    {#if error}<p class="ui-erro">{error}</p>{/if}
+
+    {#if needsToken}
       <p class="ajuda">
-        As versões novas saem no GitHub, num repositório privado. Para o app enxergar, cole um token só de leitura (fine-grained, só o repositório persona-ai-3, com "Contents: Read"). Ele fica guardado cifrado pelo Windows, fora da pasta do projeto.
+        Para enxergar as versões, o app precisa de um token só de leitura do GitHub: fine-grained, só o repositório {repoName}, com "Contents: Read". Ele fica guardado cifrado pelo Windows, fora da pasta do projeto.
       </p>
       <form
         class="linha"
@@ -113,16 +138,7 @@
         <button class="ui-botao" type="submit" disabled={savingToken || !token.trim()}>{savingToken ? 'Conferindo...' : 'Guardar'}</button>
       </form>
       {#if tokenError}<p class="ui-erro">{tokenError}</p>{/if}
-    {:else}
-      <div class="acoes">
-        <button class="ui-botao principal" type="button" disabled={checking || downloading || !!ready} onclick={check}>
-          <Icone nome="tentar" /> {checking ? 'Procurando...' : 'Procurar atualização'}
-        </button>
-        <button class="ui-botao" type="button" onclick={forgetToken}>Esquecer o token</button>
-      </div>
     {/if}
-
-    {#if error}<p class="ui-erro">{error}</p>{/if}
 
     {#if found && !ready}
       {#if !found.nova}
@@ -174,6 +190,7 @@
   .linha {
     display: flex;
     gap: var(--e-2);
+    margin-top: var(--e-2);
   }
 
   .linha .ui-campo {

@@ -16,14 +16,14 @@ export type UpdateState = {
 
 export type CheckResult =
   | { ok: true; atual: string; ultima: string; nova: boolean; notas: string; publicadaEm: string; temPacote: boolean }
-  | { ok: false; erro: string };
+  | { ok: false; erro: string; precisaToken?: boolean };
 
 export type DesktopBridge = {
   nativo: true;
   atualizacao: {
     estado(): Promise<UpdateState | null>;
     checar(): Promise<CheckResult>;
-    baixar(): Promise<{ ok: true; versao: string } | { ok: false; erro: string }>;
+    baixar(): Promise<{ ok: true; versao: string } | { ok: false; erro: string; precisaToken?: boolean }>;
     reabrir(): Promise<void>;
     salvarToken(token: string): Promise<{ ok: true } | { ok: false; erro: string }>;
     apagarToken(): Promise<{ ok: boolean }>;

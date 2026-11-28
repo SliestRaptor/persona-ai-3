@@ -120,7 +120,8 @@ async function fakeGitHub({ version, zip, wrongHash = false, token = 'tok-de-tes
     seen.auth.push(req.headers.authorization || '');
     seen.urls.push(req.url);
     const json = (o, c = 200) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
-    if (req.headers.authorization !== `Bearer ${token}`) return json({ message: 'Not Found' }, 404);
+    // token null = a public repository, which answers without one
+    if (token && req.headers.authorization !== `Bearer ${token}`) return json({ message: 'Not Found' }, 404);
     if (req.url === '/repos/SliestRaptor/persona-ai-3') return json({ id: 1 });
     if (req.url === '/repos/SliestRaptor/persona-ai-3/releases/latest') {
       return json({
@@ -176,11 +177,24 @@ test('updater: finds the new version and downloads it into nova/, sending the to
 test('updater: without a token, or with a wrong one, explains instead of breaking', async () => {
   const t = await withUpdater({ latest: '6.3.0', appToken: null });
   try {
-    await expect(t.up.check()).rejects.toThrow(/privado: cole o token/);
+    await expect(t.up.check()).rejects.toThrow(/repositório das versões é privado/);
+    await expect(t.up.check()).rejects.toMatchObject({ needsToken: true });
     expect((await t.up.state()).temToken).toBe(false);
   } finally { await t.close(); }
   const t2 = await withUpdater({ latest: '6.3.0', appToken: 'token-errado' });
-  try { await expect(t2.up.check()).rejects.toThrow(/não enxerga ele/); } finally { await t2.close(); }
+  try {
+    await expect(t2.up.check()).rejects.toThrow(/não enxerga ele/);
+    await expect(t2.up.check()).rejects.toMatchObject({ needsToken: true });
+  } finally { await t2.close(); }
+});
+
+test('updater: a public repository needs no token, to look or to download', async () => {
+  const t = await withUpdater({ latest: '6.3.0', token: null, appToken: null });
+  try {
+    expect(await t.up.check()).toMatchObject({ nova: true, ultima: '6.3.0' });
+    expect(await t.up.download()).toEqual({ versao: '6.3.0' });
+    expect(t.gh.seen.auth.every((a) => a === '')).toBe(true);
+  } finally { await t.close(); }
 });
 
 test('updater: refuses a tampered package, another app, another version or an incomplete one', async () => {
@@ -281,6 +295,48 @@ test.skipIf(!canRunWindow)('app: opens the build behind the token, with WebGPU, 
     expect(m.errosDoConsole).toEqual([]);
   } finally { a.kill(); }
 }, 45000);
+
+test.skipIf(!canRunWindow)('app: the update button looks without a token and asks for one only when GitHub hides the releases', async () => {
+  const current = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+  const data = temp('botao');
+  const script = path.join(data, 'script.js');
+  fs.writeFileSync(script, `(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (let i = 0; i < 40; i++) { const y = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Tenho 18')); if (y) { y.click(); break; } await sleep(100); }
+    await sleep(300);
+    location.hash = '#/config';
+    for (let i = 0; i < 40 && !document.querySelector('h2') ; i++) await sleep(100);
+    await sleep(800);
+    const section = () => [...document.querySelectorAll('h2')].find((h) => h.textContent.includes('Atualização do app')).closest('section');
+    const before = { button: !![...section().querySelectorAll('button')].find((b) => b.textContent.includes('Procurar atualização')), tokenField: !!section().querySelector('input[type=password]') };
+    [...section().querySelectorAll('button')].find((b) => b.textContent.includes('Procurar atualização')).click();
+    await sleep(1500);
+    return { before, after: section().innerText, tokenField: !!section().querySelector('input[type=password]') };
+  })()`);
+  const run = async (port, gh) => {
+    const a = openApp({ args: ['.'], cwd: ROOT, port, data: temp(`botao-${port}`), extra: { PAI3_API_ATUALIZACAO: `http://127.0.0.1:${gh.port}`, PAI3_TESTE_SCRIPT: script, PAI3_TESTE_ESPERA: '800', PAI3_FECHAR: '1' } });
+    try {
+      expect(await waitFor(() => readJson(a.mark)?.resultado || readJson(a.mark)?.erroDoRoteiro, 30000)).toBeTruthy();
+      return readJson(a.mark);
+    } finally { a.kill(); }
+  };
+  // public repository: no token asked before or after, and it finds the version
+  const publicGh = await fakeGitHub({ version: current, zip: fakePackage({ version: current }), token: null });
+  try {
+    const m = await run(47874, publicGh);
+    expect(m.erroDoRoteiro).toBeUndefined();
+    expect(m.resultado.before).toEqual({ button: true, tokenField: false });
+    expect(m.resultado.after).toContain(`Você já está na versão mais nova (${current})`);
+    expect(m.resultado.tokenField).toBe(false);
+  } finally { await publicGh.close(); }
+  // private repository: the same click explains and shows the token field
+  const privateGh = await fakeGitHub({ version: current, zip: fakePackage({ version: current }), token: 'tok-de-teste' });
+  try {
+    const m = await run(47875, privateGh);
+    expect(m.resultado.after).toContain('repositório das versões é privado');
+    expect(m.resultado.tokenField).toBe(true);
+  } finally { await privateGh.close(); }
+}, 90000);
 
 test.skipIf(!canRunWindow)('app: a busy port does not open the app empty on another port', async () => {
   const squatter = http.createServer((_q, s) => s.end('x'));

@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.2.1 (27/11/2026)
+
+### Corrigido
+- **Atualização do app sem token quando não precisa:** o botão "Procurar atualização" agora aparece sempre e procura direto. O campo do token do GitHub só aparece quando o GitHub esconde as versões (repositório privado) ou recusa o token guardado. Na versão pública, que não precisa de token, o botão não pede nada.
+
 ## 6.2.0 (27/11/2026)
 
 ### Novo

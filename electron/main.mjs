@@ -190,11 +190,11 @@ const refused = { ok: false, erro: 'recusado' };
 ipcMain.handle('atualizacao:estado', async (e) => (fromWindow(e) ? updater.state() : null));
 ipcMain.handle('atualizacao:checar', async (e) => {
   if (!fromWindow(e)) return refused;
-  try { return { ok: true, ...(await updater.check()) }; } catch (x) { return { ok: false, erro: String(x?.message ?? x) }; }
+  try { return { ok: true, ...(await updater.check()) }; } catch (x) { return { ok: false, erro: String(x?.message ?? x), precisaToken: Boolean(x?.needsToken) }; }
 });
 ipcMain.handle('atualizacao:baixar', async (e) => {
   if (!fromWindow(e)) return refused;
-  try { return { ok: true, ...(await updater.download()) }; } catch (x) { return { ok: false, erro: String(x?.message ?? x) }; }
+  try { return { ok: true, ...(await updater.download()) }; } catch (x) { return { ok: false, erro: String(x?.message ?? x), precisaToken: Boolean(x?.needsToken) }; }
 });
 // Reopens the app: the launcher swaps the version on the next start.
 ipcMain.handle('atualizacao:reabrir', async (e) => {

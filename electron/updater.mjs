@@ -18,10 +18,12 @@ import { lerZip } from './zip.mjs';
  * 4. reopens the app, and the launcher (`instalador/inicio/`) swaps the version
  *    in, and rolls it back if it does not open.
  *
- * The repository is private, so every call carries a read-only GitHub token
- * (fine-grained, this repository only, "Contents: Read"). The Electron main
- * process keeps it, encrypted by Windows and outside the project folder: it never
- * goes to the window, to git or to the package. Only code goes in the package; the
+ * A public repository needs no token. A private one needs a read-only GitHub token
+ * (fine-grained, this repository only, "Contents: Read"): every call carries it when
+ * one is saved, and an answer that only a token would change (401, or 404 without
+ * one) comes back as an `AccessError`, so the window asks for the token only then.
+ * The Electron main process keeps the token, encrypted by Windows and outside the
+ * project folder: it never goes to the window, to git or to the package. Only code goes in the package; the
  * app's data (IndexedDB, local AI models) stays in Electron's data folder and is
  * never touched.
  *
@@ -58,6 +60,14 @@ export function packageFileName(version) {
 /** Files every package must have to be the app. */
 export const REQUIRED = ['package.json', 'dist/index.html', 'electron/main.mjs', 'electron/preload.cjs', 'instalador/inicio/inicio.js'];
 
+/** GitHub refused or hid the repository: a token (or a new one) is what would change that. */
+export class AccessError extends Error {
+  constructor(message) {
+    super(message);
+    this.needsToken = true;
+  }
+}
+
 function headers(token, extra = {}) {
   const h = { 'User-Agent': 'P.AI-3-app', 'X-GitHub-Api-Version': '2022-11-28', ...extra };
   if (token) h.Authorization = `Bearer ${token}`;
@@ -66,11 +76,11 @@ function headers(token, extra = {}) {
 
 async function getJson(url, token) {
   const r = await fetch(url, { headers: headers(token, { Accept: 'application/vnd.github+json' }) });
-  if (r.status === 401) throw new Error('O GitHub recusou o token (venceu ou foi revogado). Cole um token novo.');
+  if (r.status === 401) throw new AccessError('O GitHub recusou o token guardado (venceu ou foi revogado). Cole um token novo.');
   if (r.status === 404) {
-    throw new Error(token
+    throw new AccessError(token
       ? 'O repositório não tem versão publicada, ou o token não enxerga ele (precisa de "Contents: Read" no persona-ai-3).'
-      : 'O repositório é privado: cole o token de leitura do GitHub para procurar atualização.');
+      : 'O GitHub não mostrou as versões sem um token: o repositório das versões é privado.');
   }
   if (!r.ok) throw new Error(`O GitHub respondeu ${r.status}.`);
   return r.json();
