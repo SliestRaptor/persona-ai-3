@@ -58,7 +58,7 @@ const LIMITES = {
   personalidade: 3000,
   aparencia: 1500,
   exemplosDeFala: 4000,
-  primeiraMensagem: 3000,
+  primeiraMensagem: 7000,
   lore: 12000,
   objetivo: 200,
   cartao: 8000,

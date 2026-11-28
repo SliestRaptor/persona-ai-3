@@ -43,7 +43,8 @@ export const LIMITE_DE_CAMPO: Record<CampoGeravel, number> = {
   personalidade: 3000,
   aparencia: 1500,
   exemplosDeFala: 4000,
-  primeiraMensagem: 3000,
+  // 6.3.1: room for the "extra longa" opening (up to 1000 words, about 6000 letters).
+  primeiraMensagem: 7000,
   lore: 12000,
   objetivo: 200,
   cartao: 8000,
@@ -52,11 +53,13 @@ export const LIMITE_DE_CAMPO: Record<CampoGeravel, number> = {
 export const MAX_PEDIDO_DE_ACRESCIMO = 500;
 
 /** 6.3.0: how long the AI writes the opening. "media" is the size it always had. */
-export type OpeningSize = 'curta' | 'media' | 'longa';
+export type OpeningSize = 'curta' | 'media' | 'longa' | 'extralonga';
 export const OPENING_SIZES: Record<OpeningSize, { label: string; note: string; words: string; tokens: number }> = {
   curta: { label: 'Curta', note: '60 a 110 palavras', words: '60 a 110', tokens: 500 },
   media: { label: 'Média', note: '120 a 220 palavras', words: '120 a 220', tokens: 800 },
   longa: { label: 'Longa', note: '250 a 400 palavras', words: '250 a 400', tokens: 1400 },
+  // 6.3.1: never more than 1000 words.
+  extralonga: { label: 'Extra longa', note: 'até 1000 palavras', words: '450 a 1000 (nunca mais de 1000)', tokens: 2600 },
 };
 export const MAX_OPENING_IDEA = 800;
 

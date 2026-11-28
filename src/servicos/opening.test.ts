@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { claudeOk, fetchFalso } from '../testes/ajudantes';
-import { gerarCampo, GUIA_DE_CAMPO, MAX_OPENING_IDEA, montarPedidoDeCampo, OPENING_SIZES, startOfStory } from './campos';
+import { gerarCampo, GUIA_DE_CAMPO, LIMITE_DE_CAMPO, MAX_OPENING_IDEA, montarPedidoDeCampo, OPENING_SIZES, startOfStory } from './campos';
 import { fichaVazia } from './ficha';
 
 // 6.2.2: the opening is the first chapter. A character who starts out feeling nothing for {user}
@@ -55,6 +55,7 @@ describe('tamanho e ideia da primeira mensagem (6.3.0)', () => {
   it('o tamanho escolhido troca o número de palavras pedido; sem escolha, fica o de sempre', () => {
     expect(montarPedidoDeCampo('primeiraMensagem', ficha(), 'gerar', '', { size: 'curta', idea: '' })[1].content).toContain('de 60 a 110 palavras');
     expect(montarPedidoDeCampo('primeiraMensagem', ficha(), 'gerar', '', { size: 'longa', idea: '' })[1].content).toContain('de 250 a 400 palavras');
+    expect(montarPedidoDeCampo('primeiraMensagem', ficha(), 'gerar', '', { size: 'extralonga', idea: '' })[1].content).toContain('de 450 a 1000 (nunca mais de 1000) palavras');
     const padrao = montarPedidoDeCampo('primeiraMensagem', ficha(), 'gerar')[1].content;
     expect(padrao).toContain('de 120 a 220 palavras');
     expect(padrao).not.toContain('<ideia>');
@@ -80,13 +81,20 @@ describe('tamanho e ideia da primeira mensagem (6.3.0)', () => {
     expect(alterar).toContain('mudar para a praia');
   });
 
+  it('a extra longa (até 1000 palavras) cabe no campo e na resposta', () => {
+    // about 6 letters per word in Portuguese, spaces included
+    expect(LIMITE_DE_CAMPO.primeiraMensagem).toBeGreaterThanOrEqual(1000 * 6.5);
+    // about 1.6 tokens per word, with room to spare
+    expect(OPENING_SIZES.extralonga.tokens).toBeGreaterThanOrEqual(1000 * 2);
+  });
+
   it('outros campos ignoram as opções da abertura', () => {
     expect(montarPedidoDeCampo('descricao', ficha(), 'gerar', '', { size: 'longa', idea: 'chove' })[1].content).not.toContain('<ideia>');
   });
 
   it('a abertura longa ganha espaço de resposta maior', async () => {
     const opcoes = { modelo: 'claude-haiku-5-5', reserva: null, chaves: { anthropic: 'k', openai: '' } };
-    for (const size of ['curta', 'media', 'longa'] as const) {
+    for (const size of ['curta', 'media', 'longa', 'extralonga'] as const) {
       const { impl, chamadas } = fetchFalso({ claude: () => new Response(claudeOk('*Na biblioteca.* Oi.'), { status: 200 }) });
       await gerarCampo('primeiraMensagem', ficha(), 'gerar', opcoes, { fetchImpl: impl, opening: { size, idea: '' } });
       expect(Number(chamadas[0]!.corpo.max_tokens), size).toBe(OPENING_SIZES[size].tokens);

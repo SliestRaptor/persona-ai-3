@@ -26,7 +26,7 @@
   import { descreverAchado, moderarCampos, type Achado } from '../moderacao/palavras';
   import { exportarPersonagem, nomeDoArquivoExportado } from '../servicos/arquivo';
   import { baixarTexto } from '../servicos/baixar';
-  import { gerarCampo, gerarFases, GUIA_DE_CAMPO, MAX_OPENING_IDEA, OPENING_SIZES, type CampoGeravel, type ModoDeCampo, type OpeningSize } from '../servicos/campos';
+  import { gerarCampo, gerarFases, GUIA_DE_CAMPO, LIMITE_DE_CAMPO, MAX_OPENING_IDEA, OPENING_SIZES, type CampoGeravel, type ModoDeCampo, type OpeningSize } from '../servicos/campos';
   import { cartaoDesatualizado, gerarPacote, MAX_TOPICOS_DE_LORE, summaryWords, type PackageProgress } from '../servicos/criacao';
   import CreatingScreen from '../componentes/CreatingScreen.svelte';
   import { withoutDashes } from '../ai/dashes';
@@ -942,7 +942,7 @@
             <p class="ui-ajuda">O tamanho e a ideia valem quando a IA escreve ou aprimora a primeira mensagem. Sem ideia, ela inventa a cena a partir da ficha.</p>
           </div>
 
-          <CampoComIA id="e-primeira" rotulo="Primeira mensagem" linhas={8} bind:valor={ficha.primeiraMensagem} maxlength={3000} ajuda={'A cena que abre a história: o mundo, quem {user} é ali, como os dois se conhecem e como o personagem está com {user} no começo (o que ele passa a sentir depois fica para depois). Nunca escreva falas de {user}.'} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'primeiraMensagem'} erro={erros.primeiraMensagem} aoGerar={(m) => gerarDoCampo('primeiraMensagem', m)} aoAcrescentar={(p) => gerarDoCampo('primeiraMensagem', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('primeiraMensagem', 'alterar', p)} aoDesfazer={anteriores.primeiraMensagem !== undefined ? () => desfazer('primeiraMensagem') : undefined} />
+          <CampoComIA id="e-primeira" rotulo="Primeira mensagem" linhas={8} bind:valor={ficha.primeiraMensagem} maxlength={LIMITE_DE_CAMPO.primeiraMensagem} ajuda={'A cena que abre a história: o mundo, quem {user} é ali, como os dois se conhecem e como o personagem está com {user} no começo (o que ele passa a sentir depois fica para depois). Nunca escreva falas de {user}.'} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'primeiraMensagem'} erro={erros.primeiraMensagem} aoGerar={(m) => gerarDoCampo('primeiraMensagem', m)} aoAcrescentar={(p) => gerarDoCampo('primeiraMensagem', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('primeiraMensagem', 'alterar', p)} aoDesfazer={anteriores.primeiraMensagem !== undefined ? () => desfazer('primeiraMensagem') : undefined} />
 
           <CampoComIA id="e-obj" rotulo="Objetivo (opcional)" curto bind:valor={ficha.objetivo} maxlength={200} ajuda={'O que quem conversa quer alcançar nesta história, como "Conquistar o coração de {char}".'} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'objetivo'} erro={erros.objetivo} aoGerar={(m) => gerarDoCampo('objetivo', m)} aoDesfazer={anteriores.objetivo !== undefined ? () => desfazer('objetivo') : undefined} />
 
@@ -1469,9 +1469,19 @@
     border-color: var(--acento);
   }
 
-  /* 6.3.0: the opening's size choice is a lighter version of the same buttons. */
+  /* 6.3.0: the opening's size choice is a lighter version of the same buttons (two by two on a phone, 6.3.1). */
+  .tipos.curtos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .tipos.curtos .tipo {
     min-height: 64px;
+  }
+
+  @media (min-width: 720px) {
+    .tipos.curtos {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 
   .abertura-ia {

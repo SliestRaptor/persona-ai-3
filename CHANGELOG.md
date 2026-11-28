@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.3.1 (27/11/2026)
+
+### Novo
+- **Primeira mensagem extra longa:** o seletor de tamanho ganhou "Extra longa", com até 1000 palavras. O campo da primeira mensagem passou a aceitar até 7000 letras para caber, e importar um personagem também aceita aberturas desse tamanho.
+
 ## 6.3.0 (27/11/2026)
 
 ### Novo
