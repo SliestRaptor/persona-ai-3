@@ -1,5 +1,5 @@
 <script lang="ts">
-  type Nome = 'voltar' | 'ajustes' | 'caderno' | 'enviar' | 'parar' | 'sol' | 'lua' | 'x' | 'mais' | 'olho' | 'olho-fechado' | 'lixeira' | 'tentar' | 'magia' | 'camera' | 'baixar' | 'subir' | 'check' | 'lapis' | 'direita' | 'home' | 'person' | 'restart' | 'dado' | 'lupa' | 'ramo' | 'pontos' | 'diamante' | 'conta' | 'trofeu' | 'coroa' | 'sacola' | 'sair';
+  type Nome = 'voltar' | 'ajustes' | 'caderno' | 'enviar' | 'parar' | 'sol' | 'lua' | 'x' | 'mais' | 'olho' | 'olho-fechado' | 'lixeira' | 'tentar' | 'magia' | 'camera' | 'baixar' | 'subir' | 'check' | 'lapis' | 'direita' | 'home' | 'person' | 'restart' | 'dado' | 'lupa' | 'ramo' | 'pontos' | 'diamante' | 'conta' | 'trofeu' | 'coroa' | 'sacola' | 'sair' | 'falar';
   let { nome, tamanho = 20 }: { nome: Nome; tamanho?: number } = $props();
 </script>
 
@@ -29,6 +29,9 @@
     <path d="M12 19V5M5 12l7-7 7 7" />
   {:else if nome === 'parar'}
     <rect x="7" y="7" width="10" height="10" rx="2" />
+  {:else if nome === 'falar'}
+    <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
+    <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
   {:else if nome === 'sol'}
     <circle cx="12" cy="12" r="4" />
     <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />

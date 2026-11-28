@@ -6,6 +6,7 @@
   import type { Lado } from '../ai/tipos';
   import Dialogo from '../componentes/Dialogo.svelte';
   import LocalAiPanel from '../componentes/LocalAiPanel.svelte';
+  import VoicePanel from '../componentes/VoicePanel.svelte';
   import DesktopUpdate from '../componentes/DesktopUpdate.svelte';
   import { desktopApp } from '../servicos/desktop';
   import { restartTours } from '../estado/tour.svelte';
@@ -194,6 +195,8 @@
     </section>
 
     <LocalAiPanel />
+
+    <VoicePanel />
 
     <section class="bloco">
       <h2>Modelo</h2>

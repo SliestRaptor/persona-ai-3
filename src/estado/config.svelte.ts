@@ -33,9 +33,13 @@ export interface Config {
   localBaixados: string[];
   /** 6.5.0: fix common slips while typing, in the chat and the editor. On by default. */
   autocorrect: boolean;
+  /** 6.6.0: who reads the characters' lines out loud (servicos in ai/voice). Local by default. */
+  voz: 'off' | 'local' | 'openai' | 'sistema';
+  /** 6.6.0: read every new reply on its own. Off by default. */
+  vozAuto: boolean;
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [], autocorrect: true };
+const PADRAO: Config = { anthropic: '', openai: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false };
 
 function carregar(): Config {
   try {

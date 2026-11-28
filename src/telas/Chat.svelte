@@ -33,6 +33,7 @@
   import { completarPersona, type Conversa, type Mensagem, type Persona, type Personagem } from '../dados/tipos';
   import { config, iaPronta, opcoesDeIA } from '../estado/config.svelte';
   import { finishText } from '../servicos/autocorrect';
+  import { speak, stopVoice, voice } from '../ai/voice/voice.svelte';
   import { autocorrect } from '../servicos/autocorrectDom';
   import { recordReply } from '../economia/wallet.svelte';
   import { playSound, soundForReply } from '../servicos/sounds';
@@ -321,6 +322,8 @@
       });
       await recarregar();
       playSound(soundForReply(r.mensagem.texto));
+      // 6.6.0: the new reply already comes out loud, if the person asked for it.
+      if (config.vozAuto && config.voz !== 'off' && personagem) void ouvir(r.mensagem);
       // 6.0.0: today's missions and the achievements count on the device.
       recordReply(personagem?.id);
       if (r.trocou) aviso = `Esta resposta veio do ${acharModelo(r.modelo)?.nome ?? r.modelo}. ${r.motivoDaTroca ?? ''}`.trim();
@@ -384,6 +387,15 @@
       e.preventDefault();
       selecionar(m);
     }
+  }
+
+  // Leaving the conversation stops the voice.
+  onMount(() => () => stopVoice());
+
+  /** 6.6.0: reads a character's message out loud with the voice chosen in the settings. */
+  function ouvir(m: Mensagem) {
+    if (!personagem) return;
+    return speak(`msg-${m.id}`, nomeNaTela(m.texto), personagem, config.voz, config.openai.trim());
   }
 
   async function copiar(m: Mensagem) {
@@ -726,6 +738,13 @@
                 <button class="acao" type="button" onclick={pedirRegerar}><Icone nome="tentar" tamanho={16} /> Regerar</button>
               {/if}
               {#if aberta}
+                {#if m.papel === 'personagem' && config.voz !== 'off'}
+                  {#if voice.speaking === `msg-${m.id}` || voice.preparing === `msg-${m.id}`}
+                    <button class="acao" type="button" onclick={stopVoice}><Icone nome="parar" tamanho={16} /> {voice.preparing === `msg-${m.id}` ? 'Preparando a voz...' : 'Parar'}</button>
+                  {:else}
+                    <button class="acao" type="button" onclick={() => ouvir(m)}><Icone nome="falar" tamanho={16} /> Ouvir</button>
+                  {/if}
+                {/if}
                 <button class="acao" type="button" onclick={() => copiar(m)}>Copiar</button>
                 {#if m.papel === 'usuario'}
                   <button class="acao" type="button" onclick={() => comecarEdicao(m)} disabled={gerando}>Editar</button>

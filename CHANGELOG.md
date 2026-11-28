@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.6.0 (28/11/2026)
+
+### Novo
+- **Voz dos personagens:** os personagens leem em voz alta o que falam. Toque numa fala e escolha "Ouvir", ou ligue "Ler as respostas sozinho" para cada resposta nova já sair falada. Só a fala é lida: *ações*, (pensamentos), {recados} e mensagens de celular ficam de fora.
+- **Três jeitos de falar,** em Configurações, "Voz dos personagens":
+  - **No aparelho (o padrão):** grátis e sem chave. Baixa uns 400 MB uma vez e depois funciona sem internet, na placa de vídeo quando dá. São 5 vozes femininas e 5 masculinas.
+  - **OpenAI:** a mais expressiva, que fala com o jeito de cada personagem. Usa a sua chave da OpenAI e custa uns 2 centavos de dólar por minuto de fala (estimativa).
+  - **Do sistema:** sem baixar nada. No computador sai robótica; no celular costuma ser boa.
+- Cada personagem tem sempre a mesma voz, escolhida pelo gênero da ficha.
+- Botões para ouvir uma voz feminina e uma masculina antes de usar, e para apagar a voz baixada.
+
 ## 6.5.0 (28/11/2026)
 
 ### Novo

@@ -705,3 +705,30 @@ no aparelho, sem IA e sem custo (pedido dele: "corretor enquanto digita", no cha
 - **Desfazer:** Backspace logo depois de uma troca devolve o que foi digitado e põe a palavra numa
   lista de ignoradas daquele campo, até a tela fechar.
 - **Interruptor:** `autocorrect` nas Configurações ("Corretor automático"), ligado por padrão.
+
+## 25. Voz dos personagens (6.6.0)
+
+Os personagens leem em voz alta o que falam. A escolha do motor e o porquê estão em
+`docs/pesquisa-tts.md`. Tudo mora em `src/ai/voice/`.
+
+- **O que é lido** (`spokenText`): só a fala. Sai das partes normais da mensagem (não das de celular),
+  e dentro delas só os segmentos de fala: `*ações*`, `(pensamentos)` e `{recados}` ficam de fora. O
+  texto chega já com os nomes resolvidos (`nomeNaTela`, então `{user}` vira o nome da pessoa).
+- **Três motores** (`config.voz`, escolhido em Configurações, "Voz dos personagens"):
+  - `local` (padrão): **Supertonic 3** (código MIT, pesos OpenRAIL-M), portado do exemplo oficial
+    para `supertonic.ts` e rodando num Web Worker (`voice.worker.ts`) com o `onnxruntime-web` 1.31.1
+    (WebGPU quando a placa deixa, senão WASM). Os arquivos (uns 400 MB) vêm do Hugging Face numa
+    revisão fixada (`SUPERTONIC_REVISION` em `catalog.ts`) e ficam no cache `voz-supertonic-3-<rev>`:
+    **não pode começar com `pai3-`**, senão o service worker apaga na atualização seguinte. O
+    "Apagar todos os dados" leva junto. Uma fala por vez (fila no worker).
+  - `openai`: `gpt-4o-mini-tts` pela chave da OpenAI da pessoa, com `instructions` curtas (quem fala,
+    a primeira frase da personalidade, português do Brasil). Paga por uso; a tela diz o custo estimado.
+  - `sistema`: `speechSynthesis`. No Electron do PC só existem a Maria e o Daniel (robóticas);
+    no celular costuma ter voz boa.
+- **A voz de cada personagem** (`voiceFor`): pelo gênero da ficha (`genderOf`), e sempre a mesma
+  entre as cinco do gênero, por um hash do id e do nome. Gênero não dito cai numa voz feminina.
+- **Na conversa:** tocar numa fala do personagem mostra "Ouvir" (e "Parar" enquanto prepara ou fala).
+  Com "Ler as respostas sozinho" (`config.vozAuto`), cada resposta nova já sai falada. Sair da
+  conversa para a voz.
+- **Testes:** `voice.test.ts` (o que é lido, a voz de cada um, o corte do texto, a instrução da
+  OpenAI e o nome do cache). O motor local foi testado na janela do app com o download de verdade.
