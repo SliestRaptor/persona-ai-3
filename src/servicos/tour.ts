@@ -100,12 +100,12 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: '[data-tour="descricao"]',
       title: 'Criar pela descrição',
-      text: 'Conte como o personagem é, do seu jeito, e a IA cria ele inteiro de uma vez. Depois é só conferir as etapas.',
+      text: 'Toque aqui, conte como o personagem é, do seu jeito, e a IA cria ele inteiro de uma vez. Depois é só conferir as etapas.',
     },
     {
       target: '[data-tour="canon"]',
       title: 'Personagem que já existe',
-      text: 'Diga quem é (de anime, jogo, livro ou filme) e a IA monta a ficha inteira de uma vez, respeitando a idade da obra.',
+      text: 'Toque aqui, diga quem é (de anime, jogo, livro ou filme) e a IA monta a ficha inteira de uma vez, respeitando a idade da obra.',
     },
     {
       target: '[data-tour="gerar"]',

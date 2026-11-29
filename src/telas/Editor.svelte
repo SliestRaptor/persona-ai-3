@@ -142,6 +142,11 @@
   /** What the AI made, shown above the steps until the person saves or undoes. */
   let ideaDone = $state<{ name: string; notice: string; minor: boolean; age: number | null; start: string | null } | null>(null);
   let beforeIdea: Ficha | null = null;
+  /** 7.6.1: which way of creating with the AI is open (only one at a time, none at first). */
+  let aiPanel = $state<'descricao' | 'canon' | null>(null);
+  function toggleAiPanel(p: 'descricao' | 'canon') {
+    aiPanel = aiPanel === p ? null : p;
+  }
   // ---------- change the whole character (4.7.0) ----------
   let alterBusy = $state(false);
   let alterError = $state('');
@@ -880,42 +885,56 @@
       <!-- ===== 1. Básico ===== -->
       {#if etapa === 0}
         {#if !editando}
-          <section class="canon" data-tour="descricao">
-            <h2>Criar pela descrição</h2>
-            <p class="ui-ajuda">Conte como é o personagem, do seu jeito. A IA cria ele inteiro de uma vez: nome, ficha, falas, primeira mensagem, lore e fases. Você confere antes de criar.</p>
-            <label class="ui-rotulo" for="e-ideia">Como ele é</label>
-            <textarea id="e-ideia" class="ui-campo" rows="4" bind:value={ideaText} maxlength={MAX_DESCRIPTION} placeholder="uma bruxa ranzinza que mora em cima de uma livraria velha, odeia visitas e finge não gostar de mim..." disabled={ideaBusy}></textarea>
-            {#if ideaText.length > MAX_DESCRIPTION - 300}<p class="ui-ajuda">{ideaText.length} de {MAX_DESCRIPTION} caracteres</p>{/if}
-            <div class="canon-relacao" role="radiogroup" aria-label="Relação na história">
-              {#each tipos as tp (tp.id)}
-                <button class="pilula" class:ativa={ideaRelationship === tp.id} type="button" role="radio" aria-checked={ideaRelationship === tp.id} onclick={() => (ideaRelationship = tp.id)} disabled={ideaBusy}>{tp.nome}</button>
-              {/each}
+          <!-- 7.6.1: one small card; each way of creating with the AI opens only when chosen. -->
+          <section class="canon ia-criar">
+            <h2>Criar com IA</h2>
+            <div class="ia-escolhas">
+              <button class="ia-escolha" class:ativa={aiPanel === 'descricao'} type="button" aria-expanded={aiPanel === 'descricao'} aria-controls="e-ia-descricao" data-tour="descricao" onclick={() => toggleAiPanel('descricao')}>
+                <Icone nome="magia" tamanho={20} />
+                <span><strong>Pela descrição</strong><small>Do seu jeito</small></span>
+              </button>
+              <button class="ia-escolha" class:ativa={aiPanel === 'canon'} type="button" aria-expanded={aiPanel === 'canon'} aria-controls="e-ia-canon" data-tour="canon" onclick={() => toggleAiPanel('canon')}>
+                <Icone nome="livro" tamanho={20} />
+                <span><strong>Que já existe</strong><small>De uma obra</small></span>
+              </button>
             </div>
-            <button class="ui-botao principal" type="button" onclick={createIdea} disabled={!temChave || ideaText.trim().length < MIN_DESCRIPTION || ocupado}>
-              <Icone nome="magia" tamanho={18} />{ideaBusy ? 'Criando o personagem...' : 'Gerar personagem inteiro'}
-            </button>
+
+            {#if aiPanel === 'descricao'}
+              <div class="ia-painel" id="e-ia-descricao">
+                <p class="ui-ajuda">Conte como é o personagem, do seu jeito. A IA cria ele inteiro de uma vez: nome, ficha, falas, primeira mensagem, lore e fases. Você confere antes de criar.</p>
+                <label class="ui-rotulo" for="e-ideia">Como ele é</label>
+                <textarea id="e-ideia" class="ui-campo" rows="4" bind:value={ideaText} maxlength={MAX_DESCRIPTION} placeholder="uma bruxa ranzinza que mora em cima de uma livraria velha, odeia visitas e finge não gostar de mim..." disabled={ideaBusy}></textarea>
+                {#if ideaText.length > MAX_DESCRIPTION - 300}<p class="ui-ajuda">{ideaText.length} de {MAX_DESCRIPTION} caracteres</p>{/if}
+                <div class="canon-relacao" role="radiogroup" aria-label="Relação na história">
+                  {#each tipos as tp (tp.id)}
+                    <button class="pilula" class:ativa={ideaRelationship === tp.id} type="button" role="radio" aria-checked={ideaRelationship === tp.id} onclick={() => (ideaRelationship = tp.id)} disabled={ideaBusy}>{tp.nome}</button>
+                  {/each}
+                </div>
+                <button class="ui-botao principal" type="button" onclick={createIdea} disabled={!temChave || ideaText.trim().length < MIN_DESCRIPTION || ocupado}>
+                  <Icone nome="magia" tamanho={18} />{ideaBusy ? 'Criando o personagem...' : 'Gerar personagem inteiro'}
+                </button>
+                {#if ideaError}<p class="ui-erro" role="alert">{ideaError}</p>{/if}
+              </div>
+            {:else if aiPanel === 'canon'}
+              <div class="ia-painel" id="e-ia-canon">
+                <p class="ui-ajuda">De um anime, jogo, livro, filme ou série. A IA monta a ficha inteira com o que sabe da obra, e você confere antes de criar.</p>
+                <label class="ui-rotulo" for="e-canon-quem">Quem é</label>
+                <input id="e-canon-quem" data-sem-corretor class="ui-campo" type="text" bind:value={canonWho} maxlength={MAX_WHO} placeholder="Makima, de Chainsaw Man" autocomplete="off" disabled={canonBusy} />
+                <label class="ui-rotulo" for="e-canon-jeito">Do seu jeito (opcional)</label>
+                <textarea id="e-canon-jeito" class="ui-campo" rows="3" bind:value={canonTwist} maxlength={MAX_TWIST} placeholder="como colega de faculdade, depois do fim da história..." disabled={canonBusy}></textarea>
+                {#if canonTwist.length > MAX_TWIST - 200}<p class="ui-ajuda">{canonTwist.length} de {MAX_TWIST} caracteres</p>{/if}
+                <div class="canon-relacao" role="radiogroup" aria-label="Relação na história">
+                  {#each tipos as tp (tp.id)}
+                    <button class="pilula" class:ativa={canonRelationship === tp.id} type="button" role="radio" aria-checked={canonRelationship === tp.id} onclick={() => (canonRelationship = tp.id)} disabled={canonBusy}>{tp.nome}</button>
+                  {/each}
+                </div>
+                <button class="ui-botao principal" type="button" onclick={createCanon} disabled={!temChave || !canonWho.trim() || ocupado}>
+                  <Icone nome="magia" tamanho={18} />{canonBusy ? 'Montando a ficha...' : 'Criar com IA'}
+                </button>
+                {#if canonError}<p class="ui-erro" role="alert">{canonError}</p>{/if}
+              </div>
+            {/if}
             {#if !temChave}<p class="ui-ajuda">Para usar a IA, coloque a sua chave ou baixe uma IA grátis nas configurações.</p>{/if}
-            {#if ideaError}<p class="ui-erro" role="alert">{ideaError}</p>{/if}
-          </section>
-          <p class="ou">ou</p>
-          <section class="canon" data-tour="canon">
-            <h2>Personagem que já existe</h2>
-            <p class="ui-ajuda">De um anime, jogo, livro, filme ou série. A IA monta a ficha inteira com o que sabe da obra, e você confere antes de criar.</p>
-            <label class="ui-rotulo" for="e-canon-quem">Quem é</label>
-            <input id="e-canon-quem" data-sem-corretor class="ui-campo" type="text" bind:value={canonWho} maxlength={MAX_WHO} placeholder="Makima, de Chainsaw Man" autocomplete="off" disabled={canonBusy} />
-            <label class="ui-rotulo" for="e-canon-jeito">Do seu jeito (opcional)</label>
-            <textarea id="e-canon-jeito" class="ui-campo" rows="3" bind:value={canonTwist} maxlength={MAX_TWIST} placeholder="como colega de faculdade, depois do fim da história..." disabled={canonBusy}></textarea>
-            {#if canonTwist.length > MAX_TWIST - 200}<p class="ui-ajuda">{canonTwist.length} de {MAX_TWIST} caracteres</p>{/if}
-            <div class="canon-relacao" role="radiogroup" aria-label="Relação na história">
-              {#each tipos as tp (tp.id)}
-                <button class="pilula" class:ativa={canonRelationship === tp.id} type="button" role="radio" aria-checked={canonRelationship === tp.id} onclick={() => (canonRelationship = tp.id)} disabled={canonBusy}>{tp.nome}</button>
-              {/each}
-            </div>
-            <button class="ui-botao principal" type="button" onclick={createCanon} disabled={!temChave || !canonWho.trim() || ocupado}>
-              <Icone nome="magia" tamanho={18} />{canonBusy ? 'Montando a ficha...' : 'Criar com IA'}
-            </button>
-            {#if !temChave}<p class="ui-ajuda">Para usar a IA, coloque a sua chave ou baixe uma IA grátis nas configurações.</p>{/if}
-            {#if canonError}<p class="ui-erro" role="alert">{canonError}</p>{/if}
           </section>
           <p class="ou">ou crie do zero</p>
         {/if}
@@ -1636,7 +1655,61 @@
     margin-top: 0;
   }
 
-  .canon > .ui-botao {
+  .ia-escolhas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--e-2);
+  }
+
+  .ia-escolha {
+    display: flex;
+    align-items: center;
+    gap: var(--e-2);
+    min-height: 56px;
+    padding: var(--e-2) var(--e-3);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-card);
+    background: transparent;
+    color: var(--texto-1);
+    text-align: left;
+    transition: border-color 160ms ease-out, background-color 160ms ease-out;
+  }
+
+  .ia-escolha:hover {
+    border-color: color-mix(in srgb, var(--acento) 60%, var(--borda));
+  }
+
+  .ia-escolha.ativa {
+    border-color: var(--acento);
+    background: color-mix(in srgb, var(--acento) 14%, transparent);
+  }
+
+  .ia-escolha :global(svg) {
+    flex: none;
+    color: var(--acento);
+  }
+
+  .ia-escolha span {
+    display: grid;
+    min-width: 0;
+  }
+
+  .ia-escolha strong {
+    font-size: var(--t-pequeno);
+  }
+
+  .ia-escolha small {
+    color: var(--texto-3);
+    font-size: var(--t-pequeno);
+  }
+
+  .ia-painel {
+    display: grid;
+    gap: var(--e-2);
+    margin-top: var(--e-2);
+  }
+
+  .ia-painel > .ui-botao {
     justify-self: start;
     margin-top: var(--e-2);
   }

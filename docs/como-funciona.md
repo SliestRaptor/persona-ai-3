@@ -1090,7 +1090,8 @@ baixada de verdade.
 Pedido dele em 29/11/2026: um botão para dar a descrição do personagem e a IA já gerar ele inteiro.
 
 **Na tela:** a primeira etapa do editor, só para personagem novo, ganhou o bloco "Criar pela descrição" (acima do
-"Personagem que já existe"): um campo de texto (até 3000 letras, `MAX_DESCRIPTION`), a escolha da relação (romance,
+"Personagem que já existe"; desde a 7.6.1, a pedido dele, os dois ficam num cartão pequeno, "Criar com IA", com os
+botões "Pela descrição" e "Que já existe", e cada formulário só abre quando o botão dele é tocado, `aiPanel` no editor): um campo de texto (até 3000 letras, `MAX_DESCRIPTION`), a escolha da relação (romance,
 amizade e aventura, sem relação) e o botão "Gerar personagem inteiro". Deu certo, a ficha é preenchida, o editor vai
 para a revisão e um cartão mostra o nome, o começo do casal (se houver), o aviso das regras e o "Desfazer", que
 devolve a ficha de antes. Personagem já salvo usa o "Alterar o personagem todo" (seção do 4.7.0), não este.

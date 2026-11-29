@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.6.1 (29/11/2026)
+
+### Mudou
+- No começo do editor, os dois blocos grandes viraram um cartão pequeno, "Criar com IA", com dois botões: "Pela descrição" e "Que já existe". Cada um abre o seu formulário só quando você toca nele, e tocar de novo fecha.
+
 ## 7.6.0 (29/11/2026)
 
 ### Novo
