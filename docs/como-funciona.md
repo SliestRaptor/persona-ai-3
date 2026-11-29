@@ -1059,7 +1059,8 @@ cliente, deixa a principal tentar sozinha e, numa falha técnica (`ErroIA.tecnic
 com o prompt enxuto. Os pedidos auxiliares (capítulos, memória, geradores do editor) seguem pelo cliente: com
 reserva local, numa falha eles também vão para o aparelho, com o prompt deles.
 
-**Na recusa e na cena de sexo** (`config.localTroca`, desligado por padrão; `config.localModeloTroca` escolhe
+**Na recusa e na cena de sexo** (na tela, desde a 7.5.1, a opção se chama só "IA do aparelho na recusa", a pedido
+dele; o funcionamento não mudou) (`config.localTroca`, desligado por padrão; `config.localModeloTroca` escolhe
 qual IA baixada, senão a primeira; vira `opcoes.localTroca`):
 
 - `localTrocaFor` decide se vale: só com IA da chave como principal, nunca na IA simulada, e **nunca quando a

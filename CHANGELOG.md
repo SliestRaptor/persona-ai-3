@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.5.1 (29/11/2026)
+
+### Mudou
+- A opção das Configurações agora se chama só "IA do aparelho na recusa", com uma explicação mais curta. Ela funciona do mesmo jeito.
+
 ## 7.5.0 (29/11/2026)
 
 ### Novo

@@ -239,10 +239,10 @@
             disabled={!localOptions.length}
           />
           <span>
-            <strong>IA do aparelho na recusa e na cena de sexo</strong>
+            <strong>IA do aparelho na recusa</strong>
             <small>
               {#if localOptions.length}
-                Quando o Claude ou o GPT recusar uma parte, ou a cena chegar ao sexo, a IA do aparelho escreve essa resposta, sem corte. Depois a conversa volta para a IA principal, que nunca recebe esse texto, só um aviso de que a cena aconteceu. Nunca vale com personagem menor de idade.
+                Quando o Claude ou o GPT recusar ou cortar uma parte, a IA do aparelho escreve essa resposta. Depois a conversa volta para a IA principal, que nunca recebe esse texto. Nunca vale com personagem menor de idade.
               {:else}
                 Baixe uma IA do aparelho (em "IA grátis no aparelho", aqui em cima) para ligar.
               {/if}
