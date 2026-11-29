@@ -910,3 +910,35 @@ por resposta. A tela tira a marcação (`stripAudioTags`, sem deixar espaço ant
 **Testes:** `src/ai/voice/timeline.test.ts` (a fila, o tamanho das pausas, o som na pausa, o que não é
 lido, a marcação escondida, o pedido do som, o cache e a regra no prompt). **Não testado** com a
 ElevenLabs de verdade nem com a IA escrevendo as marcações (sem chave aqui).
+
+## 30. Sons gravados (7.2.0)
+
+Os 13 sons do app (`SoundId` em `src/servicos/sounds.ts`) ganharam uma versão gravada, feita em
+29/11/2026 com o plugin da ElevenLabs (efeitos sonoros, modelo `eleven_text_to_sound_v3`), na conta dele.
+O plano é pago (Creator), e a documentação da ElevenLabs diz que o que é gerado num plano pago pode
+ser usado comercialmente, por tempo indeterminado. Por isso os arquivos podem ir no repositório público
+e no app. No plano grátis não poderiam.
+
+- **Como foram feitos:** um prompt curto e concreto por som (o guia do modelo pede isso), 2 variações
+  cada, 17 créditos por variação, uns 440 créditos no total. O fluxo fica na conta dele, na ElevenLabs.
+- **Como foram escolhidos:** eu não ouço áudio, então a escolha foi por medição (`ferramentas/sons.py`
+  guarda a escolha em `CHOSEN`). Contam: começar logo, volume útil, duração e brilho certo (grave para
+  o erro, agudo para a moeda). Duas variações saíram ruins e foram descartadas: uma de "enviar" era
+  quase silêncio, e uma de "erro" saiu baixa demais.
+- **Preparo** (`python ferramentas/sons.py <pasta com as variações>`): corta o silêncio do começo,
+  guarda no máximo alguns décimos (de 0,35 s no enviar a 1,9 s na iniciativa; o trovão, 4 s), com
+  4 ms de entrada e um fade no último quarto. O volume é igualado pelo RMS da parte que soa (de -26 a
+  -28 dBFS), com teto de -6 dBFS no pico. Sai em MP3 mono 96 kbps em `public/sons/<id>.mp3`, uns
+  230 KB no total. Para trocar um som: gerar outra variação, pôr na pasta, mudar o `CHOSEN` e rodar
+  de novo.
+- **Como tocam:** `preloadSounds` busca e decodifica os 13 uma vez, 1,5 s depois de abrir o app,
+  num `OfflineAudioContext`. Isso não precisa de toque nem liga a saída de áudio, e o buffer serve em
+  qualquer contexto. `playSound` toca o gravado (com `RECORDED_GAIN` 0,8) quando ele já carregou. Se o
+  arquivo falhou, se ainda não carregou ou se o interruptor está desligado, toca o sintetizado, que
+  continua inteiro no código. O service worker guarda os arquivos depois do primeiro uso, então
+  funcionam sem internet.
+- **Interruptor:** `config.sonsGravados` ("Sons gravados", ligado por padrão), embaixo de "Sons".
+- **Testes:** `src/servicos/recorded-sounds.test.ts` confere que todo som tem arquivo, que é MP3 e que
+  é pequeno, e que desligado nunca usa o gravado. Conferido no navegador: os 13 carregam com a duração
+  certa, e o `receive` toca o arquivo (e volta ao sintetizado com o interruptor desligado). **Ninguém
+  ouviu ainda:** o timbre de cada um é para ele julgar.

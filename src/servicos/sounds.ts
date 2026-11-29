@@ -118,6 +118,59 @@ let ctx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let enabled = () => true;
 
+// ---------------------------------------------------------------- recorded sounds (7.2.0)
+// Thirteen short files made with ElevenLabs (SFX v3, on a paid plan, so they can ship with the app),
+// cut and levelled by ferramentas/sons.py into public/sons/<id>.mp3. They play when they are loaded;
+// until then, if a file fails, or with "Sons gravados" off, the synthesized sound above plays instead.
+
+/** The recorded sounds, one file per sound. */
+export const RECORDED_SOUNDS: SoundId[] = ['send', 'receive', 'phone', 'achievement', 'coin', 'error', 'initiative', 'closer', 'distant', 'delete', 'version', 'created', 'thunder'];
+/** The files are levelled a bit above the synthesized notes; this brings them to the same place. */
+export const RECORDED_GAIN = 0.8;
+
+let recordedOn = () => true;
+const recorded = new Map<SoundId, AudioBuffer | 'failed'>();
+let preloading: Promise<void> | null = null;
+
+export function soundFileUrl(id: SoundId): string {
+  const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
+  return `${base.endsWith('/') ? base : `${base}/`}sons/${id}.mp3`;
+}
+
+/** Who decides between the recorded and the synthesized sounds (the settings); set once by the app. */
+export function setRecordedSwitch(isOn: () => boolean): void {
+  recordedOn = isOn;
+}
+
+/**
+ * Loads every recorded sound once (about 230 KB). Decoding goes through an offline context, so it
+ * needs no tap from the person and never wakes the audio output; the buffers play in any context.
+ */
+export function preloadSounds(fetchImpl: typeof fetch = fetch): Promise<void> {
+  if (preloading) return preloading;
+  if (typeof OfflineAudioContext === 'undefined') return Promise.resolve();
+  const decoder = new OfflineAudioContext(1, 1, 44100);
+  preloading = Promise.all(
+    RECORDED_SOUNDS.map(async (id) => {
+      try {
+        const res = await fetchImpl(soundFileUrl(id));
+        if (!res.ok) throw new Error(String(res.status));
+        recorded.set(id, await decoder.decodeAudioData(await res.arrayBuffer()));
+      } catch {
+        recorded.set(id, 'failed');
+      }
+    }),
+  ).then(() => undefined);
+  return preloading;
+}
+
+/** The recorded sound ready to play, or null (not loaded yet, failed, or switched off). */
+export function recordedBuffer(id: SoundId): AudioBuffer | null {
+  if (!recordedOn()) return null;
+  const b = recorded.get(id);
+  return b && b !== 'failed' ? b : null;
+}
+
 /** Two seconds of white noise, made once and reused by every noise note. */
 function noise(ac: BaseAudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === ac.sampleRate) return noiseBuffer;
@@ -187,6 +240,17 @@ export function playSound(id: SoundId, delay = 0): void {
   const ac = context();
   if (!ac) return;
   try {
+    if (recordedOn()) void preloadSounds();
+    const buffer = recordedBuffer(id);
+    if (buffer) {
+      const src = ac.createBufferSource();
+      const amp = ac.createGain();
+      src.buffer = buffer;
+      amp.gain.value = RECORDED_GAIN;
+      src.connect(amp).connect(ac.destination);
+      src.start(ac.currentTime + 0.01 + delay);
+      return;
+    }
     scheduleSound(ac, id, ac.currentTime + 0.01 + delay);
   } catch {
     // No sound is better than a broken screen.

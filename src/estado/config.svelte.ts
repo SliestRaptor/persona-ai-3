@@ -4,7 +4,7 @@
 
 import { MODELO_PADRAO } from '../ai/modelos';
 import { isLocalModel, LOCAL_PREFIX } from '../ai/local/models';
-import { setSoundSwitch } from '../servicos/sounds';
+import { preloadSounds, setRecordedSwitch, setSoundSwitch } from '../servicos/sounds';
 import type { OpcoesDeCriacao } from '../servicos/campos';
 import type { OpcoesDoChat } from '../servicos/conversa';
 import type { Tamanho } from '../ai/prompt';
@@ -31,6 +31,8 @@ export interface Config {
   effects: boolean;
   /** Sound effects (4.4.0): send, reply, phone message, achievement, diamonds, error. On by default. */
   sons: boolean;
+  /** 7.2.0: the recorded sounds (made with ElevenLabs) instead of the synthesized ones. On by default. */
+  sonsGravados: boolean;
   /** 6.0.0: WebLLM ids of the local models downloaded on this device (checked again on the settings screen). */
   localBaixados: string[];
   /** 6.5.0: fix common slips while typing, in the chat and the editor. On by default. */
@@ -43,7 +45,7 @@ export interface Config {
   vozEfeitos: boolean;
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true };
+const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true };
 
 function carregar(): Config {
   try {
@@ -62,6 +64,9 @@ function carregar(): Config {
 export const config: Config = $state(carregar());
 
 setSoundSwitch(() => config.sons);
+setRecordedSwitch(() => config.sonsGravados);
+// 7.2.0: the recorded sounds load in the background a moment after opening, so the first one is ready.
+if (typeof window !== 'undefined' && config.sons && config.sonsGravados) setTimeout(() => void preloadSounds(), 1500);
 
 export function salvarConfig(): void {
   try {

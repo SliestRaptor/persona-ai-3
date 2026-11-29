@@ -259,6 +259,15 @@
           <small>Um som baixinho ao enviar, quando chega resposta ou mensagem de celular, e nas conquistas e diamantes.</small>
         </span>
       </label>
+      {#if config.sons}
+        <label class="interruptor">
+          <input type="checkbox" bind:checked={config.sonsGravados} onchange={salvarConfig} />
+          <span>
+            <strong>Sons gravados</strong>
+            <small>Sons de verdade (um sininho, uma página virando, um trovão) em vez dos bipes sintetizados. Desligado, voltam os sons de antes.</small>
+          </span>
+        </label>
+      {/if}
 
       <label class="interruptor">
         <input type="checkbox" bind:checked={config.sugestoes} onchange={salvarConfig} />

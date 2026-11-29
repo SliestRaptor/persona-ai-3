@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.2.0 (29/11/2026)
+
+### Novo
+- **Sons gravados:** os 13 sons do app (enviar, resposta, celular, conquista, diamantes, erro, quando o personagem puxa assunto, mais perto, mais longe, apagar, trocar de versão, personagem criado e trovão) agora são sons de verdade, feitos com a ElevenLabs, no lugar dos bipes sintetizados. Juntos têm uns 230 KB e vêm com o app, sem precisar de internet nem de chave.
+- Interruptor "Sons gravados" nas Configurações, embaixo de "Sons": desligado, voltam os sons sintetizados de antes. Se algum arquivo não carregar, aquele som toca no jeito antigo.
+
 ## 7.1.0 (29/11/2026)
 
 ### Novo
