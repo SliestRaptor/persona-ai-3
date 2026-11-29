@@ -36,7 +36,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     {
       target: '[data-tour="criar"]',
       title: 'Criar personagem',
-      text: 'Do zero, com a IA ajudando em cada campo, ou um que já existe, de anime, jogo, livro ou filme.',
+      text: 'Do zero, com a IA ajudando em cada campo, inteiro pela IA a partir de uma descrição sua, ou um que já existe, de anime, jogo, livro ou filme.',
     },
     {
       target: '[data-tour="diamantes"]',
@@ -96,6 +96,11 @@ export const TOURS: Record<TourId, TourStep[]> = {
       target: '[data-tour="etapas"]',
       title: 'Etapas',
       text: 'O personagem se cria em seis etapas. Dá para pular entre elas a qualquer hora, e o rascunho fica guardado no aparelho.',
+    },
+    {
+      target: '[data-tour="descricao"]',
+      title: 'Criar pela descrição',
+      text: 'Conte como o personagem é, do seu jeito, e a IA cria ele inteiro de uma vez. Depois é só conferir as etapas.',
     },
     {
       target: '[data-tour="canon"]',

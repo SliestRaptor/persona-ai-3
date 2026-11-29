@@ -32,6 +32,7 @@
   import CreatingScreen from '../componentes/CreatingScreen.svelte';
   import { withoutDashes } from '../ai/dashes';
   import { applyCanon, CanonError, createFromCanon, MAX_TWIST, MAX_WHO } from '../servicos/canon';
+  import { applyDescription, createFromDescription, DescriptionError, MAX_DESCRIPTION, MIN_DESCRIPTION } from '../servicos/fromDescription';
   import { fichaDoPersonagem, fichaVazia, limparFicha, moderarFicha, pendenciasDaFicha, type Ficha } from '../servicos/ficha';
   import { apagarRascunho, gravarRascunho, lerRascunho, type Rascunho } from '../servicos/rascunho';
   import { FichaRecusada, gerarOQueFalta, salvarFicha, type SavePhase } from '../servicos/salvar';
@@ -133,6 +134,14 @@
   /** What the AI made, shown above the steps until the person saves or undoes. */
   let canonDone = $state<{ name: string; work: string; setting: string; notice: string; minor: boolean; age: number | null } | null>(null);
   let beforeCanon: Ficha | null = null;
+  // ---------- character from a description (7.6.0) ----------
+  let ideaText = $state('');
+  let ideaRelationship = $state<TipoDeHistoria>('romance');
+  let ideaBusy = $state(false);
+  let ideaError = $state('');
+  /** What the AI made, shown above the steps until the person saves or undoes. */
+  let ideaDone = $state<{ name: string; notice: string; minor: boolean; age: number | null; start: string | null } | null>(null);
+  let beforeIdea: Ficha | null = null;
   // ---------- change the whole character (4.7.0) ----------
   let alterBusy = $state(false);
   let alterError = $state('');
@@ -141,7 +150,7 @@
   let beforeAlter: Ficha | null = null;
   const hasContent = $derived(!!(ficha.descricao.trim() || ficha.personalidade.trim()));
 
-  const ocupado = $derived(gerandoCampo !== null || gerandoParte !== null || gerandoOQueFalta || canonBusy || alterBusy);
+  const ocupado = $derived(gerandoCampo !== null || gerandoParte !== null || gerandoOQueFalta || canonBusy || alterBusy || ideaBusy);
   const menor = $derived(ficha.idade != null && ficha.idade < 18);
 
   let controle: AbortController | null = null;
@@ -345,6 +354,42 @@
     }
   }
 
+  async function createIdea() {
+    if (ocupado || ideaText.trim().length < MIN_DESCRIPTION) return;
+    ideaBusy = true;
+    ideaError = '';
+    controle = new AbortController();
+    try {
+      const sheet = await createFromDescription({ description: ideaText, relationship: ideaRelationship }, opcoes(), { signal: controle.signal });
+      const before = $state.snapshot(ficha) as Ficha;
+      const next = applyDescription(before, sheet);
+      if (moderarFicha(next).length) {
+        ideaError = 'A IA escreveu algo que o app não aceita. Tente de novo ou mude a descrição.';
+        return;
+      }
+      beforeIdea = before;
+      ficha = next;
+      idadeTexto = ficha.idade == null ? '' : String(ficha.idade);
+      const startName = sheet.start ? COMECOS.find((c) => c.id === sheet.start)?.nome.toLowerCase() ?? null : null;
+      ideaDone = { name: sheet.fields.nome, notice: sheet.notice, minor: sheet.minor, age: sheet.fields.idade, start: startName };
+      conferir();
+      irParaEtapa(ULTIMA);
+    } catch (e) {
+      ideaError = e instanceof DescriptionError ? e.message : mensagemDe(e);
+    } finally {
+      ideaBusy = false;
+    }
+  }
+
+  function undoIdea() {
+    if (beforeIdea) ficha = beforeIdea;
+    idadeTexto = ficha.idade == null ? '' : String(ficha.idade);
+    beforeIdea = null;
+    ideaDone = null;
+    conferir();
+    irParaEtapa(0);
+  }
+
   async function runAlterAll(request: string) {
     if (ocupado) return;
     alterBusy = true;
@@ -518,6 +563,8 @@
       idadeTexto = ficha.idade == null ? '' : String(ficha.idade);
       canonDone = null;
       beforeCanon = null;
+      ideaDone = null;
+      beforeIdea = null;
       alterDone = null;
       beforeAlter = null;
       const incompleto = r.faltou.length > 0 || r.erroDoPacote !== null;
@@ -801,6 +848,20 @@
         </div>
       {/if}
 
+      {#if ideaDone}
+        <div class="canon-feito" role="status">
+          <strong>{ideaDone.name}, criado pela IA a partir da sua descrição</strong>
+          {#if ideaDone.start}<span>Na história, os dois começam {ideaDone.start}.</span>{/if}
+          {#if ideaDone.minor}
+            <span>Pela descrição, {ideaDone.name} tem {ideaDone.age} anos: a história ficou como amizade e aventura, sem romance.</span>
+          {:else if ideaDone.notice}
+            <span>{ideaDone.notice}</span>
+          {/if}
+          <span>Confira as etapas antes de criar. O resumo, os tópicos de lore, os rituais e os passos do objetivo são feitos ao criar.</span>
+          <button class="ui-botao" type="button" onclick={undoIdea}>Desfazer</button>
+        </div>
+      {/if}
+
       {#if alterDone}
         <div class="canon-feito" role="status">
           <strong>Personagem alterado pela IA</strong>
@@ -819,6 +880,24 @@
       <!-- ===== 1. Básico ===== -->
       {#if etapa === 0}
         {#if !editando}
+          <section class="canon" data-tour="descricao">
+            <h2>Criar pela descrição</h2>
+            <p class="ui-ajuda">Conte como é o personagem, do seu jeito. A IA cria ele inteiro de uma vez: nome, ficha, falas, primeira mensagem, lore e fases. Você confere antes de criar.</p>
+            <label class="ui-rotulo" for="e-ideia">Como ele é</label>
+            <textarea id="e-ideia" class="ui-campo" rows="4" bind:value={ideaText} maxlength={MAX_DESCRIPTION} placeholder="uma bruxa ranzinza que mora em cima de uma livraria velha, odeia visitas e finge não gostar de mim..." disabled={ideaBusy}></textarea>
+            {#if ideaText.length > MAX_DESCRIPTION - 300}<p class="ui-ajuda">{ideaText.length} de {MAX_DESCRIPTION} caracteres</p>{/if}
+            <div class="canon-relacao" role="radiogroup" aria-label="Relação na história">
+              {#each tipos as tp (tp.id)}
+                <button class="pilula" class:ativa={ideaRelationship === tp.id} type="button" role="radio" aria-checked={ideaRelationship === tp.id} onclick={() => (ideaRelationship = tp.id)} disabled={ideaBusy}>{tp.nome}</button>
+              {/each}
+            </div>
+            <button class="ui-botao principal" type="button" onclick={createIdea} disabled={!temChave || ideaText.trim().length < MIN_DESCRIPTION || ocupado}>
+              <Icone nome="magia" tamanho={18} />{ideaBusy ? 'Criando o personagem...' : 'Gerar personagem inteiro'}
+            </button>
+            {#if !temChave}<p class="ui-ajuda">Para usar a IA, coloque a sua chave ou baixe uma IA grátis nas configurações.</p>{/if}
+            {#if ideaError}<p class="ui-erro" role="alert">{ideaError}</p>{/if}
+          </section>
+          <p class="ou">ou</p>
           <section class="canon" data-tour="canon">
             <h2>Personagem que já existe</h2>
             <p class="ui-ajuda">De um anime, jogo, livro, filme ou série. A IA monta a ficha inteira com o que sabe da obra, e você confere antes de criar.</p>

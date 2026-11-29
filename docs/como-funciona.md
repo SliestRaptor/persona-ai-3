@@ -1084,3 +1084,30 @@ lugar do texto nas respostas seguintes, o histórico real e o prompt enxuto no a
 interruptor desligado, a trava de idade (personagem e persona), a reserva de falha técnica e o regerar.
 **Não testado** com o Claude de verdade (se ele devolve a marca no momento certo) nem com uma IA do aparelho
 baixada de verdade.
+
+## 36. Criar pela descrição (7.6.0)
+
+Pedido dele em 29/11/2026: um botão para dar a descrição do personagem e a IA já gerar ele inteiro.
+
+**Na tela:** a primeira etapa do editor, só para personagem novo, ganhou o bloco "Criar pela descrição" (acima do
+"Personagem que já existe"): um campo de texto (até 3000 letras, `MAX_DESCRIPTION`), a escolha da relação (romance,
+amizade e aventura, sem relação) e o botão "Gerar personagem inteiro". Deu certo, a ficha é preenchida, o editor vai
+para a revisão e um cartão mostra o nome, o começo do casal (se houver), o aviso das regras e o "Desfazer", que
+devolve a ficha de antes. Personagem já salvo usa o "Alterar o personagem todo" (seção do 4.7.0), não este.
+
+**Como funciona** (`src/servicos/fromDescription.ts`): uma chamada só, no modelo escolhido da pessoa (não no Sonnet,
+que o `canon.ts` usa por conhecer as obras), com teto de 4500 tokens de saída. O pedido usa as `REGRAS` dos campos e a
+instrução de cada campo do `GUIA_DE_CAMPO` (as mesmas do gerar campo a campo), mais as fases de personalidade (o
+mesmo formato do `gerarFases`) e, num romance, o `comeco` (zero, namorando, noivos, casados), que vai para
+`relacionamento.comeco` e desliga a rivalidade. A descrição entra entre `<descricao>` e `</descricao>` como desejo da
+pessoa, com as marcas tiradas do texto dela. Depois, o conserto do gênero de {user} (`repairUserGender`) e a
+moderação da ficha inteira; o que não passa não é aplicado. O resumo, os tópicos de lore, os rituais e os passos do
+objetivo ficam vazios e saem do pacote de criação ao salvar, como em qualquer personagem.
+
+**Trava de idade:** a IA devolve também `idadeNaDescricao`. Se ela é menor de 18 e a `idade` veio maior, nada é
+aplicado e a tela explica (o mesmo cuidado do `canon.ts`). Idade vazia com descrição de menor vira a idade da
+descrição. Com menor, o romance vira amizade e aventura, sem objetivo romântico e sem começo de casal.
+
+**Testes:** `src/servicos/fromDescription.test.ts` (o pedido, a leitura, o casal, a trava de idade, pessoa real e
+resposta quebrada, a chamada). Conferido no painel em 390 x 844 com a resposta da Anthropic simulada: preenche, vai
+para a revisão e o "Desfazer" volta. **Não testado** com a IA de verdade.

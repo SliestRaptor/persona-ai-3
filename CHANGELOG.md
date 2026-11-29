@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.6.0 (29/11/2026)
+
+### Novo
+- **Criar pela descrição:** no começo do editor de personagem, conte do seu jeito como o personagem é e toque em "Gerar personagem inteiro". A IA escreve tudo de uma vez: nome, papel, idade, gêneros, descrição, personalidade, aparência, exemplos de fala, primeira mensagem, lore, objetivo e as fases de personalidade. Num romance, se a descrição diz que os dois já namoram, são noivos ou casados, a história já começa assim. Você confere as etapas antes de criar, e o "Desfazer" volta para a ficha vazia. O resumo, os tópicos de lore, os rituais e os passos do objetivo são feitos ao criar, como sempre.
+- Personagem menor de idade pela descrição nunca vira adulto, e a história fica de amizade e aventura.
+
 ## 7.5.1 (29/11/2026)
 
 ### Mudou

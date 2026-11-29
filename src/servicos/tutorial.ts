@@ -113,6 +113,7 @@ export const TUTORIAL: TutorialSection[] = [
     title: 'Criar personagem',
     blocks: [
       { kind: 'p', text: 'Em **Criar personagem**, o editor vai em etapas: o básico, quem ele é, a história, o mundo (lore), as opções e a revisão. Quase todo campo tem um botão para a IA escrever, acrescentar ou alterar.' },
+      { kind: 'p', text: 'Com pressa? Em **Criar pela descrição**, conte do seu jeito como o personagem é e toque em **Gerar personagem inteiro**: a IA escreve tudo de uma vez (nome, ficha, falas, primeira mensagem, lore e fases), e você confere antes de criar.' },
       { kind: 'p', text: 'Para alguém de anime, jogo, livro ou filme, use **Personagem que já existe**: a IA monta a ficha inteira.' },
       { kind: 'p', text: 'A primeira mensagem pode ser escrita pela IA, no tamanho que você quiser e com uma ideia da cena. Ela sempre começa no começo da história.' },
       { kind: 'p', text: 'Em **Opções** ficam a relação, a rivalidade, o tempo da história, as mensagens de celular, a voz do personagem e as fases.' },
