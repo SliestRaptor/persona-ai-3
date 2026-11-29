@@ -23,6 +23,9 @@ export interface Fase {
   gatilho?: string;
 }
 
+/** 7.4.0: how the character and {user} start the story. */
+export type ComecoDoRelacionamento = 'zero' | 'namorando' | 'noivos' | 'casados';
+
 export interface OpcoesDeRelacionamento {
   /** O relacionamento muda ao longo da conversa (estágios escondidos ou à vista). */
   ativo: boolean;
@@ -30,6 +33,11 @@ export interface OpcoesDeRelacionamento {
   visivel: boolean;
   /** Usar o conjunto de estágios de rivalidade (Inimigos, Rivais, Trégua...). */
   rivalidade: boolean;
+  /**
+   * 7.4.0: how the two start the story. "zero" (or missing) is meeting from scratch; the others are a
+   * couple from before the story (romance only), with their own stages (servicos/relacionamento.ts).
+   */
+  comeco?: ComecoDoRelacionamento;
 }
 
 export interface Personagem {
@@ -205,6 +213,11 @@ export interface EstadoDaConversa {
   motivoDoEstagio: string;
   /** 6.8.1: the reply count when the stage last moved (pacing: it never climbs twice in a row). */
   estagioDesde: number;
+  /**
+   * 7.4.0: which list of stages `estagio` points into ('romance', 'casal'...). When it does not match the
+   * character's list anymore (the creator changed how the two start), the stage goes back to that list's start.
+   */
+  estagioConjunto?: string;
   /** Fase de personalidade atual (índice) e quantas respostas a personagem já escreveu nela. */
   fase: number;
   mensagensNaFase: number;

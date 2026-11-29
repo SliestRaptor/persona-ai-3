@@ -1017,3 +1017,33 @@ Decisão dele em 29/11/2026: com a IA local (prompt enxuto, `montarSistemaCompac
 cabe na ficção entre adultos, inclusive sexo, sem cortar nem recusar. A trava de idade vai junto sempre
 (`MINORS_LOCK`: nada sexual com quem é ou parece menor de 18), e personagem menor continua com a `regraDeIdade`.
 Com Claude e GPT (prompt completo) nada mudou: a cena pula para depois do ato. Os Termos dizem isso.
+
+## 34. Personagem que já começa num relacionamento (7.4.0)
+
+No editor, etapa "A história", em romance: "Como os dois começam" (`relacionamento.comeco`): do zero (o de
+sempre, sem o campo), `namorando`, `noivos` ou `casados`. Só vale em romance (`ehCasal` em
+`src/servicos/relacionamento.ts`); em amizade e aventura ou sem relação, o campo é ignorado.
+
+- **Estágios do casal** (`CASAL`): Em crise, Distantes, Na rotina, Apaixonados, Inseparáveis. São o momento do
+  casal, não o quanto avançaram. A história começa em **Apaixonados** (`INICIO_DO_CASAL`), com espaço para
+  esfriar e para ficar mais próxima. Valem as mesmas travas de sempre: a IA diz a direção, o app anda um passo,
+  e subir pede 6 respostas no estágio.
+- **Qual lista a conversa usa:** o estado guarda `estagioConjunto` (romance, ficção, rivalidade, casal) toda vez
+  que o estado é aplicado. `indiceDoEstagio` lê o estágio sempre pela lista atual do personagem; se a conversa
+  foi salva com outra lista (o criador mudou como os dois começam), ou se é um casal e a conversa ainda não
+  anotou lista nenhuma, ela volta ao começo da lista certa. Assim uma conversa velha na posição 0 do romance
+  não cai em "Em crise" ao virar casal. Conversas antigas de romance, ficção e rivalidade sem lista anotada
+  seguem como sempre. Todo lugar que lia `estado.estagio` direto (prompt, malícia, fases, foco da cena) passou
+  a usar `indiceDoEstagio`.
+- **Prompt:** `storyPoint` diz que os dois já são namorados, noivos ou casados desde antes da história, sem
+  primeiro encontro; no bloco "VOCÊS DOIS", em vez de "o sentimento cresce com a história", diz que o amor já
+  existe e o que muda é o momento do casal. `storyIsEarly` é falso para casal (a regra de "começo da história"
+  é para quem se conhece agora). A malícia do casal é a de quem vive junto ("Desejo assumido"), menos em crise
+  ou distantes ("Malícia de começo").
+- **Geradores:** a ficha leva a linha "Como os dois começam"; a primeira mensagem (`startOfStory` e o pedido
+  da abertura) vira um momento da vida a dois, nunca o dia em que se conheceram; o objetivo sugerido vira algo
+  de casal.
+- Em casal, a rivalidade some das Opções (e é desligada ao escolher). Importar e exportar guardam o campo
+  (só os três valores conhecidos).
+- **Testes:** `src/servicos/couple-start.test.ts`. Conferido no navegador o seletor e a nota das Opções.
+  **Não testado** com a IA de verdade.

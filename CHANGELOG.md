@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.4.0 (29/11/2026)
+
+### Novo
+- **Personagem que já começa num relacionamento:** no editor, na etapa "A história", tem agora "Como os dois começam": do zero, já namorando, já noivos ou já casados (só em romance). Um casal não se conhece na história: o personagem já te trata como namorado, noivo ou casado, com a intimidade, as piadas internas e a vida a dois de quem já está junto.
+- Os estágios de um casal são os momentos do casal: em crise, distantes, na rotina, apaixonados e inseparáveis. A história começa em "apaixonados" e pode esfriar (uma briga, a rotina) ou ficar ainda mais próxima.
+- A primeira mensagem escrita pela IA vira um momento da vida dos dois juntos, nunca o dia em que se conheceram, e o objetivo sugerido vira algo de casal ("Reacender a paixão", "Planejar o casamento").
+
+### Mudou
+- Em casal, a opção de rivalidade não aparece (não combina com quem já está junto).
+
 ## 7.3.0 (29/11/2026)
 
 ### Novo

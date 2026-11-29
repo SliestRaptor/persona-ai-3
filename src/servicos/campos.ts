@@ -3,6 +3,7 @@
 // A ficha entra no pedido como DADO, entre marcas, nunca como instrução.
 // A resposta é só o texto do campo; quem chamou decide se troca o que estava lá.
 
+import { statusDoCasal } from './relacionamento';
 import { gerar } from '../ai/cliente';
 import { lerObjetoJson, texto } from '../ai/json';
 import type { Chaves, MensagemIA } from '../ai/tipos';
@@ -92,7 +93,7 @@ export const GUIA_DE_CAMPO: Record<CampoGeravel, { rotulo: string; instrucao: st
   primeiraMensagem: {
     rotulo: 'Primeira mensagem',
     instrucao:
-      'a cena de abertura da história, de 120 a 220 palavras, em parágrafos curtos separados por linha em branco. Primeiro, uma narração curta entre *asteriscos*, em terceira pessoa e em linguagem simples, como quem resume a situação para alguém (nada de descrever luz, cheiro ou clima para fazer clima), que diz onde e quando se passa e o que existe no mundo (como magia ou tecnologia, se houver), quem {user} é nesta história e o que {char} é para os outros (uma fama, um posto, um boato). De preferência a cena é o momento em que os dois se conhecem; se já se conhecem, a narração conta como foi. A cena é o COMEÇO da história: depois da narração, {char} age e fala do jeito que está no início, e o que sente por {user} na cena é só o que a ficha diz para o começo (indiferença, desconfiança, implicância, uma queda escondida, o que for); se a ficha diz que no começo {char} não sente nada por {user}, ou não gosta de {user}, a cena mostra exatamente isso, sem nenhum sinal de interesse. O que a ficha conta que vem mais tarde (se apaixonar, se abrir, confiar, as fases seguintes, segredos que só se revelam depois) não aparece na abertura, nem como pista. Termine com algo que convida {user} a responder. A narração pode dizer onde {user} está e o que aconteceu com {user} antes da cena, mas nunca escreva falas, pensamentos nem ações de {user} dentro da cena',
+      'a cena de abertura da história, de 120 a 220 palavras, em parágrafos curtos separados por linha em branco. Primeiro, uma narração curta entre *asteriscos*, em terceira pessoa e em linguagem simples, como quem resume a situação para alguém (nada de descrever luz, cheiro ou clima para fazer clima), que diz onde e quando se passa e o que existe no mundo (como magia ou tecnologia, se houver), quem {user} é nesta história e o que {char} é para os outros (uma fama, um posto, um boato). De preferência a cena é o momento em que os dois se conhecem; se já se conhecem, a narração conta como foi (se a ficha diz que eles já são um casal, a cena é um momento da vida dos dois juntos, nunca o dia em que se conheceram). A cena é o COMEÇO da história: depois da narração, {char} age e fala do jeito que está no início, e o que sente por {user} na cena é só o que a ficha diz para o começo (indiferença, desconfiança, implicância, uma queda escondida, o que for); se a ficha diz que no começo {char} não sente nada por {user}, ou não gosta de {user}, a cena mostra exatamente isso, sem nenhum sinal de interesse. O que a ficha conta que vem mais tarde (se apaixonar, se abrir, confiar, as fases seguintes, segredos que só se revelam depois) não aparece na abertura, nem como pista. Termine com algo que convida {user} a responder. A narração pode dizer onde {user} está e o que aconteceu com {user} antes da cena, mas nunca escreva falas, pensamentos nem ações de {user} dentro da cena',
     tokens: 800,
   },
   lore: {
@@ -108,7 +109,8 @@ export const GUIA_DE_CAMPO: Record<CampoGeravel, { rotulo: string; instrucao: st
   },
   objetivo: {
     rotulo: 'Objetivo',
-    instrucao: 'o objetivo do USUÁRIO nesta história, numa frase que começa com um verbo no infinitivo, como "Conquistar o coração de {char}"; nunca um objetivo do personagem',
+    instrucao:
+      'o objetivo do USUÁRIO nesta história, numa frase que começa com um verbo no infinitivo, como "Conquistar o coração de {char}" (se os dois já são um casal, algo da vida a dois, como "Reacender a paixão com {char}" ou "Planejar o casamento com {char}"); nunca um objetivo do personagem',
     tokens: 80,
   },
 };
@@ -130,9 +132,15 @@ export const REGRAS =
  * story starts: the first personality phase, and that the next ones only come later.
  */
 export function startOfStory(f: Ficha): string {
-  const lines = [
-    'ONDE A HISTÓRIA COMEÇA: a abertura é o primeiro capítulo. O relacionamento de {char} com {user} está no começo, e o que a ficha conta que acontece depois (paixão, confiança, segredos revelados, viradas) ainda não aconteceu.',
-  ];
+  const status = statusDoCasal(f);
+  const lines = status
+    ? [
+        // 7.4.0: a couple from before the story: the opening is a moment of their life together.
+        `ONDE A HISTÓRIA COMEÇA: {char} e {user} já são ${status} há um tempo. A abertura é um momento da vida dos dois juntos (em casa, num passeio, numa manhã comum, logo depois de uma briga, o que combinar com a ficha), nunca o dia em que se conheceram nem um primeiro encontro. A narração diz há quanto tempo estão juntos e como é o dia a dia deles, e {char} trata {user} com a intimidade de quem já divide a vida. O que a ficha conta que acontece mais tarde (viradas, segredos revelados) ainda não aconteceu.`,
+      ]
+    : [
+        'ONDE A HISTÓRIA COMEÇA: a abertura é o primeiro capítulo. O relacionamento de {char} com {user} está no começo, e o que a ficha conta que acontece depois (paixão, confiança, segredos revelados, viradas) ainda não aconteceu.',
+      ];
   const [first, ...later] = f.fases;
   if (first) {
     lines.push(`Como {char} está no começo (primeira fase de personalidade, "${tirarMarcas(first.nome)}"): ${tirarMarcas(`${first.texto} ${first.expressao}`.trim())}`);
@@ -155,6 +163,8 @@ export function fichaComoDados(f: Ficha): string {
     ['Idade', f.idade == null ? '' : String(f.idade)],
     ['Gênero', f.genero],
     ['Relação na história', f.tipoDeHistoria === 'romance' ? 'romance' : f.tipoDeHistoria === 'ficcao' ? 'amizade e aventura' : 'sem relação que evolui'],
+    // 7.4.0: a couple from before the story.
+    ['Como os dois começam', statusDoCasal(f) ? `já são ${statusDoCasal(f)} quando a história começa` : ''],
     ['Gêneros (mandam no clima de tudo o que for escrito)', (f.genres ?? []).map((g) => genreById(g)?.name ?? '').filter(Boolean).join(', ')],
     ['Descrição', f.descricao],
     ['Personalidade', f.personalidade],

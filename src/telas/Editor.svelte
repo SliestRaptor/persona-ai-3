@@ -36,11 +36,27 @@
   import { apagarRascunho, gravarRascunho, lerRascunho, type Rascunho } from '../servicos/rascunho';
   import { FichaRecusada, gerarOQueFalta, salvarFicha, type SavePhase } from '../servicos/salvar';
   import { playSound } from '../servicos/sounds';
+  import { ehCasal } from '../servicos/relacionamento';
+  import type { ComecoDoRelacionamento } from '../dados/tipos';
   import CharacterVoicePicker from '../componentes/CharacterVoicePicker.svelte';
 
   let { personagemId = null }: { personagemId?: number | null } = $props();
 
   const ETAPAS = ['Básico', 'Quem é', 'História', 'Lore', 'Opções', 'Revisar'] as const;
+
+  // 7.4.0: how the two start the story (romance only).
+  const COMECOS: { id: ComecoDoRelacionamento; nome: string; nota: string }[] = [
+    { id: 'zero', nome: 'Do zero', nota: 'Se conhecem na história.' },
+    { id: 'namorando', nome: 'Já namorando', nota: 'Namorados desde antes.' },
+    { id: 'noivos', nome: 'Já noivos', nota: 'Casamento à vista.' },
+    { id: 'casados', nome: 'Já casados', nota: 'Uma vida a dois.' },
+  ];
+
+  function escolherComeco(id: ComecoDoRelacionamento) {
+    ficha.relacionamento.comeco = id === 'zero' ? undefined : id;
+    // A couple has its own stages; rivalry does not fit it.
+    if (id !== 'zero') ficha.relacionamento.rivalidade = false;
+  }
 
   /** The opening as the chat will show it: the character's name, and "você" for the person. */
   const previewNames = (t: string) => resolverNomes(t, { nome: ficha.nome.trim() || 'o personagem' } as Personagem, completarPersona(undefined));
@@ -920,6 +936,19 @@
             {/each}
           </div>
 
+          {#if ficha.tipoDeHistoria === 'romance'}
+            <!-- 7.4.0: a couple from before the story -->
+            <p class="ui-rotulo" id="e-comeco">Como os dois começam</p>
+            <div class="tipos curtos" role="radiogroup" aria-labelledby="e-comeco">
+              {#each COMECOS as c (c.id)}
+                <button class="tipo" class:ativa={(ficha.relacionamento.comeco ?? 'zero') === c.id} type="button" role="radio" aria-checked={(ficha.relacionamento.comeco ?? 'zero') === c.id} onclick={() => escolherComeco(c.id)}>
+                  <strong>{c.nome}</strong>
+                  <span>{c.nota}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+
           <p class="ui-rotulo">Gênero (até {MAX_GENRES})</p>
           <p class="ui-ajuda">O gênero manda no clima de toda resposta: comédia é sempre engraçada, terror é sempre sério e assustador. Pode misturar.</p>
           <div class="generos" role="group" aria-label="Gêneros da história">
@@ -1013,10 +1042,14 @@
               <input type="checkbox" bind:checked={ficha.relacionamento.visivel} />
               <span><strong>Mostrar o estágio no chat</strong><small>Uma faixa discreta no topo da conversa. Desligado, a relação muda sem avisar.</small></span>
             </label>
-            <label class="interruptor">
-              <input type="checkbox" bind:checked={ficha.relacionamento.rivalidade} />
-              <span><strong>Rivalidade</strong><small>Os estágios começam em inimigos e rivais, e só depois chegam a uma trégua ou algo mais.</small></span>
-            </label>
+            {#if !ehCasal(ficha)}
+              <label class="interruptor">
+                <input type="checkbox" bind:checked={ficha.relacionamento.rivalidade} />
+                <span><strong>Rivalidade</strong><small>Os estágios começam em inimigos e rivais, e só depois chegam a uma trégua ou algo mais.</small></span>
+              </label>
+            {:else}
+              <p class="ui-ajuda">Como vocês já são um casal, os estágios são os momentos do casal: em crise, distantes, na rotina, apaixonados e inseparáveis. A história começa em "apaixonados".</p>
+            {/if}
           {/if}
           <label class="interruptor">
             <input type="checkbox" bind:checked={ficha.tempoNarrativo} />

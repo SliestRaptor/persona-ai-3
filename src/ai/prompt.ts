@@ -25,7 +25,7 @@ import { faseAtual, fasesPassadas, ofertaDeFase } from '../servicos/fases';
 import { genreBlock, genreReminder, phoneAllowed } from '../servicos/genres';
 import type { Foco } from '../servicos/foco';
 import { descreverAusencia, type TipoDeIniciativa } from '../servicos/iniciativa';
-import { estagioAtual, estagiosDe } from '../servicos/relacionamento';
+import { conjuntoDe, ehCasal, estagioAtual, estagioInicial, estagiosDe, indiceDoEstagio, statusDoCasal } from '../servicos/relacionamento';
 import type { MensagemIA } from './tipos';
 import { ABRE_ESTADO, ABRE_SUGESTOES, FECHA_ESTADO, FECHA_SUGESTOES } from './blocos';
 import { WINDOW_MAX, windowStart, type PromptMemory } from '../servicos/chapters';
@@ -218,9 +218,11 @@ export function intimacyRule(eu: string, ageRule: string | null): string {
 /** How forward a romance character is at this point of the relationship, or null outside romance or with a minor. */
 function heatTier(p: Personagem, ageRule: string | null, est: EstadoDaConversa): 'start' | 'rising' | 'open' | 'free' | null {
   if (ageRule || p.tipoDeHistoria !== 'romance') return null;
-  if (!p.relacionamento.ativo) return 'free';
+  if (!p.relacionamento.ativo) return ehCasal(p) ? 'open' : 'free';
   const total = estagiosDe(p).length;
-  const i = Math.min(Math.max(Number.isInteger(est.estagio) ? est.estagio : 0, 0), total - 1);
+  const i = indiceDoEstagio(p, est);
+  // 7.4.0: a couple already lives the intimacy; only a crisis or a cold spell holds it back.
+  if (conjuntoDe(p) === 'casal') return i >= 2 ? 'open' : 'start';
   const level = total > 1 ? i / (total - 1) : 0;
   return level < 0.4 ? 'start' : level < 0.75 ? 'rising' : 'open';
 }
@@ -257,7 +259,9 @@ export const EARLY_REPLIES = 20;
 
 /** Still at the start: few replies, and the relationship and the phases have not moved. */
 export function storyIsEarly(p: Personagem, est: EstadoDaConversa): boolean {
-  return est.respostas < EARLY_REPLIES && (!p.relacionamento.ativo || est.estagio === 0) && est.fase === 0;
+  // 7.4.0: a couple from before the story is not at the start of a relationship.
+  if (ehCasal(p)) return false;
+  return est.respostas < EARLY_REPLIES && (!p.relacionamento.ativo || indiceDoEstagio(p, est) === estagioInicial(p)) && est.fase === 0;
 }
 
 /**
@@ -270,6 +274,13 @@ export function storyPoint(p: Personagem, est: EstadoDaConversa, eu: string, use
     `- A ficha pode contar como ${eu} trata ${user} ao longo da história inteira: frio, desconfiado, indiferente ou implicante no começo, e mais gentil, aberto, carinhoso ou apaixonado mais tarde. Isso é o caminho possível, não onde vocês estão. O jeito de tratar ${user} agora vem do ponto em que a história está.`,
     `- O tratamento só muda devagar, ao longo de muitas mensagens, por coisas concretas que acontecem entre vocês dois. Uma fala simpática, um elogio ou um pedido de ${user} não bastam para ${eu} amolecer.`,
   ];
+  // 7.4.0: a couple from before the story: the start of the story is not the start of the relationship.
+  const status = statusDoCasal(p);
+  if (status) {
+    lines.push(
+      `- ${eu} e ${user} já são ${status} desde antes de a história começar: a intimidade, as piadas internas, as manias de um e de outro, o carinho e a história dos dois já existem. Nada de se conhecer, de se apresentar ou de primeiro encontro; ${eu} trata ${user} como ${status} tratam um ao outro, no jeito da ficha e no momento do casal (o estágio).`,
+    );
+  }
   if (storyIsEarly(p, est)) {
     lines.push(
       `- Vocês estão no COMEÇO da história. ${eu} trata ${user} exatamente como a ficha diz que é no começo: se no começo ${eu} é frio, distante, grosso, desconfiado ou não liga para ${user}, é assim que ${eu} está, sem gentileza nem carinho escondido. O que a ficha conta que vem depois ainda não aconteceu e não aparece, nem como sinal.`,
@@ -402,7 +413,10 @@ export function montarSistema(c: ContextoDoChat): string {
       p.relacionamento.ativo &&
         p.relacionamento.rivalidade &&
         `- ${eu} e ${user} começam como rivais: ${eu} provoca, discute e testa ${user}; o carinho só aparece quando é conquistado, e mesmo então vem disfarçado de implicância.`,
+      ehCasal(p) &&
+        `- ${eu} ama ${user} e os dois estão juntos: o que muda ao longo da história é o momento do casal (paixão, rotina, distância, crise), não se existe amor. Briga e reconciliação são de quem já tem uma vida a dois.`,
       p.tipoDeHistoria === 'romance' &&
+        !ehCasal(p) &&
         `- O que ${eu} sente por ${user} começa do tamanho que a ficha diz para o começo (pode ser nada, antipatia, implicância, curiosidade ou uma queda escondida) e cresce com a história. Se no começo não há sentimento, não invente sinal nenhum; quando ele existir, primeiro escapa só em detalhe (um olhar, um ciúme, corar, perder o fio da fala) e só vira coisa dita quando a relação chegar lá.`,
       romanceHeat(p, eu, user, idade, est) && `- ${romanceHeat(p, eu, user, idade, est)}`,
       p.relacionamento.ativo &&

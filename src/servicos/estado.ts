@@ -10,7 +10,7 @@
 import { lerObjetoJson, texto } from '../ai/json';
 import type { EstadoDaConversa, Personagem } from '../dados/tipos';
 import { readSceneTags, type SceneTags } from './backdrop';
-import { estagiosDe, lerDirecao, moverEstagio, type Direcao } from './relacionamento';
+import { conjuntoDe, estagiosDe, indiceDoEstagio, lerDirecao, moverEstagio, type Direcao } from './relacionamento';
 
 export interface EstadoDaIA {
   local: string;
@@ -84,17 +84,23 @@ export function aplicarEstadoDaIA(anterior: EstadoDaConversa, p: Pick<Personagem
     if (lido.dia != null && lido.dia >= anterior.dia && lido.dia <= anterior.dia + 30) estado.dia = lido.dia;
   }
 
-  if (p.relacionamento.ativo && lido.relacao !== 'igual') {
-    const total = estagiosDe(p).length;
-    // 6.8.1: climbing needs a few replies in the stage first, so one friendly line does not jump the
-    // story ahead (the AI used to mark "subiu" on the first reply). Going back can happen any time.
-    const tooSoon = lido.relacao === 'subiu' && estado.respostas - (anterior.estagioDesde ?? 0) < MIN_REPLIES_PER_STAGE;
-    const novo = tooSoon ? anterior.estagio : moverEstagio(anterior.estagio, lido.relacao, total);
-    if (novo !== anterior.estagio) {
-      estado.estagio = novo;
-      estado.motivoDoEstagio = lido.motivo;
-      estado.estagioDesde = estado.respostas;
-      passo = novo > anterior.estagio ? 1 : -1;
+  if (p.relacionamento.ativo) {
+    // 7.4.0: the stage always on the character's own list (a couple starts at "Apaixonados").
+    const base = indiceDoEstagio(p, anterior);
+    estado.estagio = base;
+    estado.estagioConjunto = conjuntoDe(p);
+    if (lido.relacao !== 'igual') {
+      const total = estagiosDe(p).length;
+      // 6.8.1: climbing needs a few replies in the stage first, so one friendly line does not jump the
+      // story ahead (the AI used to mark "subiu" on the first reply). Going back can happen any time.
+      const tooSoon = lido.relacao === 'subiu' && estado.respostas - (anterior.estagioDesde ?? 0) < MIN_REPLIES_PER_STAGE;
+      const novo = tooSoon ? base : moverEstagio(base, lido.relacao, total);
+      if (novo !== base) {
+        estado.estagio = novo;
+        estado.motivoDoEstagio = lido.motivo;
+        estado.estagioDesde = estado.respostas;
+        passo = novo > base ? 1 : -1;
+      }
     }
   }
   return { estado, passo, faseEvento: lido.faseEvento, arcoBeat: lido.arcoBeat };

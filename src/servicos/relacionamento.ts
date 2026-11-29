@@ -40,21 +40,72 @@ const RIVALIDADE: Estagio[] = [
   { nome: 'Juntos', tom: 'o que era briga virou parceria e carinho, ainda com humor afiado.' },
 ];
 
-export type IdDoConjunto = 'romance' | 'ficcao' | 'rivalidade';
+// 7.4.0: a couple from before the story (dating, engaged, married). The stages are the moment of the
+// couple, not how far they got: it starts at "Apaixonados" and can cool down or get even closer.
+const CASAL: Estagio[] = [
+  { nome: 'Em crise', tom: 'o casal está por um fio: mágoa, silêncio pesado e pouca paciência; ainda se amam, mas dói, e qualquer coisa vira briga.' },
+  { nome: 'Distantes', tom: 'continuam juntos, mas afastados: a rotina engoliu o carinho, conversam só do básico e sentem falta um do outro sem dizer.' },
+  { nome: 'Na rotina', tom: 'o dia a dia de casal, confortável: carinho de costume, implicâncias pequenas, piadas internas e planos simples.' },
+  { nome: 'Apaixonados', tom: 'a paixão de casal está acesa: carinho aberto, saudade quando se separam, intimidade de quem já se conhece de cor.' },
+  { nome: 'Inseparáveis', tom: 'o melhor momento do casal: cumplicidade total, planos juntos, ciúme que vira brincadeira e um cuidado que não precisa ser pedido.' },
+];
+
+/** Where a couple starts: "Apaixonados", with room to cool down and to get closer. */
+export const INICIO_DO_CASAL = 3;
+
+export type IdDoConjunto = 'romance' | 'ficcao' | 'rivalidade' | 'casal';
 
 /** Os três conjuntos de estágios, para quem precisa listar todos (apelidos por estágio, por exemplo). */
 export const CONJUNTOS_DE_ESTAGIOS: { id: IdDoConjunto; nome: string; estagios: Estagio[] }[] = [
   { id: 'romance', nome: 'Romance', estagios: ROMANCE },
   { id: 'ficcao', nome: 'Ficção', estagios: FICCAO },
   { id: 'rivalidade', nome: 'Rivalidade', estagios: RIVALIDADE },
+  { id: 'casal', nome: 'Casal', estagios: CASAL },
 ];
 
 type SoORelacionamento = Pick<Personagem, 'tipoDeHistoria' | 'relacionamento'>;
 
+/** 7.4.0: the two already are a couple when the story starts (romance only). */
+export function ehCasal(p: SoORelacionamento): boolean {
+  const c = p.relacionamento.comeco;
+  return p.tipoDeHistoria === 'romance' && !!c && c !== 'zero';
+}
+
+/** What they are, for the prompt and the screen ("casados"), or null when they start from scratch. */
+export function statusDoCasal(p: SoORelacionamento): string | null {
+  if (!ehCasal(p)) return null;
+  return { namorando: 'namorados', noivos: 'noivos', casados: 'casados' }[p.relacionamento.comeco as 'namorando' | 'noivos' | 'casados'];
+}
+
+/** Which list of stages is this character's. */
+export function conjuntoDe(p: SoORelacionamento): IdDoConjunto {
+  if (ehCasal(p)) return 'casal';
+  if (p.relacionamento.rivalidade) return 'rivalidade';
+  return p.tipoDeHistoria === 'romance' ? 'romance' : 'ficcao';
+}
+
 /** O conjunto de estágios que vale para esse personagem. */
 export function estagiosDe(p: SoORelacionamento): Estagio[] {
-  if (p.relacionamento.rivalidade) return RIVALIDADE;
-  return p.tipoDeHistoria === 'romance' ? ROMANCE : FICCAO;
+  return { casal: CASAL, rivalidade: RIVALIDADE, romance: ROMANCE, ficcao: FICCAO }[conjuntoDe(p)];
+}
+
+/** The stage a new story starts at. */
+export function estagioInicial(p: SoORelacionamento): number {
+  return conjuntoDe(p) === 'casal' ? INICIO_DO_CASAL : 0;
+}
+
+/**
+ * 7.4.0: the stage index of this conversation, always inside the character's list. A conversation that
+ * was saved with another list (or, for a couple, with no list noted) starts at the list's beginning,
+ * so a story switched to "already married" does not land on "Em crise" by accident.
+ */
+export function indiceDoEstagio(p: SoORelacionamento, estado: Pick<EstadoDaConversa, 'estagio' | 'estagioConjunto'>): number {
+  const id = conjuntoDe(p);
+  const lista = estagiosDe(p);
+  const saved = estado.estagioConjunto;
+  const same = saved ? saved === id : id !== 'casal';
+  if (!same) return estagioInicial(p);
+  return Math.min(Math.max(Number.isInteger(estado.estagio) ? estado.estagio : 0, 0), lista.length - 1);
 }
 
 /** Aplica a direção que a IA devolveu: no máximo um passo, sem sair da lista. */
@@ -66,10 +117,8 @@ export function moverEstagio(atual: number, direcao: Direcao, total: number): nu
 }
 
 /** O estágio em que a conversa está (índice guardado, sempre dentro da lista). */
-export function estagioAtual(p: SoORelacionamento, estado: Pick<EstadoDaConversa, 'estagio'>): Estagio {
-  const lista = estagiosDe(p);
-  const i = Math.min(Math.max(Number.isInteger(estado.estagio) ? estado.estagio : 0, 0), lista.length - 1);
-  return lista[i]!;
+export function estagioAtual(p: SoORelacionamento, estado: Pick<EstadoDaConversa, 'estagio' | 'estagioConjunto'>): Estagio {
+  return estagiosDe(p)[indiceDoEstagio(p, estado)]!;
 }
 
 /** Lê a palavra que a IA escreveu e a leva às três direções possíveis. */

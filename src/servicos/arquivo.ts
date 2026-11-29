@@ -10,7 +10,7 @@
 
 import { lerObjetoJson, texto } from '../ai/json';
 import { cleanGenres } from './genres';
-import { completarPersonagem, type CharacterVoice, type Fase, type Personagem, type TipoDeHistoria, type TopicoDeLore } from '../dados/tipos';
+import { completarPersonagem, type CharacterVoice, type ComecoDoRelacionamento, type Fase, type Personagem, type TipoDeHistoria, type TopicoDeLore } from '../dados/tipos';
 import type { Achado } from '../moderacao/palavras';
 import { fichaDoPersonagem, fichaVazia, limparFicha, moderarFicha, type Ficha } from './ficha';
 import { normalizar } from './memoria';
@@ -136,7 +136,12 @@ export function fichaDeObjeto(o: Record<string, unknown>): Ficha {
     genres: cleanGenres(o.genres),
     ...(typeof o.phoneMessages === 'boolean' ? { phoneMessages: o.phoneMessages } : {}),
     ...voiceOf(o.voice),
-    relacionamento: { ativo: rel.ativo !== false, visivel: rel.visivel === true, rivalidade: rel.rivalidade === true },
+    relacionamento: {
+      ativo: rel.ativo !== false,
+      visivel: rel.visivel === true,
+      rivalidade: rel.rivalidade === true,
+      ...(['namorando', 'noivos', 'casados'].includes(String(rel.comeco)) ? { comeco: rel.comeco as ComecoDoRelacionamento } : {}),
+    },
   };
 }
 

@@ -92,6 +92,7 @@ export const TUTORIAL: TutorialSection[] = [
     title: 'Relação e história',
     blocks: [
       { kind: 'p', text: 'A relação muda sozinha, devagar, pelo que acontece entre vocês: de desconhecidos até apaixonados (ou de rivais até uma trégua). Uma fala simpática não basta; leva várias mensagens.' },
+      { kind: 'p', text: 'O personagem também pode **já começar com você**: namorando, noivo ou casado. Aí vocês não se conhecem na história; o que muda é o momento do casal (apaixonados, na rotina, distantes, em crise ou inseparáveis). Escolha em "Como os dois começam", na etapa "A história" do editor.' },
       { kind: 'p', text: 'O personagem pode ter **fases** de personalidade (frio no começo, mais aberto depois) e um **objetivo** para você conquistar, com passos que a história traz aos poucos.' },
       { kind: 'p', text: 'Ele também fala primeiro: quando você volta depois de umas horas, ou quando a conversa esfria com o app aberto. Se você apagar essa mensagem, ele entende o recado e não insiste.' },
       { kind: 'nota', text: 'Quem criou o personagem decide se o estágio da relação aparece na tela ou fica escondido.' },

@@ -8,7 +8,7 @@
 // - se não tem gatilho e a relação está ligada, a fase acompanha o estágio.
 
 import type { EstadoDaConversa, Fase, Personagem } from '../dados/tipos';
-import { estagiosDe } from './relacionamento';
+import { estagiosDe, indiceDoEstagio } from './relacionamento';
 
 export const MINIMO_NA_FASE = 6;
 
@@ -59,7 +59,7 @@ export function aplicarFase(
 
   let avanca = tinhaOferta && marcouMudanca(faseEvento);
   if (!avanca && !(atual.gatilho ?? '').trim() && p.relacionamento.ativo && anterior.mensagensNaFase >= MINIMO_NA_FASE) {
-    avanca = anterior.estagio >= estagioParaSair(anterior.fase, p.fases.length, estagiosDe(p).length);
+    avanca = indiceDoEstagio(p, anterior) >= estagioParaSair(anterior.fase, p.fases.length, estagiosDe(p).length);
   }
   if (avanca) {
     estado.fase = anterior.fase + 1;

@@ -43,7 +43,7 @@ import { type TipoDeIniciativa } from './iniciativa';
 import { selecionarLore, textoRecente } from './lore';
 import { atualizarMemoriaSeForHora } from './memoria';
 import { lembreteDeEstilo } from './qualidade';
-import { estagiosDe } from './relacionamento';
+import { estagiosDe, indiceDoEstagio } from './relacionamento';
 import { gerarSecundarios } from './secundarios';
 import { simularResposta } from './simulacao';
 
@@ -176,7 +176,7 @@ async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: Es
   // O que muda de cena para cena: o foco (sem chamar IA), a lore que vale agora e o atrito do clima.
   const recente = textoRecente(historico, 6);
   const ultimaDoUsuario = [...historico].reverse().find((f) => f.papel === 'usuario')?.texto ?? '';
-  const foco = detectarFoco({ recente, ultima: ultimaDoUsuario, estagio: estado.estagio, totalDeEstagios: estagiosDe(p.personagem).length });
+  const foco = detectarFoco({ recente, ultima: ultimaDoUsuario, estagio: indiceDoEstagio(p.personagem, estado), totalDeEstagios: estagiosDe(p.personagem).length });
 
   // Long memory (3.0.0): the window starts after the last chapter, the rest comes summarized,
   // and what was just said pulls back the facts and old chapters that have to do with it.
