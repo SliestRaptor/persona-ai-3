@@ -43,9 +43,11 @@ export interface Config {
   vozAuto: boolean;
   /** 7.1.0: with the ElevenLabs voice, sounds for some actions (zipper, door). On by default; costs credits. */
   vozEfeitos: boolean;
+  /** 7.3.0: how calls hear the person (ai/voice/listen). Automatic picks the best one they have. */
+  ouvir: 'auto' | 'local' | 'elevenlabs' | 'openai' | 'navegador';
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true };
+const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true, ouvir: 'auto' };
 
 function carregar(): Config {
   try {

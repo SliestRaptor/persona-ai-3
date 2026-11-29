@@ -27,6 +27,7 @@
     { href: '#/voce', tela: 'voce', icon: 'person', label: 'Você' },
     { href: '#/loja', tela: 'loja', icon: 'sacola', label: 'Loja' },
     { href: '#/conquistas', tela: 'conquistas', icon: 'trofeu', label: 'Missões' },
+    { href: '#/tutorial', tela: 'tutorial', icon: 'livro', label: 'Tutorial' },
     { href: '#/config', tela: 'config', icon: 'ajustes', label: 'Configurações' },
   ] as const;
   const diamantes = $derived(wallet.diamonds);

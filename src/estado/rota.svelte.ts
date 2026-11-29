@@ -16,9 +16,10 @@ export type Rota =
   | { tela: 'loja' }
   | { tela: 'conquistas' }
   | { tela: 'termos' }
-  | { tela: 'privacidade' };
+  | { tela: 'privacidade' }
+  | { tela: 'tutorial' };
 
-const SIMPLES = ['config', 'novo', 'voce', 'bemvindo', 'loja', 'conquistas', 'termos', 'privacidade'] as const;
+const SIMPLES = ['config', 'novo', 'voce', 'bemvindo', 'loja', 'conquistas', 'termos', 'privacidade', 'tutorial'] as const;
 
 export function lerRota(hash: string): Rota {
   // A query after the route (#/loja?pagamento=approved, from the payment page) is not part of it.
@@ -47,6 +48,7 @@ export function paraHash(r: Rota): string {
     case 'conquistas':
     case 'termos':
     case 'privacidade':
+    case 'tutorial':
       return `#/${r.tela}`;
     case 'editar':
       return `#/editar/${r.personagemId}`;

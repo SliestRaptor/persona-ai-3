@@ -12,6 +12,7 @@
     podeRecomecar,
     aoLinhas,
     aoRecomecar,
+    aoBuscar,
     aoFechar,
   }: {
     aberto: boolean;
@@ -21,6 +22,8 @@
     podeRecomecar: boolean;
     aoLinhas: () => void;
     aoRecomecar: () => void;
+    /** 7.3.0: on narrow screens the search lives here (the call button took its place on top). */
+    aoBuscar: () => void;
     aoFechar: () => void;
   } = $props();
 
@@ -35,6 +38,7 @@
 
 <dialog bind:this={el} class="folha" aria-label="Mais opções da conversa" oncancel={(e) => { e.preventDefault(); aoFechar(); }} onclick={(e) => { if (e.target === el) aoFechar(); }}>
   <ul>
+    <li class="so-estreito"><button type="button" onclick={aoBuscar}><Icone nome="lupa" /> Procurar na conversa</button></li>
     <li><a href={`#/memoria/${personagemId}`} class:novo={memoriaNova} onclick={aoFechar}><Icone nome="caderno" /> O que ela sabe de você{#if memoriaNova}<span class="ponto" aria-label="(novo)"></span>{/if}</a></li>
     <li><a href={`#/editar/${personagemId}`} onclick={aoFechar}><Icone nome="lapis" /> Editar personagem</a></li>
     {#if comLinhas}
@@ -46,6 +50,13 @@
 </dialog>
 
 <style>
+  /* Shown only where the top bar has no room for the search button. */
+  @media (min-width: 481px) {
+    .so-estreito {
+      display: none;
+    }
+  }
+
   .folha {
     width: min(92vw, 420px);
     margin: auto auto 0;

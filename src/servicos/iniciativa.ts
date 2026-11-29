@@ -19,7 +19,7 @@ export const ESPERA_DA_CUTUCADA = 10 * 60_000;
 /** At most one nudge in this span, however the conversation goes. */
 export const NUDGE_COOLDOWN = 30 * 60_000;
 
-export type TipoDeIniciativa = 'volta' | 'cutucada';
+export type TipoDeIniciativa = 'volta' | 'cutucada' | 'ligacao';
 
 export interface UltimaFala {
   id?: number;

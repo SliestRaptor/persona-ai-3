@@ -13,6 +13,7 @@
   import Icone from '../componentes/Icone.svelte';
   import PainelDev from '../componentes/PainelDev.svelte';
   import ChatMenu from '../componentes/ChatMenu.svelte';
+  import CallScreen from '../componentes/CallScreen.svelte';
   import StoryLines from '../componentes/StoryLines.svelte';
   import Topo from '../componentes/Topo.svelte';
   import {
@@ -281,7 +282,7 @@
         declinedAfterId: estadoDe(conversa).declinedAfterId,
         abaVisivel: document.visibilityState === 'visible',
         podeResponder: podeResponder(),
-        gerando,
+        gerando: gerando || emLigacao,
         digitando: texto.trim().length > 0 || editando !== null,
       });
       if (pode) void executar((p) => tomarIniciativa(p, 'cutucada'), { silencioso: true });
@@ -615,6 +616,20 @@
     await recarregar();
   }
 
+  // 7.3.0: a voice call with the character (CallScreen).
+  let emLigacao = $state(false);
+
+  function ligar() {
+    if (!personagem || !conversa || gerando || emLigacao) return;
+    stopVoice();
+    emLigacao = true;
+  }
+
+  async function desligar() {
+    emLigacao = false;
+    await recarregar();
+  }
+
   /** 6.7.0: the speaker in the top bar turns reading the replies out loud on and off. */
   function alternarVozAuto() {
     config.vozAuto = !config.vozAuto;
@@ -676,8 +691,9 @@
         <button class="botao-icone dev" type="button" onclick={() => (devAberto = true)} aria-label="Ferramentas de desenvolvedor">dev</button>
       {/if}
       <!-- Search stays in the top bar on every screen size; the rest is in the "more" sheet (phone) or the side panel (wide screens). -->
+      <button class="botao-icone" data-tour="ligar" type="button" onclick={ligar} aria-label={`Ligar para ${personagem?.nome ?? 'o personagem'}`} title="Ligar" disabled={!carregou || gerando || !podeResponder()}><Icone nome="telefone" /></button>
       <button class="botao-icone voz-auto" class:ligada={config.vozAuto && config.voz !== 'off'} type="button" onclick={alternarVozAuto} aria-pressed={config.vozAuto && config.voz !== 'off'} aria-label={config.vozAuto && config.voz !== 'off' ? 'Parar de falar as respostas sozinho' : 'Falar as respostas sozinho'} title={config.vozAuto && config.voz !== 'off' ? 'Falando as respostas sozinho (toque para desligar)' : 'Falar as respostas sozinho'}><Icone nome="falar" /></button>
-      <button class="botao-icone" data-tour="buscar" type="button" onclick={abrirBusca} aria-label="Procurar na conversa" title="Procurar na conversa" disabled={!carregou}><Icone nome="lupa" /></button>
+      <button class="botao-icone so-largo" data-tour="buscar" type="button" onclick={abrirBusca} aria-label="Procurar na conversa" title="Procurar na conversa" disabled={!carregou}><Icone nome="lupa" /></button>
       <span class="acoes-do-topo">
         <button class="botao-icone" data-tour="mais" class:novo={memoriaNova} type="button" onclick={() => { void carregarLinhas(); menuAberto = true; }} aria-label="Mais opções" title="Mais opções"><Icone nome="pontos" /></button>
       </span>
@@ -760,9 +776,10 @@
           <div class="grupo" data-tour={m.papel !== 'usuario' && !visiveis.slice(0, j).some((x) => x.papel !== 'usuario') ? 'mensagem' : undefined} role="button" tabindex="0" aria-label="Opções desta mensagem" aria-expanded={aberta} onclick={() => selecionar(m)} onkeydown={(e) => aoTeclarNaMensagem(e, m)}>
             {#if m.papel === 'usuario'}
               <div class="balao usuario">
-                {#if m.direcao && acharDirecao(m.direcao)}<span class="rotulo-direcao">Direção: {acharDirecao(m.direcao)?.nome}</span>{/if}{@render falaDesenhada(nomeNaTela(m.texto))}
+                {#if m.ligacao}<span class="rotulo-direcao">Na ligação</span>{/if}{#if m.direcao && acharDirecao(m.direcao)}<span class="rotulo-direcao">Direção: {acharDirecao(m.direcao)?.nome}</span>{/if}{@render falaDesenhada(nomeNaTela(m.texto))}
               </div>
             {:else}
+              {#if m.ligacao}<span class="rotulo-ligacao"><Icone nome="telefone" tamanho={14} /> Na ligação</span>{/if}
               {#each dividirEmPartes(nomeNaTela(m.texto)) as parte}
                 {#if parte.tipo === 'celular'}
                   <div class="balao celular">
@@ -1031,6 +1048,7 @@
   comLinhas={linhas.length > 1}
   podeRecomecar={carregou && !gerando}
   aoLinhas={() => { menuAberto = false; linhasAbertas = true; }}
+  aoBuscar={() => { menuAberto = false; abrirBusca(); }}
   aoRecomecar={() => { menuAberto = false; askRestart(); }}
   aoFechar={() => (menuAberto = false)}
 />
@@ -1049,6 +1067,10 @@
 <FolhaDeDirecao aberto={direcoesAberta} opcoes={direcoes} aoEscolher={escolherDirecao} aoFechar={() => (direcoesAberta = false)} />
 
 <PainelDev aberto={devAberto} {conversa} carregarPedido={pedidoParaOPainel} aoFechar={() => (devAberto = false)} />
+
+{#if emLigacao && personagem && conversa}
+  <CallScreen {personagem} {conversa} {persona} onChanged={recarregar} onClose={desligar} />
+{/if}
 
 <style>
   .tela {
@@ -1597,6 +1619,23 @@
 
   .campo::placeholder {
     color: var(--texto-3);
+  }
+
+  /* 7.3.0: on a phone the top bar keeps the name readable: the search moves into "Mais opções". */
+  @media (max-width: 480px) {
+    :global(.topo .botao-icone.so-largo) {
+      display: none;
+    }
+  }
+
+  /* 7.3.0: a line said during a call. */
+  .rotulo-ligacao {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--e-1);
+    margin: 0 0 var(--e-1) var(--e-1);
+    color: var(--texto-3);
+    font-size: var(--t-mini);
   }
 
   .rotulo-direcao {

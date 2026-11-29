@@ -76,9 +76,14 @@ export const TOURS: Record<TourId, TourStep[]> = {
       text: 'Toque numa fala para gerar de novo, ver as outras versões, copiar, editar ou voltar a história até ali.',
     },
     {
+      target: '[data-tour="ligar"]',
+      title: 'Ligar',
+      text: 'Liga para o personagem: ele atende e fala em voz alta, e você responde falando ou pelo teclado.',
+    },
+    {
       target: '[data-tour="buscar"]',
       title: 'Procurar',
-      text: 'Acha qualquer coisa que já foi dita nesta conversa.',
+      text: 'Acha qualquer coisa que já foi dita nesta conversa. No celular, fica dentro de "Mais opções".',
     },
     {
       target: '[data-tour="mais"]',

@@ -9,7 +9,7 @@
 import { isLocalModel } from '../ai/local/models';
 import { textoParaGuardar } from '../ai/blocos';
 import { gerar, type ResultadoGerar } from '../ai/cliente';
-import { montarMensagens, montarMensagensDeIniciativa, tetoDeTokens, type ContextoDoChat, type FalaGuardada, type Recalled, type Tamanho } from '../ai/prompt';
+import { callRule, montarMensagens, montarMensagensDeIniciativa, nomeDoUsuario, tetoDeTokens, type ContextoDoChat, type FalaGuardada, type Recalled, type Tamanho } from '../ai/prompt';
 import { dividirEmPartes } from '../ai/blocos';
 import { ErroIA, type Chaves, type MensagemIA } from '../ai/tipos';
 import {
@@ -59,6 +59,8 @@ export interface OpcoesDoChat {
   audioTags?: boolean;
   /** 7.1.0: some actions carry a sound mark ([sfx: ...]) for the ElevenLabs sound effects. */
   soundEffects?: boolean;
+  /** 7.3.0: the reply is part of a call: short, spoken, saved marked as said in the call. */
+  call?: boolean;
 }
 
 export interface DependenciasDoChat {
@@ -93,9 +95,16 @@ const DESVIO = 'A última fala deixou a cena indo por um caminho que você não 
 const agoraMs = (dep: DependenciasDoChat) => (dep.agora ? dep.agora().getTime() : Date.now());
 
 /** Guarda a fala do usuário (com a Direção escolhida junto dela, se houver) e devolve a mensagem salva. */
-export async function guardarFalaDoUsuario(conversa: Conversa, texto: string, direcao?: string): Promise<Mensagem> {
+export async function guardarFalaDoUsuario(conversa: Conversa, texto: string, direcao?: string, ligacao = false): Promise<Mensagem> {
   if (conversa.id == null) throw new Error('Conversa sem id.');
-  return adicionarMensagem({ conversaId: conversa.id, papel: 'usuario', texto: texto.trim(), criadoEm: Date.now(), ...(direcao ? { direcao } : {}) });
+  return adicionarMensagem({
+    conversaId: conversa.id,
+    papel: 'usuario',
+    texto: texto.trim(),
+    criadoEm: Date.now(),
+    ...(direcao ? { direcao } : {}),
+    ...(ligacao ? { ligacao: true } : {}),
+  });
 }
 
 // ---------- o roteiro de uma fala da personagem ----------
@@ -374,7 +383,13 @@ export async function responder(p: PedidoDeResposta, dep: DependenciasDoChat = {
     historico,
     estadoBase: base,
     ausenciaMs: 0,
-    extra: direcaoDaUltimaFala(mensagens, p.personagem, preparo.persona),
+    extra: [
+      direcaoDaUltimaFala(mensagens, p.personagem, preparo.persona),
+      // 7.3.0: during a call she talks like on the phone.
+      p.opcoes.call ? callRule(p.personagem.nome, nomeDoUsuario(preparo.persona)) : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
   });
 
   const { passo, estado } = await guardarEstadoNovo(p, base, pronta, preparo, historico);
@@ -386,6 +401,7 @@ export async function responder(p: PedidoDeResposta, dep: DependenciasDoChat = {
     ...(p.opcoes.sugestoes && pronta.sugestoes.length ? { sugestoes: pronta.sugestoes } : {}),
     modelo: pronta.r.modelo,
     estadoAntes: base,
+    ...(p.opcoes.call ? { ligacao: true } : {}),
   });
   await registrarGasto(conversaId, pronta.r.modelo, pronta.r.uso);
   atualizarMemoria(p, dep, preparo.persona, historico, pronta.texto);
@@ -560,7 +576,8 @@ export async function tomarIniciativa(p: PedidoDeResposta, tipo: TipoDeIniciativ
   const historico = preparo.historico;
   const pronta = await produzirFala(p, dep, preparo, { modo: tipo, historico, estadoBase: base, ausenciaMs: agora - ultima.criadoEm });
 
-  const { passo } = await guardarEstadoNovo(p, base, pronta, preparo, historico, agora);
+  // A call she picks up is not her speaking on her own: the initiative clock stays where it was.
+  const { passo } = await guardarEstadoNovo(p, base, pronta, preparo, historico, tipo === 'ligacao' ? undefined : agora);
   const mensagem = await adicionarMensagem({
     conversaId,
     papel: 'personagem',
@@ -568,7 +585,7 @@ export async function tomarIniciativa(p: PedidoDeResposta, tipo: TipoDeIniciativ
     criadoEm: agora,
     ...(p.opcoes.sugestoes && pronta.sugestoes.length ? { sugestoes: pronta.sugestoes } : {}),
     modelo: pronta.r.modelo,
-    iniciativa: true,
+    ...(tipo === 'ligacao' ? { ligacao: true } : { iniciativa: true }),
     estadoAntes: base,
   });
   await registrarGasto(conversaId, pronta.r.modelo, pronta.r.uso);

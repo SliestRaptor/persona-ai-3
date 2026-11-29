@@ -234,6 +234,17 @@ function audioContext(): AudioContext {
   return ctx;
 }
 
+/** 7.3.0: resolves when the voice is quiet again (nothing preparing, nothing playing). */
+export function waitVoiceIdle(pollMs = 120): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (!voice.preparing && !voice.speaking) resolve();
+      else setTimeout(check, pollMs);
+    };
+    setTimeout(check, pollMs);
+  });
+}
+
 export function stopVoice(): void {
   turn++;
   aborter?.abort();

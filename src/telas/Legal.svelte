@@ -6,7 +6,7 @@
 
   let { pagina }: { pagina: 'termos' | 'privacidade' } = $props();
 
-  const ATUALIZADO = '27 de novembro de 2026';
+  const ATUALIZADO = '29 de novembro de 2026';
 </script>
 
 <main class="tela">
@@ -25,7 +25,7 @@
 
       <h2>O que não pode</h2>
       <ul>
-        <li>Conteúdo sexual explícito. Romance e flerte valem; cenas de sexo não são escritas.</li>
+        <li>Com a IA da sua chave (Claude ou GPT), conteúdo sexual explícito: romance e flerte valem, e as cenas de sexo pulam para depois. Com a IA que roda no seu aparelho, a história não tem esse corte entre adultos.</li>
         <li>Qualquer sexualização de menores de idade, inclusive em ficção. Isso nunca é permitido.</li>
         <li>Usar o app para assediar, ameaçar ou enganar pessoas reais, ou para fins ilegais.</li>
       </ul>
@@ -50,6 +50,8 @@
       <ul>
         <li><strong>Com a sua chave:</strong> para gerar cada resposta, o texto da conversa vai do seu aparelho direto para a Anthropic ou a OpenAI, que tratam o pedido segundo as políticas delas.</li>
         <li><strong>Com a IA do aparelho:</strong> o texto não sai do aparelho. Só o download do modelo usa a internet, a partir do Hugging Face.</li>
+        <li><strong>Voz dos personagens:</strong> com a voz do aparelho, nada sai dele. Com a voz da OpenAI ou da ElevenLabs, o texto que vai ser falado segue para elas, com a sua chave.</li>
+        <li><strong>Ligações:</strong> com o reconhecimento de voz do aparelho, a sua voz não sai dele. Com o da OpenAI ou da ElevenLabs, o trecho em que você fala vai para elas, com a sua chave. Com o do navegador, o navegador manda para o serviço dele (no Chrome, o Google).</li>
       </ul>
 
       <h2>Apagar os seus dados</h2>

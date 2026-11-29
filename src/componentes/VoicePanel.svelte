@@ -6,6 +6,7 @@
   import { config, salvarConfig } from '../estado/config.svelte';
   import { SUPERTONIC_TOTAL_BYTES } from '../ai/voice/catalog';
   import { checkLocalVoice, deleteLocalVoice, downloadLocalVoice, speak, stopVoice, voice, type VoiceEngine } from '../ai/voice/voice.svelte';
+  import { browserRecognizer, deleteLocalListener, listening, loadLocalListener, localListenerDownloaded, resolveListenEngine, type ListenChoice } from '../ai/voice/listen.svelte';
 
   const ENGINES: { id: VoiceEngine; name: string; note: string }[] = [
     { id: 'local', name: 'No aparelho', note: 'Grátis, sem chave. Baixa uns 400 MB uma vez e funciona sem internet.' },
@@ -18,8 +19,36 @@
   const sizeMb = Math.round(SUPERTONIC_TOTAL_BYTES / 1e6);
   const percent = $derived(Math.round(voice.progress * 100));
 
+  // 7.3.0: how calls hear the person.
+  const LISTEN_CHOICES: { id: ListenChoice; name: string; note: string; show: boolean }[] = [
+    { id: 'auto', name: 'Automático', note: 'Usa a sua chave da ElevenLabs ou da OpenAI, se tiver; senão, o do aparelho.', show: true },
+    { id: 'local', name: 'No aparelho', note: 'Grátis e sem chave. Baixa uns 565 MB uma vez (Whisper) e roda na placa de vídeo.', show: true },
+    { id: 'elevenlabs', name: 'ElevenLabs', note: 'Com a sua chave da ElevenLabs (Scribe). Gasta créditos de lá.', show: true },
+    { id: 'openai', name: 'OpenAI', note: 'Com a sua chave da OpenAI. Uns 0,5 centavo de dólar por minuto falado.', show: true },
+    { id: 'navegador', name: 'Do navegador', note: 'Sem baixar nada. Funciona no celular; no app do PC não existe.', show: !!browserRecognizer() },
+  ];
+  let listenerDownloaded = $state<boolean | null>(null);
+  const listenPercent = $derived(Math.round(listening.progress * 100));
+  const listenNow = $derived(resolveListenEngine(config.ouvir, { openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() }, config.voz));
+
+  function chooseListen(id: ListenChoice) {
+    config.ouvir = id;
+    salvarConfig();
+  }
+
+  async function downloadListener() {
+    await loadLocalListener().catch(() => {});
+    listenerDownloaded = await localListenerDownloaded();
+  }
+
+  async function removeListener() {
+    await deleteLocalListener();
+    listenerDownloaded = false;
+  }
+
   onMount(() => {
     void checkLocalVoice();
+    void localListenerDownloaded().then((v) => (listenerDownloaded = v));
     return () => stopVoice();
   });
 
@@ -128,6 +157,32 @@
   {/if}
 
   {#if voice.error}<p class="resultado ruim" role="alert">{voice.error}</p>{/if}
+
+  <h3 class="subtitulo">Ouvir você nas ligações</h3>
+  <p class="ajuda">Nas ligações você pode falar em vez de escrever. Escolha quem transforma a sua voz em texto. Agora: <strong>{LISTEN_CHOICES.find((c) => c.id === listenNow)?.name}</strong>.</p>
+  <div class="motores" role="radiogroup" aria-label="Quem ouve você">
+    {#each LISTEN_CHOICES.filter((c) => c.show) as c (c.id)}
+      <button class="motor" class:ativa={config.ouvir === c.id} type="button" role="radio" aria-checked={config.ouvir === c.id} onclick={() => chooseListen(c.id)}>
+        <strong>{c.name}</strong>
+        <span>{c.note}</span>
+      </button>
+    {/each}
+  </div>
+  {#if listenNow === 'local'}
+    {#if listening.loading}
+      <div class="progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={listenPercent} aria-label="Baixando o reconhecimento de voz">
+        <span style:width={`${listenPercent}%`}></span>
+      </div>
+      <p class="estado">Baixando e carregando: {listenPercent}% de uns 565 MB. Pode continuar usando o app.</p>
+    {:else if listenerDownloaded === false}
+      <p class="ajuda">O reconhecimento de voz do aparelho ainda não está aqui. Ele também baixa sozinho na primeira ligação.</p>
+      <button class="botao" type="button" onclick={downloadListener}><Icone nome="baixar" tamanho={16} /> Baixar agora</button>
+    {:else if listenerDownloaded}
+      <p class="ajuda">Reconhecimento de voz baixado{listening.device ? `, rodando ${listening.device === 'webgpu' ? 'na placa de vídeo' : 'no processador'}` : ''}.</p>
+      <button class="botao perigo" type="button" onclick={removeListener}><Icone nome="lixeira" tamanho={16} /> Apagar o reconhecimento de voz</button>
+    {/if}
+    {#if listening.error}<p class="resultado ruim" role="alert">{listening.error}</p>{/if}
+  {/if}
   <p class="licenca">A voz do aparelho é o Supertonic 3 (código MIT, modelo <a href="https://huggingface.co/supertone-oss-archive/supertonic-3" target="_blank" rel="noopener noreferrer">OpenRAIL-M</a>), que roda inteiro aqui.</p>
 </section>
 
@@ -178,6 +233,13 @@
 
   .motor.ativa {
     border-color: var(--acento);
+  }
+
+  .subtitulo {
+    margin: var(--e-6) 0 var(--e-1);
+    font-family: var(--fonte-nome);
+    font-weight: 600;
+    font-size: var(--t-corpo);
   }
 
   .chave {

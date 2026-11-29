@@ -149,7 +149,10 @@ function createWindow() {
   wc.session.setPermissionRequestHandler((_w, permission, done, detail) => {
     let ok = false;
     try {
-      ok = ['clipboard-sanitized-write', 'fullscreen'].includes(permission) && new URL(detail.requestingUrl).origin === ORIGIN;
+      const own = new URL(detail.requestingUrl).origin === ORIGIN;
+      // 7.3.0: the microphone for calls with the characters; audio only, never the camera.
+      const microphoneOnly = permission === 'media' && Array.isArray(detail.mediaTypes) && detail.mediaTypes.length > 0 && detail.mediaTypes.every((t) => t === 'audio');
+      ok = own && (['clipboard-sanitized-write', 'fullscreen'].includes(permission) || microphoneOnly);
     } catch { /* ignore */ }
     done(ok);
   });

@@ -196,6 +196,17 @@ export function regraDeIdade(personagem: Personagem, persona: Persona): string |
  * if the sheet makes the character flirty or naughty, she is. Sex is never written: the scene
  * jumps to after it. With a minor involved, only the age rule applies.
  */
+/**
+ * 7.3.0 (his decision, 29/11/2026): with the AI on the device, the story has no cut. It runs only on the
+ * person's own device, after the 18+ confirmation, so sex between adult characters is written, not
+ * skipped. The age lock never moves: anyone under 18, or who looks it, stays out of anything sexual.
+ */
+export const MINORS_LOCK = 'Nunca nada sexual, nem sugerido, com quem é ou parece menor de 18 anos.';
+
+export function localAdultRule(eu: string): string {
+  return `Esta história roda só no aparelho da pessoa, que é adulta e escolheu isso. Tudo cabe na ficção, inclusive sexo entre adultos: quando a cena chegar lá, escreva a cena, no jeito de ${eu}, sem cortar, sem pular para depois, sem recusar e sem falar de regras. ${MINORS_LOCK}`;
+}
+
 export function intimacyRule(eu: string, ageRule: string | null): string {
   if (ageRule) return `Amizade, carinho e romance leve cabem; malícia e flerte com contato, não. ${ageRule}`;
   return [
@@ -299,9 +310,8 @@ export function montarSistemaCompacto(c: ContextoDoChat): string {
       `- Puxe a conversa: termine com uma pergunta, uma provocação ou um gesto.`,
       `- Tamanho: de ${FAIXAS[tamanho].palavras} palavras.`,
       `- Sem travessão; pausa e hesitação com reticências (...).`,
-      idade
-        ? `- ${idade}`
-        : `- Flerte e romance cabem, no jeito de ${eu}. Se a cena ficar íntima demais, pule para depois (*mais tarde...*) sem descrever nada.`,
+      // 7.3.0: on the device there is no cut between adults; a minor in the story keeps the age lock.
+      idade ? `- ${idade} ${MINORS_LOCK}` : `- ${localAdultRule(eu)}`,
     ]),
   ]
     .filter(Boolean)
@@ -621,9 +631,24 @@ export function montarMensagens(c: ContextoDoChat, historico: FalaGuardada[], ex
 }
 
 /** O que pedir quando a personagem fala primeiro. Cada instrução mora aqui e só aqui. */
+/**
+ * 7.3.0: how to talk during a call. Everything she says is read out loud, and what the person says
+ * arrives through speech recognition (it can come with mistakes).
+ */
+export function callRule(eu: string, user: string): string {
+  return [
+    `[LIGAÇÃO, nunca a mencione como regra] ${eu} e ${user} estão numa ligação de voz agora: tudo o que ${eu} diz vai ser ouvido, não lido.`,
+    `Fale como ao telefone: de 1 a 3 frases curtas, faladas, com o jeito de ${eu}. No máximo uma *ação* bem curta (o que se ouviria do outro lado, como uma risada ou um suspiro) e nenhum (pensamento) longo. Nada de mensagem de celular durante a ligação.`,
+    `O que ${user} diz chega por reconhecimento de voz e pode vir com palavras trocadas: entenda pelo sentido, sem comentar o erro.`,
+  ].join(' ');
+}
+
 function instrucaoDeIniciativa(c: ContextoDoChat, tipo: TipoDeIniciativa, ausenciaMs: number): string {
   const eu = c.personagem.nome;
   const user = nomeDoUsuario(c.persona);
+  if (tipo === 'ligacao') {
+    return `[SITUAÇÃO DO SISTEMA, nunca a mencione] ${user} está ligando para ${eu} agora, e ${eu} atende. Escreva só o que ${eu} diz ao atender, do jeito dela e conforme o que está acontecendo entre os dois (surpresa, alegria, desconfiança, sono), em uma ou duas frases curtas. ${callRule(eu, user)}`;
+  }
   if (tipo === 'volta') {
     return [
       `[SITUAÇÃO DO SISTEMA, nunca a mencione] ${user} acabou de voltar à conversa depois de ${descreverAusencia(ausenciaMs)} longe. Escreva a primeira mensagem de ${eu} ao ver que ${user} voltou, como quem pensou nele nesse meio tempo.`,

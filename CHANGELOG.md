@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.3.0 (29/11/2026)
+
+### Novo
+- **Ligações com o personagem:** o botão de telefone no topo da conversa liga para ele. Ele atende do jeito dele e fala em voz alta, e você responde falando ou pelo teclado da ligação. Tem "Interromper" para cortar a fala dele, microfone para silenciar e "Desligar". Tudo o que vocês falam entra na conversa com a etiqueta "Na ligação".
+- **Quem ouve você nas ligações**, em Configurações, "Voz dos personagens": no aparelho (grátis, baixa uns 565 MB uma vez e roda na placa de vídeo), ElevenLabs ou OpenAI (com a sua chave) e, no celular, o do navegador. O automático usa a chave que você já tem.
+- **Aba Tutorial**, como a do P.AI 1: tudo o que o app faz, explicado sem enrolação, com um índice no topo. Fica no menu lateral, num ícone de livro no topo do Início e em Configurações, "Guia do app".
+- **IA no aparelho sem corte entre adultos:** com a IA que roda no aparelho, a história não pula mais as cenas de sexo entre personagens adultos. Com personagem menor de idade nada muda.
+- O guia da primeira vez ganhou um passo sobre o botão de ligar.
+
+### Mudou
+- No celular, a lupa de procurar na conversa foi para dentro de "Mais opções", para o telefone caber no topo.
+- Os Termos e a Privacidade dizem o que a voz e as ligações mandam para fora (com a voz e o reconhecimento do aparelho, nada sai dele).
+
 ## 7.2.1 (29/11/2026)
 
 ### Mudou

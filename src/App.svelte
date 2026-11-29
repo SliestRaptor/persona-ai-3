@@ -4,6 +4,7 @@
   import { sideNav } from './estado/sideNav.svelte';
   import Chat from './telas/Chat.svelte';
   import Config from './telas/Config.svelte';
+  import Tutorial from './telas/Tutorial.svelte';
   import Editor from './telas/Editor.svelte';
   import Lista from './telas/Lista.svelte';
   import Memoria from './telas/Memoria.svelte';
@@ -60,6 +61,8 @@
       {/key}
     {:else if rota.atual.tela === 'config'}
       <Config />
+    {:else if rota.atual.tela === 'tutorial'}
+      <Tutorial />
     {:else if rota.atual.tela === 'voce'}
       <Voce />
     {:else if rota.atual.tela === 'bemvindo'}

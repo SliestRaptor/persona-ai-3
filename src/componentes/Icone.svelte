@@ -1,5 +1,5 @@
 <script lang="ts">
-  type Nome = 'voltar' | 'ajustes' | 'caderno' | 'enviar' | 'parar' | 'sol' | 'lua' | 'x' | 'mais' | 'olho' | 'olho-fechado' | 'lixeira' | 'tentar' | 'magia' | 'camera' | 'baixar' | 'subir' | 'check' | 'lapis' | 'direita' | 'home' | 'person' | 'restart' | 'dado' | 'lupa' | 'ramo' | 'pontos' | 'diamante' | 'conta' | 'trofeu' | 'coroa' | 'sacola' | 'sair' | 'falar';
+  type Nome = 'voltar' | 'ajustes' | 'caderno' | 'enviar' | 'parar' | 'sol' | 'lua' | 'x' | 'mais' | 'olho' | 'olho-fechado' | 'lixeira' | 'tentar' | 'magia' | 'camera' | 'baixar' | 'subir' | 'check' | 'lapis' | 'direita' | 'home' | 'person' | 'restart' | 'dado' | 'lupa' | 'ramo' | 'pontos' | 'diamante' | 'conta' | 'trofeu' | 'coroa' | 'sacola' | 'sair' | 'falar' | 'telefone' | 'desligar' | 'microfone' | 'microfone-mudo' | 'teclado' | 'livro';
   let { nome, tamanho = 20 }: { nome: Nome; tamanho?: number } = $props();
 </script>
 
@@ -29,6 +29,22 @@
     <path d="M12 19V5M5 12l7-7 7 7" />
   {:else if nome === 'parar'}
     <rect x="7" y="7" width="10" height="10" rx="2" />
+  {:else if nome === 'telefone'}
+    <path d="M6.5 3.5h3l1.5 4-2 1.3a10.5 10.5 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" />
+  {:else if nome === 'desligar'}
+    <path d="M3.5 14.5c4.5-4.6 12.5-4.6 17 0l-2.3 2.4-3.2-1.6v-2.4a11 11 0 0 0-6 0v2.4l-3.2 1.6z" />
+  {:else if nome === 'microfone'}
+    <rect x="9" y="3.5" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+  {:else if nome === 'microfone-mudo'}
+    <path d="M15 10.5V6.5a3 3 0 0 0-5.8-1.1M9 9v2.5a3 3 0 0 0 4.6 2.5" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 10.8 4.9M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16" />
+  {:else if nome === 'teclado'}
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <path d="M7 10h.01M11 10h.01M15 10h.01M17 14H7" />
+  {:else if nome === 'livro'}
+    <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z" />
+    <path d="M12 6.5v13" />
   {:else if nome === 'falar'}
     <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
     <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />

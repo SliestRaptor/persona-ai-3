@@ -355,6 +355,7 @@
       <h2>Guia do app</h2>
       <p class="ajuda">O passeio pelas telas que aparece na primeira vez: o início, a primeira conversa e a criação de personagem.</p>
       <button class="botao largo" type="button" onclick={restartTours}><Icone nome="restart" /> Ver o guia de novo</button>
+      <a class="botao largo" href="#/tutorial"><Icone nome="livro" /> Abrir o tutorial completo</a>
     </section>
 
     <section class="bloco">

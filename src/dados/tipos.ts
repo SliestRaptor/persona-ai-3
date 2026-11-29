@@ -333,6 +333,8 @@ export interface Mensagem {
   variantes?: string[];
   /** Fala escrita por iniciativa da personagem (ao abrir a conversa ou depois de um silêncio). */
   iniciativa?: boolean;
+  /** 7.3.0: said during a call (spoken, or typed in the call screen). */
+  ligacao?: boolean;
   /** O estado da conversa antes desta fala: serve para voltar atrás ao regerar, editar ou apagar. */
   estadoAntes?: EstadoDaConversa;
   /** A "Direção" escolhida junto desta fala do usuário (vale só para a resposta a ela). */

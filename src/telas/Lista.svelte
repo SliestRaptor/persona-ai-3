@@ -245,6 +245,7 @@
       {#if SO_GITHUB}
         <button class="botao-icone" type="button" aria-label="Importar personagem de um arquivo" onclick={() => entrada?.click()}><Icone nome="subir" /></button>
       {/if}
+      <a class="botao-icone" href="#/tutorial" aria-label="Tutorial"><Icone nome="livro" /></a>
       <a class="botao-icone" data-tour="config" href="#/config" aria-label="Configurações"><Icone nome="ajustes" /></a>
     {/snippet}
   </Topo>

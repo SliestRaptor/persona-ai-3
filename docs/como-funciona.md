@@ -949,3 +949,71 @@ e no app. No plano grátis não poderiam.
   é pequeno, e que desligado nunca usa o gravado. Conferido no navegador: os 13 carregam com a duração
   certa, e o `receive` toca o arquivo (e volta ao sintetizado com o interruptor desligado). **Ninguém
   ouviu ainda:** o timbre de cada um é para ele julgar.
+
+## 31. Ligações (7.3.0)
+
+O telefone no topo da conversa abre a ligação (`src/componentes/CallScreen.svelte`), por cima da conversa.
+É por turnos, como nas ligações do c.ai:
+
+1. **Chamando:** toca o som de celular e o app pede o microfone. Sem microfone (negado ou inexistente), a
+   ligação segue pelo teclado, com um aviso.
+2. **Ela atende:** se a última fala é da pessoa e está sem resposta, a resposta vem em modo ligação;
+   senão, `tomarIniciativa(p, 'ligacao')` escreve o "alô" dela. Esse "alô" fica marcado `ligacao`, e não
+   `iniciativa`, então não mexe no relógio da iniciativa nem fecha a porta da cutucada.
+3. **Ela fala:** a resposta vai para a voz escolhida (`speak`, com tags e efeitos se for ElevenLabs), e o app
+   espera a voz terminar (`waitVoiceIdle`). Enquanto ela fala, o microfone descansa, para a voz dela não
+   ser ouvida como a da pessoa; "Interromper" corta a fala.
+4. **A pessoa fala:** `openMicrophone` (com cancelamento de eco) espera a fala começar e acabar.
+   `VoiceActivity` segue o ruído do ambiente: o limite é 3 vezes o chão de ruído (mínimo 0,012 de RMS),
+   120 ms acima dele começam a fala, e 900 ms abaixo de 80% do limite terminam. Uns 200 ms de antes do
+   começo vão junto, para não cortar a primeira sílaba. Menos de 0,35 s é tosse ou clique, e é ignorado.
+   O áudio vai a 16 kHz e vira texto com o motor escolhido.
+5. **De novo:** a fala vira mensagem (`guardarFalaDoUsuario(..., ligacao: true)`), a resposta vem com
+   `call: true` (tamanho curto, sem sugestões, `callRule`: de 1 a 3 frases faladas, no máximo uma ação curta,
+   sem pensamento longo nem celular, e entender a transcrição pelo sentido), e volta para o passo 3.
+
+Tudo entra na conversa com a etiqueta "Na ligação". Durante a ligação a cutucada não dispara.
+
+**Quem ouve** (`config.ouvir`, em "Voz dos personagens", "Ouvir você nas ligações"; pesquisa em
+`docs/pesquisa-stt.md`):
+
+| Motor | Como |
+| --- | --- |
+| `local` | Whisper large-v3-turbo no `listen.worker.ts` (transformers.js 4.3.2, revisão fixada), WebGPU com q4f16 quando a placa tem `shader-f16`, senão q4 no processador. Baixa uns 565 MB na primeira vez (ou no botão "Baixar agora"); "Apagar o reconhecimento de voz" apaga o cache `transformers-cache`. `env.allowLocalModels = false`, porque o servidor do app devolve a página para qualquer caminho. |
+| `elevenlabs` | `POST /v1/speech-to-text`, `scribe_v2`, `language_code: pt`, WAV de 16 kHz. Lê `text` ou `transcripts[].text`. |
+| `openai` | `POST /v1/audio/transcriptions`, `gpt-transcribe`, `languages[]=pt`. |
+| `navegador` | `SpeechRecognition` do navegador, `pt-BR`. Só aparece onde existe e nunca no Electron (lá o objeto existe mas não ouve nada, por falta da chave do Google). |
+
+O **automático** usa a chave do motor de voz escolhido (ElevenLabs ou OpenAI), senão qualquer chave que a
+pessoa tenha, senão o do aparelho.
+
+**Electron:** o `setPermissionRequestHandler` de `electron/main.mjs` passou a liberar `media` só quando é
+**só áudio** e vem do próprio app (a câmera continua negada). Conferido na janela de verdade, com dados
+temporários: microfone liberado, câmera `NotAllowedError`.
+
+**Celular:** no topo da conversa, a lupa foi para "Mais opções" (abaixo de 481 px), para o telefone caber.
+
+**Testes:** `src/servicos/calls-and-tutorial.test.ts` (o atender, as marcas, a regra no prompt, o automático,
+o WAV, a detecção de fala com ruído e pausa, os pedidos à ElevenLabs e à OpenAI). Conferido no navegador com a
+IA simulada: chamando, ela fala, a vez volta para a pessoa, a resposta pelo teclado, desligar e as etiquetas.
+O Whisper foi testado de verdade em 29/11/2026, com a permissão dele, no navegador do painel (RTX 5070,
+WebGPU com `shader-f16`): baixou e carregou em 49 s e transcreveu uma frase de 5,9 s gerada pela ElevenLabs ("Oi, tudo
+bem? Eu tava pensando em você agora há pouco. Bora tomar um café amanhã de manhã?") exatamente igual, em 1,6 s na
+primeira vez e menos de 1 s depois. Com um microfone falso tocando a mesma frase sobre um ruído de fundo, a detecção
+pegou o começo 0,2 s depois de a fala começar e fechou 0,9 s depois de ela acabar, e a transcrição saiu igual. **Ainda não
+testado:** uma voz de verdade num microfone de verdade (o painel bloqueia o microfone; no Electron ele abre, conferido).
+
+## 32. Aba Tutorial (7.3.0)
+
+Como a aba do P.AI 1: `#/tutorial` (`src/telas/Tutorial.svelte`), com um índice de assuntos no topo e uma seção
+por sistema, cada uma com o botão "topo". O conteúdo mora em `src/servicos/tutorial.ts` como dados (parágrafo,
+passos, exemplo com etiqueta, nota; `**negrito**`), e a tela só desenha. O índice pula direto para a seção
+(sem rolagem suave: dentro do `.palco` ela parava no meio). Fica no menu lateral, num ícone de livro no topo do
+Início e em Configurações, "Guia do app". **Mudou um sistema, muda a seção dele no tutorial.**
+
+## 33. IA no aparelho sem corte entre adultos (7.3.0)
+
+Decisão dele em 29/11/2026: com a IA local (prompt enxuto, `montarSistemaCompacto`), `localAdultRule` diz que tudo
+cabe na ficção entre adultos, inclusive sexo, sem cortar nem recusar. A trava de idade vai junto sempre
+(`MINORS_LOCK`: nada sexual com quem é ou parece menor de 18), e personagem menor continua com a `regraDeIdade`.
+Com Claude e GPT (prompt completo) nada mudou: a cena pula para depois do ato. Os Termos dizem isso.
