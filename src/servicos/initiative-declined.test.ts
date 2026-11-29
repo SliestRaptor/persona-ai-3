@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { limparDisjuntor } from '../ai/cliente';
 import { db } from '../dados/db';
 import { conversaDoPersonagem, estadoDe, gravarPersona, listarMensagens } from '../dados/repositorio';
@@ -10,6 +10,10 @@ import { guardarFalaDoUsuario, responder, tomarIniciativa, voltarUmaMensagem, ty
 import { deveCutucar, deveTomarIniciativa, ESPERA_DA_CUTUCADA, HORA, NUDGE_COOLDOWN } from './iniciativa';
 
 const opcoes: OpcoesDoChat = { modelo: 'claude-haiku-5-5', reserva: '', chaves: { anthropic: 'sk-ant-x', openai: '' }, tamanho: 'normal', sugestoes: false };
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(async () => {
   limparDisjuntor();
@@ -38,7 +42,12 @@ describe('iniciativa apagada pela pessoa (6.7.1)', () => {
     const personagem: Personagem = { ...MEI_DE_TESTE, criadoEm: Date.now() };
     personagem.id = (await db.personagens.add(personagem)) as number;
     const conversa = await conversaDoPersonagem(personagem);
+    // The user's lines are saved with the clock (Date.now) and the replies with the scripted time. With
+    // a real clock, a millisecond ticking in between put the reply "before" its line and the test failed
+    // now and then (7.2.1). So the clock is frozen on the script: each line has the time the story says.
     const t0 = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(t0);
     const at = (ms: number) => ({ agora: () => new Date(t0 + ms) });
 
     await guardarFalaDoUsuario(conversa, 'Oi, tudo bem?');
@@ -69,8 +78,9 @@ describe('iniciativa apagada pela pessoa (6.7.1)', () => {
     ).toBe(false);
 
     // Once the person talks again and she answers, a later silence can be nudged as usual.
-    await guardarFalaDoUsuario(conversa, 'Voltei.');
     const replyAt = 3 * HORA;
+    vi.setSystemTime(t0 + replyAt - 60_000);
+    await guardarFalaDoUsuario(conversa, 'Voltei.');
     await responder({ personagem, conversa, opcoes }, { fetchImpl: fetchFalso({ claude: () => resposta(claudeOk('Que bom.')) }).impl, ...at(replyAt) });
     msgs = await listarMensagens(conversa.id!);
     expect(deveCutucar(nudgeInput(msgs, conversa, t0 + replyAt + ESPERA_DA_CUTUCADA + 1))).toBe(true);

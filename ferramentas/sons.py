@@ -19,19 +19,22 @@ OUT = ROOT / 'public' / 'sons'
 
 # Picked by measuring (onset, length, loudness, brightness), not by ear: see docs/como-funciona.md, section 30.
 # id: (take, max seconds, target loudness of the sounding part in dBFS RMS)
+# 7.2.1: the interface sounds are the "ui-" takes (abstract app sounds, asked for after the realistic
+# first set: a page turning for a new version felt wrong). The thunder stays realistic: it is the story's
+# storm, not an interface sound.
 CHOSEN = {
-    'send': ('send-1', 0.35, -27),
-    'receive': ('receive-1', 0.8, -27),
-    'phone': ('phone-1', 1.3, -27),
-    'achievement': ('achievement-1', 1.5, -26),
-    'coin': ('coin-2', 0.45, -27),
-    'error': ('error-2', 0.35, -26),
-    'initiative': ('initiative-1', 1.9, -27),
-    'closer': ('closer-2', 1.8, -27),
-    'distant': ('distant-2', 1.8, -27),
-    'delete': ('delete-1', 0.35, -27),
-    'version': ('version-2', 0.5, -27),
-    'created': ('created-2', 1.6, -26),
+    'send': ('ui-send-1', 0.5, -27),
+    'receive': ('ui-receive-3', 0.7, -27),
+    'phone': ('ui-phone-1', 0.45, -27),
+    'achievement': ('ui-achievement-2', 0.8, -26),
+    'coin': ('ui-coin-2', 0.6, -27),
+    'error': ('ui-error-2', 0.42, -26),
+    'initiative': ('ui-initiative-2', 0.5, -27),
+    'closer': ('ui-closer-2', 1.1, -27),
+    'distant': ('ui-distant-3', 0.95, -27),
+    'delete': ('ui-delete-1', 0.55, -27),
+    'version': ('ui-version-1', 0.2, -27),
+    'created': ('ui-created-3', 0.85, -26),
     'thunder': ('thunder-1', 4.0, -28),
 }
 PEAK_CEILING_DB = -6.0

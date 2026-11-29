@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.2.1 (29/11/2026)
+
+### Mudou
+- Os sons gravados agora são sons de app (bipes, sininhos e cliques digitais suaves), e não gravações de coisas reais. Trocar de versão da resposta, por exemplo, faz um clique curto em vez de uma página virando. Ficaram mais curtos (de 0,2 a 1 segundo). O trovão da tempestade continua realista, porque ele faz parte da história.
+
 ## 7.2.0 (29/11/2026)
 
 ### Novo

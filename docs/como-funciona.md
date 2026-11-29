@@ -938,6 +938,13 @@ e no app. No plano grátis não poderiam.
   continua inteiro no código. O service worker guarda os arquivos depois do primeiro uso, então
   funcionam sem internet.
 - **Interruptor:** `config.sonsGravados` ("Sons gravados", ligado por padrão), embaixo de "Sons".
+- **7.2.1, sons de app:** o primeiro conjunto era realista (página virando ao trocar de versão, batida
+  na porta, moeda de cristal), e ele pediu sons de app. Os 12 sons de interface foram refeitos com
+  prompts de interface ("short soft UI ...", "minimal app sound"), com 3 variações cada (36, uns 610
+  créditos), e escolhidos do mesmo jeito, por medição. Saíram mais curtos (de 0,2 s no trocar versão a
+  1,1 s no "mais perto") e o conjunto caiu para 164 KB. O trovão ficou o realista, porque ele é a
+  tempestade da história e não um som de interface. As variações de app levam o prefixo `ui-` no
+  `CHOSEN`.
 - **Testes:** `src/servicos/recorded-sounds.test.ts` confere que todo som tem arquivo, que é MP3 e que
   é pequeno, e que desligado nunca usa o gravado. Conferido no navegador: os 13 carregam com a duração
   certa, e o `receive` toca o arquivo (e volta ao sintetizado com o interruptor desligado). **Ninguém
