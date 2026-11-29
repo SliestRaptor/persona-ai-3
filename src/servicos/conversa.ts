@@ -55,6 +55,8 @@ export interface OpcoesDoChat {
   sugestoes: boolean;
   /** Modo dev: a resposta vem de um texto de teste, sem rede. */
   simular?: boolean;
+  /** 7.0.0: the replies are read by ElevenLabs, so the AI marks how to say them ([whispers]). */
+  audioTags?: boolean;
 }
 
 export interface DependenciasDoChat {
@@ -192,6 +194,7 @@ async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: Es
     secundarios: p.conversa.secundarios ?? [],
     // 6.0.0: a model on the device gets the short prompt.
     compacto: isLocalModel(p.opcoes.modelo),
+    audioTags: !!p.opcoes.audioTags && !isLocalModel(p.opcoes.modelo),
   };
   return { ctx, persona, historico };
 }

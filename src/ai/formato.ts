@@ -3,6 +3,23 @@
 
 export type Segmento = { tipo: 'fala' | 'acao' | 'pensamento' | 'fora'; texto: string };
 
+/**
+ * 7.0.0: the ElevenLabs audio tags the AI writes inside the speech ([whispers], [laughs],
+ * [clears throat]): short, lowercase, in English, one to three words. Never the app's own markers,
+ * which are in capitals ([CELULAR], [ESTADO]).
+ */
+export const AUDIO_TAG = /\[[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}\]/g;
+
+/** The text without the audio tags, for the screen (and for the voices that would read them as words). */
+export function stripAudioTags(texto: string): string {
+  return texto
+    .replace(/ ?\[[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}\] ?/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +([.,!?…])/g, '$1')
+    .replace(/(^|\n) +/g, '$1')
+    .replace(/ +(\n|$)/g, '$1');
+}
+
 const PADRAO = /(\*[^*\n]+\*|\([^()\n]+\)|\{[^{}\n]+\})/g;
 
 export function segmentos(texto: string): Segmento[] {

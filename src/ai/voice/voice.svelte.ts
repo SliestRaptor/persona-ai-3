@@ -5,7 +5,8 @@
 // with the person's own ElevenLabs key (elevenlabs.ts). Only what the character SAYS is read:
 // *actions*, (thoughts), {notes} and phone messages are left out.
 import { dividirEmPartes } from '../blocos';
-import { segmentos } from '../formato';
+import { segmentos, stripAudioTags } from '../formato';
+import type { CharacterVoice } from '../../dados/tipos';
 import { genderOf } from '../../servicos/names';
 import { voiceFor } from './catalog';
 import { elevenSpeech, listElevenVoices, pickElevenVoice, type ElevenVoice } from './elevenlabs';
@@ -25,6 +26,8 @@ export interface VoiceCharacter {
   genero: string;
   papel?: string;
   personalidade?: string;
+  /** 7.0.0: the voice picked in the editor, per engine. */
+  voice?: CharacterVoice;
 }
 
 export const voice = $state({
@@ -40,16 +43,23 @@ export const voice = $state({
   error: '',
 });
 
-/** Only the spoken lines of a reply, ready to be read. */
-export function spokenText(displayText: string): string {
+/**
+ * Only the spoken lines of a reply, ready to be read. The audio tags ([whispers], [laughs]) stay only
+ * when `keepTags` is on (ElevenLabs reads them as directions); the other voices would say the words.
+ */
+export function spokenText(displayText: string, keepTags = false): string {
   const lines: string[] = [];
   for (const part of dividirEmPartes(displayText)) {
     if (part.tipo !== 'fala') continue;
     for (const s of segmentos(part.texto)) if (s.tipo === 'fala') lines.push(s.texto);
   }
-  return lines
-    .join(' ')
+  const joined = lines.join(' ');
+  const tags: string[] = [];
+  // Keep the tags apart while the brackets of everything else are cleaned up.
+  const marked = keepTags ? joined.replace(/\[[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}\]/g, (m) => `\u0000${tags.push(m) - 1}\u0000`) : stripAudioTags(joined);
+  return marked
     .replace(/[*{}()[\]]/g, ' ')
+    .replace(/\u0000(\d+)\u0000/g, (_, i: string) => tags[Number(i)] ?? '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -137,9 +147,12 @@ function localAudio(text: string, voiceId: string): Promise<{ pcm: Float32Array;
 export function openaiInstructions(c: VoiceCharacter): string {
   const who = [c.nome, c.papel].filter(Boolean).join(', ');
   const firstSentence = (c.personalidade ?? '').replace(/\{char\}/g, c.nome).split(/(?<=[.!?])\s/)[0]?.slice(0, 220) ?? '';
+  const style = (c.voice?.style ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
   return [
     `Fale em português do Brasil, com sotaque brasileiro e naturalidade, como ${who} falaria numa conversa.`,
     firstSentence ? `Jeito: ${firstSentence}` : '',
+    // 7.0.0: how this character's voice sounds, written by the person in the editor.
+    style ? `A voz: ${style}` : '',
     'Leia só o texto, com a emoção que ele pede, sem narrar nem anunciar nada.',
   ]
     .filter(Boolean)
@@ -170,6 +183,11 @@ async function openaiAudio(text: string, c: VoiceCharacter, key: string, ctx: Au
 /** The account's voices, asked once per key while the app is open. */
 const elevenVoices = new Map<string, Promise<ElevenVoice[]>>();
 
+/** 7.0.0: the account's voices for the editor's picker (same list the automatic choice uses). */
+export function elevenVoiceList(key: string): Promise<ElevenVoice[]> {
+  return voicesOf(key);
+}
+
 function voicesOf(key: string): Promise<ElevenVoice[]> {
   let p = elevenVoices.get(key);
   if (!p) {
@@ -182,14 +200,24 @@ function voicesOf(key: string): Promise<ElevenVoice[]> {
 }
 
 async function elevenAudio(text: string, c: VoiceCharacter, key: string, ac: AudioContext, signal: AbortSignal): Promise<AudioBuffer> {
-  const picked = pickElevenVoice(await voicesOf(key), c);
-  if (!picked) throw new Error('a sua conta da ElevenLabs não tem nenhuma voz. Adicione uma em "My Voices", no site deles.');
-  return ac.decodeAudioData(await elevenSpeech(text, picked.voice_id, key, fetch, signal));
+  // 7.0.0: the voice picked in the editor goes straight; only the automatic one needs the list.
+  const chosen = c.voice?.elevenlabs?.trim();
+  const voiceId = chosen || pickElevenVoice(await voicesOf(key), c)?.voice_id;
+  if (!voiceId) throw new Error('a sua conta da ElevenLabs não tem nenhuma voz. Adicione uma em "My Voices", no site deles.');
+  return ac.decodeAudioData(await elevenSpeech(text, voiceId, key, fetch, signal));
 }
 
 // ---------------------------------------------------------------- system voice
 
+/** 7.0.0: the device's Portuguese voices, for the editor's picker. */
+export function systemVoices(): SpeechSynthesisVoice[] {
+  if (typeof speechSynthesis === 'undefined') return [];
+  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('pt'));
+}
+
 function systemVoice(c: VoiceCharacter): SpeechSynthesisVoice | null {
+  const chosen = c.voice?.sistema && speechSynthesis.getVoices().find((v) => v.name === c.voice?.sistema);
+  if (chosen) return chosen;
   const all = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('pt'));
   const br = all.filter((v) => v.lang.toLowerCase() === 'pt-br');
   const pool = br.length ? br : all;
@@ -234,7 +262,7 @@ export function stopVoice(): void {
 export async function speak(key: string, displayText: string, c: VoiceCharacter, engine: VoiceEngine, keys: VoiceKeys): Promise<void> {
   stopVoice();
   voice.error = '';
-  const text = spokenText(displayText);
+  const text = spokenText(displayText, engine === 'elevenlabs');
   if (!text || engine === 'off') return;
   const mine = ++turn;
   voice.preparing = key;

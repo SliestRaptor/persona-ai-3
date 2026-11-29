@@ -73,6 +73,25 @@ export interface Personagem {
   // ---- from 1.8.0 ----
   /** Phone messages ([CELULAR]) on or off. Missing = decided by the genre (see phoneAllowed). */
   phoneMessages?: boolean;
+
+  // ---- from 7.0.0 ----
+  /** The voice picked for this character in each engine. Missing or empty = chosen by gender. */
+  voice?: CharacterVoice;
+}
+
+/** 7.0.0: the voice of one character, per engine (ai/voice). Every field is optional. */
+export interface CharacterVoice {
+  /** Supertonic voice on the device: F1 to F5, M1 to M5. */
+  local?: string;
+  /** OpenAI voice name (marin, cedar...). */
+  openai?: string;
+  /** How the character speaks, for the OpenAI voice ("voz rouca, fala devagar"). */
+  style?: string;
+  /** ElevenLabs voice id from the person's account, and its name to show. */
+  elevenlabs?: string;
+  elevenlabsName?: string;
+  /** Name of a voice of the device's own speech. */
+  sistema?: string;
 }
 
 export const RELACIONAMENTO_PADRAO: OpcoesDeRelacionamento = { ativo: true, visivel: false, rivalidade: false };

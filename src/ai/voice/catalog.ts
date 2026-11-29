@@ -1,6 +1,7 @@
 // The voices (6.6.0): the files of Supertonic 3 on Hugging Face, the ten local voices and the
 // OpenAI ones, and which voice each character gets.
 import { genderOf } from '../../servicos/names';
+import type { CharacterVoice } from '../../dados/tipos';
 
 /** Pinned revision of supertone-oss-archive/supertonic-3: the weights never change under the app. */
 export const SUPERTONIC_REVISION = 'aafc6e32416a594460b32413efc49d7fe4ce6d46';
@@ -29,6 +30,10 @@ export const MALE_LOCAL: LocalVoiceId[] = ['M1', 'M2', 'M3', 'M4', 'M5'];
 
 export const FEMALE_OPENAI = ['marin', 'coral', 'nova', 'shimmer', 'sage'];
 export const MALE_OPENAI = ['cedar', 'ash', 'onyx', 'echo', 'verse'];
+/** 7.0.0: the other OpenAI voices, that the automatic choice never uses but a person can pick. */
+export const OTHER_OPENAI = ['alloy', 'ballad', 'fable'];
+export const ALL_OPENAI = [...FEMALE_OPENAI, ...MALE_OPENAI, ...OTHER_OPENAI];
+export const ALL_LOCAL: LocalVoiceId[] = [...FEMALE_LOCAL, ...MALE_LOCAL];
 
 /** A stable small number from the character, so each one always gets the same voice. */
 function hash(s: string): number {
@@ -37,8 +42,13 @@ function hash(s: string): number {
   return h;
 }
 
-/** The voice of a character: by its gender, then always the same one of the five. Unknown gender: female. */
-export function voiceFor(character: { id?: number; nome: string; genero: string }, engine: 'local' | 'openai'): string {
+/**
+ * The voice of a character: the one picked for it in the editor (7.0.0), if it is a real one; if not,
+ * by its gender, then always the same one of the five. Unknown gender: female.
+ */
+export function voiceFor(character: { id?: number; nome: string; genero: string; voice?: CharacterVoice }, engine: 'local' | 'openai'): string {
+  const picked = (engine === 'local' ? character.voice?.local : character.voice?.openai) ?? '';
+  if (picked && (engine === 'local' ? (ALL_LOCAL as string[]) : ALL_OPENAI).includes(picked)) return picked;
   const male = genderOf(character.genero) === 'm';
   const list = engine === 'local' ? (male ? MALE_LOCAL : FEMALE_LOCAL) : male ? MALE_OPENAI : FEMALE_OPENAI;
   return list[hash(`${character.id ?? ''}:${character.nome}`) % list.length];

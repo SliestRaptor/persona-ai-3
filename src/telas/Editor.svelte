@@ -36,6 +36,7 @@
   import { apagarRascunho, gravarRascunho, lerRascunho, type Rascunho } from '../servicos/rascunho';
   import { FichaRecusada, gerarOQueFalta, salvarFicha, type SavePhase } from '../servicos/salvar';
   import { playSound } from '../servicos/sounds';
+  import CharacterVoicePicker from '../componentes/CharacterVoicePicker.svelte';
 
   let { personagemId = null }: { personagemId?: number | null } = $props();
 
@@ -1025,6 +1026,9 @@
             <input type="checkbox" checked={phoneAllowed(ficha)} onchange={(e) => (ficha.phoneMessages = e.currentTarget.checked)} />
             <span><strong>Mensagens de celular</strong><small>Quando os dois estão longe, o personagem pode mandar mensagem pelo celular. Desligue em mundo sem celular, como um medieval. Sem mexer aqui, fantasia, histórico e pós-apocalipse começam desligados.</small></span>
           </label>
+
+          <!-- 7.0.0: the voice of this character -->
+          <CharacterVoicePicker bind:voice={ficha.voice} character={{ id: idAtual ?? undefined, nome: ficha.nome, genero: ficha.genero, papel: ficha.papel, personalidade: ficha.personalidade }} />
 
           <div class="cabeca-lista">
             <p class="ui-rotulo">Fases de personalidade ({ficha.fases.length} de 5)</p>

@@ -98,5 +98,7 @@ export function opcoesDeIA(): OpcoesDoChat {
     tamanho: config.tamanho,
     sugestoes: config.sugestoes,
     simular: config.dev && config.simularIA,
+    // 7.0.0: with the ElevenLabs voice on, the AI writes audio tags in the speech (hidden on screen).
+    audioTags: config.voz === 'elevenlabs',
   };
 }

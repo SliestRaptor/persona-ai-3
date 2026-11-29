@@ -1,5 +1,17 @@
 # Changelog
 
+## 7.0.0 (28/11/2026)
+
+A versão pula para 7.0.0 só pela regra de numeração (depois do 6.9 vem o 7.0); é uma atualização mediana.
+
+### Novo
+- **Voz de cada personagem:** no editor, em "Opções", tem agora o campo "Voz". Você escolhe a voz que aquele personagem usa no motor de voz ligado nas Configurações: uma das dez do aparelho, uma das vozes da OpenAI, uma voz da sua conta da ElevenLabs ou uma voz do sistema. Sem escolher, continua automática pelo gênero da ficha. O botão "Ouvir esta voz" deixa ouvir antes de salvar.
+- **Como a voz soa (OpenAI):** um campo opcional para descrever a voz do personagem ("voz rouca e baixa, fala devagar"), que a voz da OpenAI segue.
+- **Marcações de voz com a ElevenLabs:** com a voz da ElevenLabs ligada, a IA da conversa escreve dentro da fala marcações como [whispers], [laughs] e [sighs], e a voz sussurra, ri e suspira nesses pontos. Na tela as marcações não aparecem; as outras vozes leem a fala sem elas.
+
+### Corrigido
+- Voz da ElevenLabs que sumiu da conta agora dá um aviso claro, pedindo para escolher outra no editor.
+
 ## 6.9.0 (28/11/2026)
 
 ### Novo

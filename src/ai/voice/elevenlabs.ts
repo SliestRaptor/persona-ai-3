@@ -42,6 +42,8 @@ export async function elevenError(res: Response): Promise<Error> {
   if (status === 'quota_exceeded' || /quota/i.test(message)) return new Error('a conta da ElevenLabs está sem créditos neste mês.');
   if (status === 'detected_unusual_activity' || /unusual activity/i.test(message))
     return new Error('a ElevenLabs bloqueou o plano grátis desta conta por "atividade incomum" (acontece com VPN ou outra conta grátis na mesma rede).');
+  if (status === 'voice_not_found' || (res.status === 404 && /voice/i.test(message)))
+    return new Error('a voz escolhida para este personagem não existe mais na sua conta da ElevenLabs. Escolha outra no editor do personagem.');
   if (status === 'missing_permissions' || /permission/i.test(message)) return new Error('a chave da ElevenLabs não tem permissão de voz (Text to Speech e Voices, em "Read").');
   if (res.status === 429) return new Error('a ElevenLabs está no limite de pedidos agora. Tente de novo em instantes.');
   return new Error(message || `a ElevenLabs respondeu ${res.status}.`);

@@ -10,7 +10,7 @@
 
 import { lerObjetoJson, texto } from '../ai/json';
 import { cleanGenres } from './genres';
-import { completarPersonagem, type Fase, type Personagem, type TipoDeHistoria, type TopicoDeLore } from '../dados/tipos';
+import { completarPersonagem, type CharacterVoice, type Fase, type Personagem, type TipoDeHistoria, type TopicoDeLore } from '../dados/tipos';
 import type { Achado } from '../moderacao/palavras';
 import { fichaDoPersonagem, fichaVazia, limparFicha, moderarFicha, type Ficha } from './ficha';
 import { normalizar } from './memoria';
@@ -135,8 +135,21 @@ export function fichaDeObjeto(o: Record<string, unknown>): Ficha {
     tempoNarrativo: o.tempoNarrativo === true,
     genres: cleanGenres(o.genres),
     ...(typeof o.phoneMessages === 'boolean' ? { phoneMessages: o.phoneMessages } : {}),
+    ...voiceOf(o.voice),
     relacionamento: { ativo: rel.ativo !== false, visivel: rel.visivel === true, rivalidade: rel.rivalidade === true },
   };
+}
+
+/** 7.0.0: the character's voice from a file: only short text fields, nothing else. */
+function voiceOf(v: unknown): { voice?: CharacterVoice } {
+  if (!v || typeof v !== 'object') return {};
+  const o = v as Record<string, unknown>;
+  const out: CharacterVoice = {};
+  for (const [k, max] of [['local', 8], ['openai', 20], ['style', 200], ['elevenlabs', 64], ['elevenlabsName', 80], ['sistema', 120]] as const) {
+    const s = typeof o[k] === 'string' ? (o[k] as string).trim().slice(0, max) : '';
+    if (s) out[k] = s;
+  }
+  return Object.keys(out).length ? { voice: out } : {};
 }
 
 function finalizar(ficha: Ficha, avisos: string[], origem: Importado['origem']): Importado {

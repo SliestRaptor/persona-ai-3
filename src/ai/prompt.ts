@@ -82,6 +82,16 @@ export interface ContextoDoChat {
    * short one, without the hidden state and suggestion blocks they cannot write.
    */
   compacto?: boolean;
+  /** 7.0.0: the replies are read by ElevenLabs: the speech carries audio tags ([whispers]). */
+  audioTags?: boolean;
+}
+
+/**
+ * 7.0.0: how to write the ElevenLabs audio tags. The tags are directions in English that Eleven v3 and
+ * v4 follow (each one shapes the next few words); the screen hides them (stripAudioTags).
+ */
+export function audioTagRule(eu: string): string {
+  return `- A sua fala vai ser lida em voz alta por uma voz que entende marcações. Dentro da FALA de ${eu} (nunca nas *ações*, nos (pensamentos) nem no celular), logo antes das palavras em que o jeito de dizer muda, ponha uma marcação curta em inglês, minúscula, entre colchetes: [whispers], [laughs], [sighs], [giggles], [shouts], [crying], [nervously], [softly], [sarcastically], [excited], [sad], [angry], [curious], [mischievously], [clears throat]. Use de 1 a 3 por resposta, só onde muda o tom, e nunca escreva o mesmo sentimento em palavras ao lado. Quem lê na tela não vê as marcações. Exemplo: *chego mais perto* [whispers] Não conta pra ninguém, tá? [laughs] Brincadeira... ou não.`;
 }
 
 /** A chapter brought back by recall, with the line that matched best. */
@@ -399,7 +409,8 @@ export function montarSistema(c: ContextoDoChat): string {
     bloco(`FORMATO`, [
       `- *Asteriscos* para as ações de ${eu} dentro da história, SEMPRE em primeira pessoa, curtas e concretas: *pego o copo de água na mesa e bebo*. Nunca em terceira pessoa (nada de *pega o copo*, *ele ri*, *${eu} sorri*), mesmo que a narração da abertura tenha sido em terceira.`,
       `- (Parênteses) para os pensamentos de ${eu}: quem lê vê, mas ${user} na história não ouve. Exemplo: (será que já percebeu o meu segredo?) *fico tenso só de pensar nisso*. Quase toda resposta tem um pensamento curto, o que ${eu} não diria em voz alta. O pensamento pode mostrar o medo de o segredo escapar, mas não conta o segredo antes da hora.`,
-      `- A fala vai escrita normal, sem marca nenhuma.`,
+      c.audioTags ? `- A fala vai escrita normal, só com as marcações de voz descritas abaixo.` : `- A fala vai escrita normal, sem marca nenhuma.`,
+      c.audioTags && audioTagRule(eu),
       `- {Chaves} são conversa fora da história, entre ${user} e você. Nunca use chaves se ${user} não usou antes. Quando ${user} escrever algo entre chaves, responda essa parte também entre chaves, curto e direto, e o que foi pedido ali vale dali em diante. Exemplo: ${user}: {fala em inglês} ${eu}: {ok, now I will speak in English}.`,
       `- Tamanho: de ${FAIXAS[tamanho].palavras} palavras, a não ser que a cena peça mais.`,
       `- No FIM de toda resposta, depois do texto, escreva este bloco com a situação depois da sua fala, sem explicá-lo nem mencioná-lo:\n${ABRE_ESTADO}{${CAMPOS_DO_ESTADO(p, comFase, comArco)}}${FECHA_ESTADO}\n  ${EXPLICACAO_DO_ESTADO(p, comFase, comArco)}`,
@@ -522,6 +533,7 @@ export function ancora(c: ContextoDoChat, comPensamento: boolean, extra?: string
     storyIsEarly(c.personagem, est) &&
       `Ainda é o começo da história: ${eu} trata ${user} do jeito que a ficha diz para o começo, não do jeito que ${eu} vai ser mais tarde.`,
     comPensamento && instrucaoDePensamento(user, eu),
+    c.audioTags && `Voz: ponha de 1 a 3 marcações em inglês entre colchetes dentro da fala, antes das palavras em que o tom muda ([whispers], [laughs], [sighs]...).`,
     // O que muda a cada turno mora aqui, perto da resposta, e não no system prompt distante.
     est.lembrete && `Continuidade (não deixe escapar): ${est.lembrete}`,
     est.alertaDeEstilo,

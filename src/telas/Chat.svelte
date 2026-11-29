@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { dividirEmPartes } from '../ai/blocos';
-  import { segmentos } from '../ai/formato';
+  import { segmentos, stripAudioTags } from '../ai/formato';
   import { acharModelo } from '../ai/modelos';
   import { resolverNomes } from '../ai/prompt';
   import { ErroIA, type MensagemIA } from '../ai/tipos';
@@ -129,7 +129,8 @@
   const direcoes = $derived(personagem ? direcoesPermitidas(personagem, persona) : []);
   const nomeDaDirecaoPendente = $derived(direcaoPendente ? (acharDirecao(direcaoPendente)?.nome ?? '') : '');
 
-  const nomeNaTela = (t: string) => (personagem ? resolverNomes(t, personagem, persona) : t);
+  // 7.0.0: the audio tags for the voice ([whispers]) never show on screen.
+  const nomeNaTela = (t: string) => stripAudioTags(personagem ? resolverNomes(t, personagem, persona) : t);
   const podeResponder = () => iaPronta() || (config.dev && config.simularIA);
   /** A question near the end of her last line (a phone message counts too). */
   const endsAsking = (t: string) => /\?/.test(dividirEmPartes(t).map((p) => p.texto).join(' ').trim().slice(-140));
@@ -405,7 +406,8 @@
   /** 6.6.0: reads a character's message out loud with the voice chosen in the settings. */
   function ouvir(m: Mensagem) {
     if (!personagem) return;
-    return speak(`msg-${m.id}`, nomeNaTela(m.texto), personagem, config.voz, { openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() });
+    // The voice gets the text with the audio tags (ElevenLabs reads them; the others drop them).
+    return speak(`msg-${m.id}`, resolverNomes(m.texto, personagem, persona), personagem, config.voz, { openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() });
   }
 
   async function copiar(m: Mensagem) {

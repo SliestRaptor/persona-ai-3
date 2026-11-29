@@ -1,6 +1,7 @@
 // The conversations the person actually took part in, newest first. Shared by the home feed
 // and the desktop side navigation.
 
+import { stripAudioTags } from '../ai/formato';
 import { dividirEmPartes } from '../ai/blocos';
 import { db } from './db';
 import { hasUserLine, lastMessageOf, listarPersonagens, ultimaConversaDe } from './repositorio';
@@ -14,7 +15,7 @@ export interface RecentChat {
 }
 
 export function previewOf(text: string, max = 90): string {
-  const flat = dividirEmPartes(text)
+  const flat = dividirEmPartes(stripAudioTags(text))
     .map((p) => p.texto)
     .join(' ')
     .replace(/\*/g, '')

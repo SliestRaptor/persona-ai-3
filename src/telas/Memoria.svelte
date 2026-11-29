@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { resolverNomes } from '../ai/prompt';
+  import { stripAudioTags } from '../ai/formato';
   import Icone from '../componentes/Icone.svelte';
   import Topo from '../componentes/Topo.svelte';
   import {
@@ -40,7 +41,8 @@
   const partes = $derived(partsOf(capitulos).reverse());
   const soltos = $derived(openChapters(capitulos).reverse());
   const todosOsCapitulos = $derived(chaptersOf(capitulos));
-  const nomes = (t: string) => (personagem ? resolverNomes(t, personagem, persona) : t);
+  // 7.0.0: a summary written from the replies never shows the voice's audio tags.
+  const nomes = (t: string) => stripAudioTags(personagem ? resolverNomes(t, personagem, persona) : t);
   const podeOrganizar = () => iaPronta() || (config.dev && config.simularIA);
   /** The chapters of one part, newest first. */
   const capitulosDa = (parte: Chapter) => todosOsCapitulos.filter((c) => c.index >= parte.index * PART_SIZE && c.index < (parte.index + 1) * PART_SIZE).reverse();

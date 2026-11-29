@@ -831,3 +831,45 @@ O que mudou:
 
 Testes: `src/ai/story-pace.test.ts` e `src/servicos/estado.test.ts`. Não testado com a IA de verdade
 (sem chave aqui); a IA simulada não muda de tom, então só a conversa real mostra o efeito.
+
+## 28. Voz de cada personagem e marcações da ElevenLabs (7.0.0)
+
+**A voz de cada personagem.** O `Personagem` ganhou `voice` (`CharacterVoice` em `src/dados/tipos.ts`),
+com um campo por motor: `local` (F1 a F5, M1 a M5), `openai` (o nome da voz), `style` (como a voz soa,
+só para a OpenAI), `elevenlabs` (o id da voz na conta da pessoa) com `elevenlabsName` (o nome, para
+mostrar) e `sistema` (o nome da voz do aparelho). Tudo opcional: o que está vazio continua automático.
+
+- **Onde se escolhe:** no editor, etapa Opções, campo "Voz" (`CharacterVoicePicker.svelte`). Mostra
+  só o motor ligado nas Configurações, porque é o que vai tocar; para escolher em outro motor, troca
+  lá e volta. A ElevenLabs lista as vozes da conta (a mesma lista em cache da escolha automática, com
+  um botão para ler de novo); a voz guardada que não está mais na lista aparece pelo nome. "Ouvir
+  esta voz" lê uma frase de amostra com a voz escolhida, antes de salvar.
+- **Como vale:** `voiceFor` usa a escolhida se ela existir de verdade na lista do motor (arquivo velho
+  ou nome errado cai na automática); a ElevenLabs usa o id escolhido direto, sem pedir a lista; a voz
+  do sistema procura pelo nome. O `style` entra na instrução da OpenAI ("A voz: ...").
+- **Importar:** `voiceOf` em `src/servicos/arquivo.ts` aceita só os campos conhecidos, em texto curto.
+- Voz da ElevenLabs apagada da conta: o erro `voice_not_found` vira aviso para escolher outra.
+
+**Marcações de voz (audio tags).** O Eleven v4 (e o v3) segue instruções curtas em inglês entre
+colchetes, postas na fala onde o jeito de dizer muda (`[whispers]`, `[laughs]`, `[sighs]`,
+`[curious]`); cada uma vale por umas 4 ou 5 palavras (documentação da ElevenLabs, conferida em
+28/11/2026).
+
+- **Quem escreve:** a IA da conversa, só quando a voz ligada é a ElevenLabs (`audioTags` em
+  `opcoesDeIA`, levado ao contexto; a IA do aparelho nunca, porque ela já se perde no prompt). O
+  `audioTagRule` vai no bloco FORMATO do prompt (fica estável enquanto a voz não muda, então o cache
+  vale) e a âncora repete numa linha: de 1 a 3 por resposta, dentro da fala, nunca nas ações, nos
+  pensamentos nem no celular, com uma lista de tags e um exemplo.
+- **A tela nunca mostra:** `stripAudioTags` (`src/ai/formato.ts`) tira as marcações do que aparece na
+  conversa (o `nomeNaTela` do chat, então copiar e buscar também), da prévia na lista de conversas e da
+  tela de memória. As marcações são minúsculas, em inglês, de uma a três palavras; as marcas do app
+  ([CELULAR], [ESTADO]) são maiúsculas e nunca são tocadas.
+- **Quem ouve:** `spokenText(texto, true)` guarda as marcações só para a ElevenLabs; as outras vozes
+  recebem a fala sem elas (antes, os colchetes viravam espaço e a palavra seria lida).
+- As falas guardadas ficam com as marcações, então trocar de voz depois não perde nada: a tela
+  continua limpa e a ElevenLabs volta a usá-las.
+
+Testes: `src/ai/voice/character-voice.test.ts`. Conferido no app com a IA simulada: o campo Voz no
+editor, a voz salva no personagem e uma fala com marcações aparecendo limpa na conversa. **Não
+testado** com a IA de verdade (escrever as marcações) nem com a voz da ElevenLabs tocando (sem chave
+aqui).
