@@ -36,3 +36,16 @@ export function segmentos(texto: string): Segmento[] {
   }
   return saida;
 }
+
+/**
+ * 7.5.0: what the key's AI (Claude, GPT) reads in place of a line written by the AI on the device, so it
+ * never gets that text (a sex scene, or what it refused) and still knows something happened there.
+ */
+export const LOCAL_PLACEHOLDER: Record<'recusa' | 'intimo', string> = {
+  intimo: '*(aqui os dois tiveram um momento íntimo, que já aconteceu; siga a história a partir do que veio depois, sem descrever nada dele)*',
+  recusa: '*(aqui a cena seguiu por um caminho escrito fora desta conversa; siga a história a partir do que veio depois)*',
+};
+
+export function textForKeyModel(m: { texto: string; viaLocal?: 'recusa' | 'intimo' }): string {
+  return m.viaLocal ? LOCAL_PLACEHOLDER[m.viaLocal] : m.texto;
+}

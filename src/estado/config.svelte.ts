@@ -45,9 +45,13 @@ export interface Config {
   vozEfeitos: boolean;
   /** 7.3.0: how calls hear the person (ai/voice/listen). Automatic picks the best one they have. */
   ouvir: 'auto' | 'local' | 'elevenlabs' | 'openai' | 'navegador';
+  /** 7.5.0: when the key's AI refuses or the scene reaches sex, the AI on the device writes it. Off by default. */
+  localTroca: boolean;
+  /** 7.5.0: which downloaded device model does that (its WebLLM id, no prefix); empty = the first one downloaded. */
+  localModeloTroca: string;
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true, ouvir: 'auto' };
+const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true, ouvir: 'auto', localTroca: false, localModeloTroca: '' };
 
 function carregar(): Config {
   try {
@@ -99,6 +103,12 @@ export function opcoesDeCriacao(): OpcoesDeCriacao {
 }
 
 /** O que o serviço de conversa precisa, sem entregar o objeto reativo inteiro. */
+/** 7.5.0: the device model that takes over (full id), or null when there is none downloaded. */
+export function localTrocaModelo(): string | null {
+  const chosen = config.localModeloTroca && config.localBaixados.includes(config.localModeloTroca) ? config.localModeloTroca : config.localBaixados[0];
+  return chosen ? LOCAL_PREFIX + chosen : null;
+}
+
 export function opcoesDeIA(): OpcoesDoChat {
   return {
     modelo: config.modelo,
@@ -111,5 +121,7 @@ export function opcoesDeIA(): OpcoesDoChat {
     audioTags: config.voz === 'elevenlabs',
     // 7.1.0: and marks the sound of some actions ([sfx: ...]) for the ElevenLabs sound effects.
     soundEffects: config.voz === 'elevenlabs' && config.vozEfeitos && !!config.elevenlabs.trim(),
+    // 7.5.0: refusals and sex scenes go to the AI on the device (the conversation keeps the age lock).
+    localTroca: config.localTroca ? localTrocaModelo() : null,
   };
 }

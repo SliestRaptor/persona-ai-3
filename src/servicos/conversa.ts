@@ -9,7 +9,9 @@
 import { isLocalModel } from '../ai/local/models';
 import { textoParaGuardar } from '../ai/blocos';
 import { gerar, type ResultadoGerar } from '../ai/cliente';
-import { callRule, montarMensagens, montarMensagensDeIniciativa, nomeDoUsuario, tetoDeTokens, type ContextoDoChat, type FalaGuardada, type Recalled, type Tamanho } from '../ai/prompt';
+import { callRule, LOCAL_SCENE_MARK, montarMensagens, montarMensagensDeIniciativa, nomeDoUsuario, regraDeIdade, tetoDeTokens, type ContextoDoChat, type FalaGuardada, type Recalled, type Tamanho } from '../ai/prompt';
+import { textForKeyModel } from '../ai/formato';
+import { ladoDe, nomeDoLado } from '../ai/modelos';
 import { dividirEmPartes } from '../ai/blocos';
 import { ErroIA, type Chaves, type MensagemIA } from '../ai/tipos';
 import {
@@ -61,6 +63,11 @@ export interface OpcoesDoChat {
   soundEffects?: boolean;
   /** 7.3.0: the reply is part of a call: short, spoken, saved marked as said in the call. */
   call?: boolean;
+  /**
+   * 7.5.0: the AI on the device that takes over when the key's AI refuses or the scene reaches sex
+   * (its model id), or null when that switch is off. Never used with a minor in the story.
+   */
+  localTroca?: string | null;
 }
 
 export interface DependenciasDoChat {
@@ -171,7 +178,7 @@ async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: Es
   const persona = await lerPersona();
   const memorias = await listarMemorias(p.personagem.id!);
   const agora = dep.agora ? dep.agora() : new Date();
-  const historico = falas(mensagens);
+  const historico = falas(mensagens, isLocalModel(p.opcoes.modelo));
 
   // O que muda de cena para cena: o foco (sem chamar IA), a lore que vale agora e o atrito do clima.
   const recente = textoRecente(historico, 6);
@@ -207,6 +214,7 @@ async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: Es
     compacto: isLocalModel(p.opcoes.modelo),
     audioTags: !!p.opcoes.audioTags && !isLocalModel(p.opcoes.modelo),
     soundEffects: !!p.opcoes.soundEffects && !isLocalModel(p.opcoes.modelo),
+    intimacyToLocal: !!localTrocaFor(p, persona),
   };
   return { ctx, persona, historico };
 }
@@ -228,7 +236,11 @@ function montar(ctx: ContextoDoChat, r: Roteiro, extra?: string): MensagemIA[] {
   return r.modo === 'resposta' ? montarMensagens(ctx, r.historico, extra) : montarMensagensDeIniciativa(ctx, r.historico, r.modo, r.ausenciaMs);
 }
 
-const falas = (ms: Mensagem[]): FalaGuardada[] => ms.map((m) => ({ papel: m.papel, texto: m.texto }));
+/** 7.5.0: a line written on the device goes to the key's AI as a placeholder; the real text rides along for the device AI. */
+const falas = (ms: Mensagem[], forDevice = false): FalaGuardada[] =>
+  ms.map((m) =>
+    m.viaLocal && !forDevice ? { papel: m.papel, texto: textForKeyModel(m), textoReal: m.texto } : { papel: m.papel, texto: m.texto },
+  );
 
 function exigirIds(p: PedidoDeResposta): { conversaId: number; personagemId: number } {
   if (p.conversa.id == null || p.personagem.id == null) throw new Error('Conversa ou personagem sem id.');
@@ -257,6 +269,20 @@ interface FalaPronta {
   sugestoes: string[];
   estadoBruto: string | null;
   r: ResultadoGerar;
+  /** 7.5.0: written by the AI on the device instead of the key's AI. */
+  viaLocal?: 'recusa' | 'intimo';
+}
+
+/**
+ * 7.5.0: the device model that takes over on a refusal or a sex scene, or null. Off with the AI on the
+ * device as the main one (it already writes everything), and always off when the character or the
+ * person is under 18 (the age lock never moves).
+ */
+export function localTrocaFor(p: Pick<PedidoDeResposta, 'opcoes' | 'personagem'>, persona: Persona): string | null {
+  const id = p.opcoes.localTroca;
+  if (!id || !isLocalModel(id) || isLocalModel(p.opcoes.modelo) || p.opcoes.simular) return null;
+  if (regraDeIdade(p.personagem, persona)) return null;
+  return id;
 }
 
 /** Chama a IA (ou a simulação) e separa o texto dos blocos escondidos. */
@@ -273,7 +299,8 @@ async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
     return gerar({
       mensagens: montar(preparo.ctx, roteiro, [extra, desvio].filter(Boolean).join(' ') || undefined),
       modelo: opcoes.modelo,
-      reserva: opcoes.reserva,
+      // 7.5.0: a device model as the reserve is handled here (short prompt), never inside the client.
+      reserva: opcoes.reserva && isLocalModel(opcoes.reserva) ? null : opcoes.reserva,
       chaves: opcoes.chaves,
       maxTokens: tetoDeTokens(opcoes.tamanho),
       onTexto: p.onTexto,
@@ -282,24 +309,57 @@ async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
     });
   };
 
+  // 7.5.0: the AI on the device, with the short prompt and the real text of the history.
+  const deviceCtx = { ...preparo.ctx, compacto: true, audioTags: false, soundEffects: false, intimacyToLocal: false };
+  const deviceRoteiro = { ...roteiro, historico: roteiro.historico.map((f) => (f.textoReal ? { papel: f.papel, texto: f.textoReal } : f)) };
+  const onDevice = async (modelo: string, motivo: string): Promise<ResultadoGerar> => {
+    const r = await gerar({
+      mensagens: montar(deviceCtx, deviceRoteiro, extra),
+      modelo,
+      reserva: null,
+      chaves: opcoes.chaves,
+      maxTokens: tetoDeTokens(opcoes.tamanho),
+      onTexto: p.onTexto,
+      signal: p.signal,
+      fetchImpl: dep.fetchImpl,
+    });
+    return { ...r, trocou: true, motivoDaTroca: motivo };
+  };
+  const troca = localTrocaFor(p, preparo.persona);
+  // A device model as the reserve: the key's AI tries alone, and a technical failure goes to the device.
+  const reservaNoAparelho = opcoes.reserva && isLocalModel(opcoes.reserva) && !isLocalModel(opcoes.modelo) ? opcoes.reserva : null;
+
   let r: ResultadoGerar;
+  let viaLocal: FalaPronta['viaLocal'];
   try {
     r = await tentar();
   } catch (e) {
-    if (!(e instanceof ErroIA) || e.tipo !== 'recusa') throw e;
-    try {
-      r = await tentar(DESVIO);
-    } catch (e2) {
-      if (e2 instanceof ErroIA && e2.tipo === 'recusa') {
-        throw new ErroIA('recusa', `${personagem.nome} não quis seguir por esse caminho. Tente outra coisa.`);
+    if (reservaNoAparelho && e instanceof ErroIA && e.tecnica) {
+      r = await onDevice(reservaNoAparelho, `${e.message} A IA do aparelho assumiu.`);
+    } else if (troca && e instanceof ErroIA && e.tipo === 'recusa') {
+      r = await onDevice(troca, `A ${nomeDoLado(ladoDe(opcoes.modelo))} recusou essa parte; a IA do aparelho escreveu.`);
+      viaLocal = 'recusa';
+    } else {
+      if (!(e instanceof ErroIA) || e.tipo !== 'recusa') throw e;
+      try {
+        r = await tentar(DESVIO);
+      } catch (e2) {
+        if (e2 instanceof ErroIA && e2.tipo === 'recusa') {
+          throw new ErroIA('recusa', `${personagem.nome} não quis seguir por esse caminho. Tente outra coisa.`);
+        }
+        throw e2;
       }
-      throw e2;
     }
   }
+  // The scene reached sex: the key's AI handed it over with the mark.
+  if (troca && !viaLocal && r.texto.includes(LOCAL_SCENE_MARK)) {
+    r = await onDevice(troca, 'A cena íntima foi escrita pela IA do aparelho.');
+    viaLocal = 'intimo';
+  }
 
-  const { texto, sugestoes, estadoBruto } = textoParaGuardar(r.texto);
+  const { texto, sugestoes, estadoBruto } = textoParaGuardar(r.texto.split(LOCAL_SCENE_MARK).join('').trim());
   if (!texto.trim()) throw new ErroIA('vazio', 'A resposta veio sem texto.', { tecnica: false });
-  return { texto, sugestoes, estadoBruto, r };
+  return { texto, sugestoes, estadoBruto, r, ...(viaLocal ? { viaLocal } : {}) };
 }
 
 /** Aplica o estado que a IA devolveu e guarda. Bloco esquecido ou ilegível: o estado só não muda. */
@@ -402,10 +462,14 @@ export async function responder(p: PedidoDeResposta, dep: DependenciasDoChat = {
     modelo: pronta.r.modelo,
     estadoAntes: base,
     ...(p.opcoes.call ? { ligacao: true } : {}),
+    ...(pronta.viaLocal ? { viaLocal: pronta.viaLocal } : {}),
   });
   await registrarGasto(conversaId, pronta.r.modelo, pronta.r.uso);
-  atualizarMemoria(p, dep, preparo.persona, historico, pronta.texto);
-  checarContinuidade(p, dep, preparo, historico, pronta.texto, estado);
+  // 7.5.0: a line written on the device is never sent to the key's AI (memory and continuity read it).
+  if (!pronta.viaLocal) {
+    atualizarMemoria(p, dep, preparo.persona, historico, pronta.texto);
+    checarContinuidade(p, dep, preparo, historico, pronta.texto, estado);
+  }
   void organizarMemoriaLonga(p, dep);
   return { mensagem, modelo: pronta.r.modelo, trocou: pronta.r.trocou, motivoDaTroca: pronta.r.motivoDaTroca, passo };
 }
@@ -475,7 +539,7 @@ export async function regerar(p: PedidoDeResposta, dep: DependenciasDoChat = {},
     estadoBase: base,
     ausenciaMs: 0,
     // A Direção escolhida na fala do usuário vale também para a outra versão da resposta.
-    extra: [direcaoDaUltimaFala(mensagens, p.personagem, preparo.persona), PEDIDO_DE_OUTRA_VERSAO(antiga.texto.slice(0, 160)), redoInstruction(style)].filter(Boolean).join(' '),
+    extra: [direcaoDaUltimaFala(mensagens, p.personagem, preparo.persona), PEDIDO_DE_OUTRA_VERSAO(textForKeyModel(antiga).slice(0, 160)), redoInstruction(style)].filter(Boolean).join(' '),
   });
 
   const { passo } = await guardarEstadoNovo(p, base, pronta, preparo, historico);
@@ -486,6 +550,8 @@ export async function regerar(p: PedidoDeResposta, dep: DependenciasDoChat = {},
     criadoEm: agoraMs(dep),
     estadoAntes: base,
     sugestoes: p.opcoes.sugestoes && pronta.sugestoes.length ? pronta.sugestoes : [],
+    // 7.5.0: the mark follows the version on screen (undefined clears it).
+    viaLocal: pronta.viaLocal,
   };
   await atualizarMensagem(antiga.id!, mudanca);
   await registrarGasto(conversaId, pronta.r.modelo, pronta.r.uso);
@@ -587,6 +653,7 @@ export async function tomarIniciativa(p: PedidoDeResposta, tipo: TipoDeIniciativ
     modelo: pronta.r.modelo,
     ...(tipo === 'ligacao' ? { ligacao: true } : { iniciativa: true }),
     estadoAntes: base,
+    ...(pronta.viaLocal ? { viaLocal: pronta.viaLocal } : {}),
   });
   await registrarGasto(conversaId, pronta.r.modelo, pronta.r.uso);
   void organizarMemoriaLonga(p, dep);

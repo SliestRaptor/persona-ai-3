@@ -16,7 +16,7 @@
   import Topo from '../componentes/Topo.svelte';
   import { lerPersona } from '../dados/repositorio';
   import { completarPersona, type Persona } from '../dados/tipos';
-  import { config, salvarConfig } from '../estado/config.svelte';
+  import { config, localTrocaModelo, salvarConfig } from '../estado/config.svelte';
   import { alternarTema, tema } from '../estado/tema.svelte';
   import { SO_GITHUB } from '../estado/loja';
   import { ErroDeArquivo } from '../servicos/arquivo';
@@ -218,8 +218,48 @@
         {#each reservasPossiveis as m (m.id)}
           <option value={m.id}>{m.nome}</option>
         {/each}
+        {#if !config.modelo.startsWith(LOCAL_PREFIX)}
+          {#each localOptions as m (m.id)}
+            <option value={m.id}>{m.nome}</option>
+          {/each}
+        {/if}
       </select>
-      <p class="ajuda">A reserva só assume quando o modelo principal cai, demora demais ou fica sem crédito, e precisa da chave do outro lado. Recusa de conteúdo nunca troca de modelo.</p>
+      <p class="ajuda">A reserva só assume quando o modelo principal cai, demora demais ou fica sem crédito. A do outro lado precisa da chave de lá; a IA do aparelho não precisa de nada, mas escreve mais simples.</p>
+
+      {#if !config.modelo.startsWith(LOCAL_PREFIX)}
+        <!-- 7.5.0: refusals and sex scenes go to the AI on the device -->
+        <label class="interruptor">
+          <input
+            type="checkbox"
+            checked={config.localTroca && localOptions.length > 0}
+            onchange={(e) => {
+              config.localTroca = e.currentTarget.checked;
+              salvarConfig();
+            }}
+            disabled={!localOptions.length}
+          />
+          <span>
+            <strong>IA do aparelho na recusa e na cena de sexo</strong>
+            <small>
+              {#if localOptions.length}
+                Quando o Claude ou o GPT recusar uma parte, ou a cena chegar ao sexo, a IA do aparelho escreve essa resposta, sem corte. Depois a conversa volta para a IA principal, que nunca recebe esse texto, só um aviso de que a cena aconteceu. Nunca vale com personagem menor de idade.
+              {:else}
+                Baixe uma IA do aparelho (em "IA grátis no aparelho", aqui em cima) para ligar.
+              {/if}
+            </small>
+          </span>
+        </label>
+        {#if config.localTroca && localOptions.length > 1}
+          <label class="rotulo" for="local-troca">Qual IA do aparelho escreve essas partes</label>
+          <select id="local-troca" class="campo" bind:value={config.localModeloTroca} onchange={salvarConfig}>
+            {#each localOptions as m (m.id)}
+              <option value={m.id.slice(LOCAL_PREFIX.length)}>{m.nome}</option>
+            {/each}
+          </select>
+        {:else if config.localTroca && localTrocaModelo()}
+          <p class="ajuda">Quem escreve: {localOptions.find((m) => m.id === localTrocaModelo())?.nome}.</p>
+        {/if}
+      {/if}
     </section>
 
     <section class="bloco">

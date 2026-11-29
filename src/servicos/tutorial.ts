@@ -143,6 +143,7 @@ export const TUTORIAL: TutorialSection[] = [
     blocks: [
       { kind: 'p', text: 'Em **Configurações**, "Modelo", dá para baixar uma IA que roda no seu aparelho, de graça e sem chave. O app recomenda o tamanho pela sua placa de vídeo.' },
       { kind: 'p', text: 'Ela é bem mais fraca que Claude e GPT, mas não corta cena entre adultos.' },
+      { kind: 'p', text: 'Ela também pode ajudar a IA principal: como **reserva** (em "Se o modelo falhar"), quando o Claude ou o GPT cai, e no interruptor **IA do aparelho na recusa e na cena de sexo**, que passa para ela só as partes que a principal recusa ou cortaria. A IA principal nunca recebe esse texto, só um aviso de que a cena aconteceu.' },
       { kind: 'nota', text: 'Com personagem menor de idade nada muda: nada sexual, nunca, com nenhuma IA.' },
     ],
   },

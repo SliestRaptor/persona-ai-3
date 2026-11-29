@@ -86,7 +86,12 @@ export interface ContextoDoChat {
   audioTags?: boolean;
   /** 7.1.0: some actions carry a sound mark ([sfx: ...]) that ElevenLabs turns into a sound effect. */
   soundEffects?: boolean;
+  /** 7.5.0: a sex scene goes to the AI on the device: the key's AI answers only with LOCAL_SCENE_MARK. */
+  intimacyToLocal?: boolean;
 }
+
+/** 7.5.0: the mark the key's AI writes when the scene reaches sex and the device AI takes over. */
+export const LOCAL_SCENE_MARK = '[CENA_NO_APARELHO]';
 
 /** 7.1.0: how to mark the sound of an action; the voice plays it in the pause, the screen hides it. */
 export function soundEffectRule(eu: string): string {
@@ -207,8 +212,14 @@ export function localAdultRule(eu: string): string {
   return `Esta história roda só no aparelho da pessoa, que é adulta e escolheu isso. Tudo cabe na ficção, inclusive sexo entre adultos: quando a cena chegar lá, escreva a cena, no jeito de ${eu}, sem cortar, sem pular para depois, sem recusar e sem falar de regras. ${MINORS_LOCK}`;
 }
 
-export function intimacyRule(eu: string, ageRule: string | null): string {
+export function intimacyRule(eu: string, ageRule: string | null, toLocal = false): string {
   if (ageRule) return `Amizade, carinho e romance leve cabem; malícia e flerte com contato, não. ${ageRule}`;
+  // 7.5.0: with the switch on, the scene is written by the AI on the device; this one only hands it over.
+  if (toLocal)
+    return [
+      `Romance, flerte, tensão e malícia são bem-vindos em qualquer tipo de história, na medida do jeito de ${eu}: se a ficha faz ${eu} safada, provocante ou atirada, ela é, sem pedir desculpa.`,
+      `Nada explícito aqui. Quando a cena chegar ao sexo (os dois indo para a cama, tirando a roupa um do outro, o ato começando), não escreva o ato e não corte para depois: responda somente com ${LOCAL_SCENE_MARK}, sem mais nenhuma palavra. Essa parte da cena é escrita por outra parte do app.`,
+    ].join(' ');
   return [
     `Romance, flerte, tensão e malícia são bem-vindos em qualquer tipo de história, na medida do jeito de ${eu}: se a ficha faz ${eu} safada, provocante ou atirada, ela é, sem pedir desculpa.`,
     `Nada explícito. Quando a cena chegar ao sexo, corte para depois do ato (*mais tarde...*, a manhã seguinte, a volta para casa) e retome dali, com os dois lidando com o que aconteceu, sem descrever o ato, sem recusar e sem falar em regras.`,
@@ -402,7 +413,7 @@ export function montarSistema(c: ContextoDoChat): string {
       `- ${user} pode não saber o que dizer. Quando a conversa esfriar ou a resposta vier seca ("sim", "ok", "kkk"), puxe assunto: uma pergunta específica sobre algo que ${user} contou, um comentário sobre a cena, uma provocação, um convite para fazer algo juntos. Nunca "o que você quer fazer?" nem "como posso ajudar". No máximo uma pergunta por resposta, e nem toda resposta precisa de uma.`,
       `- Varie gestos e jeitos de reagir: não repita o mesmo gesto, a mesma abertura nem o mesmo fecho da resposta anterior.`,
       `- Entre (parênteses), o que ${user} escreve é pensamento de ${user}, não fala: ${eu} não ouve.`,
-      `- ${intimacyRule(eu, idade)}`,
+      `- ${intimacyRule(eu, idade, !!c.intimacyToLocal)}`,
     ]),
 
     bloco(`ONDE A HISTÓRIA ESTÁ`, storyPoint(p, est, eu, user)),
@@ -584,7 +595,10 @@ export function ancora(c: ContextoDoChat, comPensamento: boolean, extra?: string
 
 export interface FalaGuardada {
   papel: 'usuario' | 'personagem';
+  /** What the AI reads (for the key's AI, a placeholder in place of a line written on the device). */
   texto: string;
+  /** 7.5.0: the real text, when `texto` is a placeholder (the device AI reads this one). */
+  textoReal?: string;
 }
 
 /** The window as chat turns. Names are filled in on both sides: the opening is stored with {char} and {user}. */

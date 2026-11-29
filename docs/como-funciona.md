@@ -1047,3 +1047,39 @@ sempre, sem o campo), `namorando`, `noivos` ou `casados`. Só vale em romance (`
   (só os três valores conhecidos).
 - **Testes:** `src/servicos/couple-start.test.ts`. Conferido no navegador o seletor e a nota das Opções.
   **Não testado** com a IA de verdade.
+
+## 35. IA do aparelho como reserva, na recusa e na cena de sexo (7.5.0)
+
+Decisão dele em 29/11/2026. Muda a regra 3 do `CLAUDE.md` só para a IA do aparelho.
+
+**Como reserva:** a lista "Se o modelo falhar" ganha as IAs baixadas no aparelho (quando a principal não é do
+aparelho). A troca não acontece dentro do cliente (`gerar` mandaria o prompt completo, de uns 3.700 tokens, ao
+modelo pequeno, o que fez o 1B recusar e se repetir no teste de 27/11): `produzirFala` tira a reserva local do
+cliente, deixa a principal tentar sozinha e, numa falha técnica (`ErroIA.tecnica`), refaz a fala no aparelho
+com o prompt enxuto. Os pedidos auxiliares (capítulos, memória, geradores do editor) seguem pelo cliente: com
+reserva local, numa falha eles também vão para o aparelho, com o prompt deles.
+
+**Na recusa e na cena de sexo** (`config.localTroca`, desligado por padrão; `config.localModeloTroca` escolhe
+qual IA baixada, senão a primeira; vira `opcoes.localTroca`):
+
+- `localTrocaFor` decide se vale: só com IA da chave como principal, nunca na IA simulada, e **nunca quando a
+  `regraDeIdade` acusa alguém menor** (o personagem ou a persona). Com ela desligada, tudo segue como antes
+  (corta a cena; na recusa, tenta desviar).
+- **Cena de sexo:** com a troca valendo, o contexto ganha `intimacyToLocal`, e a `intimacyRule` do prompt
+  completo diz à IA da chave que, quando a cena chegar ao sexo, ela não escreve nem corta: responde só
+  `[CENA_NO_APARELHO]` (`LOCAL_SCENE_MARK`). Achou a marca, a fala é refeita no aparelho.
+- **Recusa:** `ErroIA` do tipo `recusa` vai direto para o aparelho, sem a tentativa de desvio.
+- **No aparelho:** a mesma fala, com o contexto enxuto (`compacto`, a `localAdultRule`, sem tags de voz) e o
+  histórico com o texto de verdade (`textoReal`).
+- **A IA da chave nunca recebe o texto do aparelho:** a mensagem guarda `viaLocal` ('intimo' ou 'recusa'), e
+  `falas()` manda no lugar dela o `LOCAL_PLACEHOLDER` ("aqui os dois tiveram um momento íntimo, que já
+  aconteceu..."), com o texto real só para o aparelho. Também ficam de fora a memória de fatos e a checagem de
+  continuidade daquela resposta, o resumo dos capítulos (`asLine` em `chapters.ts`) e o "escreva diferente
+  da anterior" do regerar. O estado escondido não muda nessa resposta (o modelo pequeno não escreve o bloco).
+- A resposta avisa na conversa ("A cena íntima foi escrita pela IA do aparelho") pelo aviso de troca de modelo.
+
+**Testes:** `src/servicos/local-takeover.test.ts`, com o aparelho simulado: a marca e a troca, o aviso no
+lugar do texto nas respostas seguintes, o histórico real e o prompt enxuto no aparelho, a recusa, o
+interruptor desligado, a trava de idade (personagem e persona), a reserva de falha técnica e o regerar.
+**Não testado** com o Claude de verdade (se ele devolve a marca no momento certo) nem com uma IA do aparelho
+baixada de verdade.

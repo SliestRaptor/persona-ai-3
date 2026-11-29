@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.5.0 (29/11/2026)
+
+### Novo
+- **IA do aparelho como reserva:** em Configurações, "Se o modelo falhar", as IAs baixadas no aparelho agora aparecem como opção. Se o Claude ou o GPT cair, demorar demais ou ficar sem crédito, a IA do aparelho escreve aquela resposta. (Como principal ela já podia ser escolhida em "Quem escreve as respostas".)
+- **IA do aparelho na recusa e na cena de sexo:** um interruptor novo em Configurações, "Modelo". Ligado, quando o Claude ou o GPT recusa uma parte, ou quando a cena chega ao sexo, a IA do aparelho escreve essa resposta sem corte. Depois a conversa volta para a IA principal, que nunca recebe esse texto: no lugar dele ela vê só um aviso de que a cena aconteceu, e segue a história dali. Com mais de uma IA baixada, dá para escolher qual escreve essas partes.
+- Com personagem menor de idade, ou com você menor de idade no seu perfil, essa troca nunca acontece.
+
 ## 7.4.0 (29/11/2026)
 
 ### Novo
