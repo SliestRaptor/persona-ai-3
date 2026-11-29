@@ -407,7 +407,7 @@
   function ouvir(m: Mensagem) {
     if (!personagem) return;
     // The voice gets the text with the audio tags (ElevenLabs reads them; the others drop them).
-    return speak(`msg-${m.id}`, resolverNomes(m.texto, personagem, persona), personagem, config.voz, { openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() });
+    return speak(`msg-${m.id}`, resolverNomes(m.texto, personagem, persona), personagem, config.voz, { openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() }, { soundEffects: config.vozEfeitos });
   }
 
   async function copiar(m: Mensagem) {

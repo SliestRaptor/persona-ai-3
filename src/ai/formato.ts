@@ -13,6 +13,9 @@ export const AUDIO_TAG = /\[[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}\]/g;
 /** The text without the audio tags, for the screen (and for the voices that would read them as words). */
 export function stripAudioTags(texto: string): string {
   return texto
+    // 7.1.0: the sound marks inside actions ([sfx: backpack zipper opening]).
+    .replace(/\s*\[sfx:[^\]\n]{0,80}\]\s*(?=\*)/gi, '')
+    .replace(/ ?\[sfx:[^\]\n]{0,80}\] ?/gi, ' ')
     .replace(/ ?\[[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}\] ?/g, ' ')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ +([.,!?…])/g, '$1')

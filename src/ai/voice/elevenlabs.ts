@@ -108,3 +108,44 @@ export async function elevenSpeech(text: string, voiceId: string, key: string, f
   }
   return res.arrayBuffer();
 }
+
+// ---------------------------------------------------------------- sound effects (7.1.0)
+
+/** The newest sound model (v2 is the default but goes away on 01/03/2027, says the documentation). */
+export const ELEVENLABS_SFX_MODEL = 'eleven_text_to_sound_v3';
+/** Where the sounds already made are kept, so the same sound is paid for once. Not "pai3-": the service worker would delete it. */
+export const SFX_CACHE = 'voz-efeitos-elevenlabs';
+/** Short on purpose: a gesture between two lines, not a scene. */
+export const SFX_SECONDS = 1.5;
+
+const sfxKey = (prompt: string) => `https://efeitos.pai3.local/${ELEVENLABS_SFX_MODEL}/${encodeURIComponent(prompt.toLowerCase().trim())}`;
+
+/**
+ * The sound of `prompt` ("backpack zipper opening") as MP3: from the cache if it was made before, or
+ * made now by the Sound Effects API (and kept). Costs credits only the first time.
+ */
+export async function elevenSoundEffect(prompt: string, key: string, fetchImpl: typeof fetch = fetch, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const text = prompt.replace(/\s+/g, ' ').trim().slice(0, 120);
+  let cache: Cache | null = null;
+  try {
+    cache = typeof caches === 'undefined' ? null : await caches.open(SFX_CACHE);
+    const hit = await cache?.match(sfxKey(text));
+    if (hit) return await hit.arrayBuffer();
+  } catch {
+    cache = null; // no cache here (private window, old browser): just make it
+  }
+  const res = await fetchImpl(`${ELEVENLABS_API}/v1/sound-generation?output_format=mp3_44100_128`, {
+    method: 'POST',
+    headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+    body: JSON.stringify({ text, model_id: ELEVENLABS_SFX_MODEL, duration_seconds: SFX_SECONDS, prompt_influence: 0.6 }),
+    signal,
+  });
+  if (!res.ok) throw await elevenError(res);
+  const audio = await res.arrayBuffer();
+  try {
+    await cache?.put(sfxKey(text), new Response(audio.slice(0), { headers: { 'Content-Type': 'audio/mpeg' } }));
+  } catch {
+    // keeping it is a bonus, never a failure
+  }
+  return audio;
+}

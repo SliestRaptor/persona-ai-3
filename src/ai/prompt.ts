@@ -84,6 +84,13 @@ export interface ContextoDoChat {
   compacto?: boolean;
   /** 7.0.0: the replies are read by ElevenLabs: the speech carries audio tags ([whispers]). */
   audioTags?: boolean;
+  /** 7.1.0: some actions carry a sound mark ([sfx: ...]) that ElevenLabs turns into a sound effect. */
+  soundEffects?: boolean;
+}
+
+/** 7.1.0: how to mark the sound of an action; the voice plays it in the pause, the screen hides it. */
+export function soundEffectRule(eu: string): string {
+  return `- Quando uma *ação* de ${eu} faz um som concreto e marcante (abrir um zíper, porta rangendo, copo batendo na mesa, passos na escada, papel amassando, chuva começando), ponha no FIM dessa ação, dentro dos asteriscos, [sfx: o som em poucas palavras em inglês]. No máximo 1 por resposta, e só quando o som existe de verdade na cena (nada de som para sorriso, olhar ou pensamento). Quem lê na tela não vê a marcação; quem ouve escuta o som. Exemplo: *abro a mochila [sfx: backpack zipper opening]* Achei, olha aqui.`;
 }
 
 /**
@@ -411,6 +418,7 @@ export function montarSistema(c: ContextoDoChat): string {
       `- (Parênteses) para os pensamentos de ${eu}: quem lê vê, mas ${user} na história não ouve. Exemplo: (será que já percebeu o meu segredo?) *fico tenso só de pensar nisso*. Quase toda resposta tem um pensamento curto, o que ${eu} não diria em voz alta. O pensamento pode mostrar o medo de o segredo escapar, mas não conta o segredo antes da hora.`,
       c.audioTags ? `- A fala vai escrita normal, só com as marcações de voz descritas abaixo.` : `- A fala vai escrita normal, sem marca nenhuma.`,
       c.audioTags && audioTagRule(eu),
+      c.soundEffects && soundEffectRule(eu),
       `- {Chaves} são conversa fora da história, entre ${user} e você. Nunca use chaves se ${user} não usou antes. Quando ${user} escrever algo entre chaves, responda essa parte também entre chaves, curto e direto, e o que foi pedido ali vale dali em diante. Exemplo: ${user}: {fala em inglês} ${eu}: {ok, now I will speak in English}.`,
       `- Tamanho: de ${FAIXAS[tamanho].palavras} palavras, a não ser que a cena peça mais.`,
       `- No FIM de toda resposta, depois do texto, escreva este bloco com a situação depois da sua fala, sem explicá-lo nem mencioná-lo:\n${ABRE_ESTADO}{${CAMPOS_DO_ESTADO(p, comFase, comArco)}}${FECHA_ESTADO}\n  ${EXPLICACAO_DO_ESTADO(p, comFase, comArco)}`,
@@ -534,6 +542,7 @@ export function ancora(c: ContextoDoChat, comPensamento: boolean, extra?: string
       `Ainda é o começo da história: ${eu} trata ${user} do jeito que a ficha diz para o começo, não do jeito que ${eu} vai ser mais tarde.`,
     comPensamento && instrucaoDePensamento(user, eu),
     c.audioTags && `Voz: ponha de 1 a 3 marcações em inglês entre colchetes dentro da fala, antes das palavras em que o tom muda ([whispers], [laughs], [sighs]...).`,
+    c.soundEffects && `Som: se uma ação fizer um som concreto, no fim dela, dentro dos asteriscos, [sfx: o som em inglês] (no máximo 1).`,
     // O que muda a cada turno mora aqui, perto da resposta, e não no system prompt distante.
     est.lembrete && `Continuidade (não deixe escapar): ${est.lembrete}`,
     est.alertaDeEstilo,

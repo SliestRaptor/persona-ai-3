@@ -873,3 +873,40 @@ Testes: `src/ai/voice/character-voice.test.ts`. Conferido no app com a IA simula
 editor, a voz salva no personagem e uma fala com marcações aparecendo limpa na conversa. **Não
 testado** com a IA de verdade (escrever as marcações) nem com a voz da ElevenLabs tocando (sem chave
 aqui).
+
+## 29. Pausa nas ações e efeitos sonoros da ElevenLabs (7.1.0)
+
+**A fala em partes.** Antes, a resposta era lida num bloco só, e a ação no meio simplesmente sumia.
+Agora `voiceTimeline` (`src/ai/voice/timeline.ts`) transforma a resposta numa fila de passos: fala,
+pausa e som.
+
+- Cada trecho de fala vira um passo; trechos seguidos, sem nada no meio, se juntam.
+- Uma `*ação*` ou um `(pensamento)` entre dois trechos vira uma pausa do tamanho do gesto
+  (`pauseFor`): ação de 0,5 a 1,2 s (0,4 + 0,06 por palavra), pensamento de 0,4 a 0,9 s, parágrafo
+  novo 0,4 s. Pausa no começo ou no fim cai; duas seguidas viram a maior.
+- Mensagem de celular e `{recado}` não são lidos.
+- **Tocar:** `speak` gera um passo de cada vez e agenda cada pedaço no relógio do `AudioContext`, logo
+  depois do anterior mais a pausa. O próximo pedaço é gerado enquanto o atual toca, então a pausa sai
+  perto do plano; se a geração demorar mais que a fala, a pausa fica maior. Parar corta todos os
+  pedaços de uma vez. A voz do sistema faz o mesmo com uma fala por vez e um `setTimeout` na pausa.
+- Conferido no navegador (com a ElevenLabs interceptada e um áudio de teste): fala de 1 s em 0 s,
+  respiro de 0,2 s e o som em 1,2 s, a fala seguinte (com o `[whispers]`) em 2,05 s, e a pausa do
+  "*cruzo os braços*" antes do último trecho, em 3,63 s.
+
+**Efeitos sonoros.** Com a voz da ElevenLabs e o interruptor "Efeitos sonoros nas ações"
+(`config.vozEfeitos`, ligado por padrão), a IA da conversa recebe a regra `soundEffectRule`: quando uma
+ação faz um som concreto, no fim dela, dentro dos asteriscos, `[sfx: o som em inglês]`, no máximo 1
+por resposta. A tela tira a marcação (`stripAudioTags`, sem deixar espaço antes do asterisco).
+
+- Na fila, o som entra no lugar da pausa: um respiro de 0,2 s antes, o som, e 0,25 s depois.
+- `elevenSoundEffect` (`src/ai/voice/elevenlabs.ts`) chama `POST /v1/sound-generation` com o
+  `eleven_text_to_sound_v3` (o v2 é o padrão da API, mas a documentação marca o fim dele para
+  01/03/2027), 1,5 s de duração e `prompt_influence` 0,6. O som feito fica no cache
+  `voz-efeitos-elevenlabs` (não começa com `pai3-`, então o service worker não apaga; o "Apagar todos
+  os dados" leva), com o texto em minúsculas como chave: o mesmo som não é pago duas vezes.
+- Som que falha (sem crédito, pedido recusado) é pulado e a fala segue; só aparece no console.
+- O preço por som não está na documentação que eu li; a tela só diz que gasta créditos.
+
+**Testes:** `src/ai/voice/timeline.test.ts` (a fila, o tamanho das pausas, o som na pausa, o que não é
+lido, a marcação escondida, o pedido do som, o cache e a regra no prompt). **Não testado** com a
+ElevenLabs de verdade nem com a IA escrevendo as marcações (sem chave aqui).

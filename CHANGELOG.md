@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.1.0 (29/11/2026)
+
+### Novo
+- **Pausa entre as falas:** quando tem uma *ação* ou um (pensamento) entre duas falas, a voz faz uma pausa ali, do tamanho do gesto (um sorriso é rápido, levantar e ir até a janela demora um pouco mais). Vale para todas as vozes.
+- **Efeitos sonoros nas ações, com a ElevenLabs:** quando o personagem faz algo com som (abrir uma mochila, fechar uma porta, arrastar uma cadeira), a IA marca o som e a ElevenLabs toca o efeito no meio da fala, na hora da ação. Na tela a marcação não aparece. No máximo um som por resposta.
+- Interruptor "Efeitos sonoros nas ações" em Configurações, "Voz dos personagens" (ligado por padrão). Cada som novo gasta créditos da ElevenLabs; um som que já tocou fica guardado no aparelho e não gasta de novo.
+- As amostras de voz (nas Configurações e no editor) agora têm uma ação no meio, para ouvir a pausa e o efeito.
+
+### Corrigido
+- Os interruptores da "Voz dos personagens" estavam encolhidos e, ligados, a bolinha passava por cima do texto. Agora são iguais aos do resto do app.
+
 ## 7.0.0 (28/11/2026)
 
 A versão pula para 7.0.0 só pela regra de numeração (depois do 6.9 vem o 7.0); é uma atualização mediana.

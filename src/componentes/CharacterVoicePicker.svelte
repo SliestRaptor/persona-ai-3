@@ -83,14 +83,15 @@
   // ---- hearing it
   const SAMPLE_KEY = 'editor-voz';
   // The tags only reach ElevenLabs; the other voices read the line without them.
-  const SAMPLE = '[softly] Oi... você demorou. [laughs] Achei que não vinha mais. Senta aí, vai.';
+  // 7.1.0: an action in the middle, so the pause (and, with ElevenLabs, the sound) can be heard too.
+  const SAMPLE = '[softly] Oi... você demorou. *puxo a cadeira pra você [sfx: wooden chair sliding on floor]* [laughs] Achei que não vinha mais. Senta aí, vai.';
   const keys = $derived({ openai: config.openai.trim(), elevenlabs: config.elevenlabs.trim() });
   const canHear = $derived(
     config.voz !== 'off' && (config.voz !== 'openai' || !!keys.openai) && (config.voz !== 'elevenlabs' || !!keys.elevenlabs),
   );
 
   function hear() {
-    void speak(SAMPLE_KEY, SAMPLE, { ...character, nome: character.nome || 'Personagem', voice }, config.voz, keys);
+    void speak(SAMPLE_KEY, SAMPLE, { ...character, nome: character.nome || 'Personagem', voice }, config.voz, keys, { soundEffects: config.vozEfeitos });
   }
 </script>
 

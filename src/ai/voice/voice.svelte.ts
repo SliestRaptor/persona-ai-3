@@ -4,12 +4,11 @@
 // speech (no download; robotic on the PC, often good on phones). Since 6.9.0, "elevenlabs" is Eleven v4
 // with the person's own ElevenLabs key (elevenlabs.ts). Only what the character SAYS is read:
 // *actions*, (thoughts), {notes} and phone messages are left out.
-import { dividirEmPartes } from '../blocos';
-import { segmentos, stripAudioTags } from '../formato';
 import type { CharacterVoice } from '../../dados/tipos';
 import { genderOf } from '../../servicos/names';
 import { voiceFor } from './catalog';
-import { elevenSpeech, listElevenVoices, pickElevenVoice, type ElevenVoice } from './elevenlabs';
+import { elevenSoundEffect, elevenSpeech, listElevenVoices, pickElevenVoice, type ElevenVoice } from './elevenlabs';
+import { speechOf, voiceTimeline, type VoiceStep } from './timeline';
 import type { VoiceReply, VoiceRequest } from './voice.worker';
 
 export type VoiceEngine = 'off' | 'local' | 'openai' | 'elevenlabs' | 'sistema';
@@ -18,6 +17,12 @@ export type VoiceEngine = 'off' | 'local' | 'openai' | 'elevenlabs' | 'sistema';
 export interface VoiceKeys {
   openai: string;
   elevenlabs: string;
+}
+
+/** 7.1.0: extras of the reading. */
+export interface VoiceOptions {
+  /** With ElevenLabs, play the sounds the AI marked in the actions ([sfx: ...]). */
+  soundEffects?: boolean;
 }
 
 export interface VoiceCharacter {
@@ -44,24 +49,11 @@ export const voice = $state({
 });
 
 /**
- * Only the spoken lines of a reply, ready to be read. The audio tags ([whispers], [laughs]) stay only
- * when `keepTags` is on (ElevenLabs reads them as directions); the other voices would say the words.
+ * Only the spoken lines of a reply, ready to be read, as one line. The audio tags ([whispers]) stay
+ * only when `keepTags` is on (ElevenLabs reads them as directions); the other voices would say the words.
  */
 export function spokenText(displayText: string, keepTags = false): string {
-  const lines: string[] = [];
-  for (const part of dividirEmPartes(displayText)) {
-    if (part.tipo !== 'fala') continue;
-    for (const s of segmentos(part.texto)) if (s.tipo === 'fala') lines.push(s.texto);
-  }
-  const joined = lines.join(' ');
-  const tags: string[] = [];
-  // Keep the tags apart while the brackets of everything else are cleaned up.
-  const marked = keepTags ? joined.replace(/\[[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2}\]/g, (m) => `\u0000${tags.push(m) - 1}\u0000`) : stripAudioTags(joined);
-  return marked
-    .replace(/[*{}()[\]]/g, ' ')
-    .replace(/\u0000(\d+)\u0000/g, (_, i: string) => tags[Number(i)] ?? '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return speechOf(voiceTimeline(displayText, { keepTags, sfx: false }));
 }
 
 // ---------------------------------------------------------------- local voice (worker)
@@ -230,8 +222,10 @@ function systemVoice(c: VoiceCharacter): SpeechSynthesisVoice | null {
 // ---------------------------------------------------------------- playing
 
 let ctx: AudioContext | null = null;
-let source: AudioBufferSourceNode | null = null;
+/** 7.1.0: a reply plays as several pieces (speech, sounds), all scheduled on the same clock. */
+let sources: AudioBufferSourceNode[] = [];
 let aborter: AbortController | null = null;
+let systemTimer: ReturnType<typeof setTimeout> | null = null;
 let turn = 0;
 
 function audioContext(): AudioContext {
@@ -244,12 +238,16 @@ export function stopVoice(): void {
   turn++;
   aborter?.abort();
   aborter = null;
-  try {
-    source?.stop();
-  } catch {
-    // already stopped
+  for (const s of sources) {
+    try {
+      s.stop();
+    } catch {
+      // already stopped
+    }
   }
-  source = null;
+  sources = [];
+  if (systemTimer) clearTimeout(systemTimer);
+  systemTimer = null;
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   voice.preparing = null;
   voice.speaking = null;
@@ -258,64 +256,123 @@ export function stopVoice(): void {
 /**
  * Reads `displayText` (the reply as the screen shows it) with the character's voice. `key` names the
  * message, so the screen knows which one is preparing or playing. Errors land in `voice.error`.
+ *
+ * 7.1.0: the reply is read in pieces (`voiceTimeline`): each run of speech on its own, a short pause
+ * where an action or a thought sits between two runs, and, with ElevenLabs, the sound the AI marked in
+ * an action. The next piece is made while the current one plays, so the pauses stay close to the plan.
  */
-export async function speak(key: string, displayText: string, c: VoiceCharacter, engine: VoiceEngine, keys: VoiceKeys): Promise<void> {
+export async function speak(key: string, displayText: string, c: VoiceCharacter, engine: VoiceEngine, keys: VoiceKeys, options: VoiceOptions = {}): Promise<void> {
   stopVoice();
   voice.error = '';
-  const text = spokenText(displayText, engine === 'elevenlabs');
-  if (!text || engine === 'off') return;
+  if (engine === 'off') return;
+  const eleven = engine === 'elevenlabs';
+  const steps = voiceTimeline(displayText, { keepTags: eleven, sfx: eleven && !!options.soundEffects && !!keys.elevenlabs });
+  if (!steps.some((s) => s.kind === 'speech')) return;
   const mine = ++turn;
   voice.preparing = key;
   try {
     if (engine === 'sistema') {
-      if (typeof speechSynthesis === 'undefined') throw new Error('este aparelho não tem voz do sistema.');
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'pt-BR';
-      const v = systemVoice(c);
-      if (v) u.voice = v;
-      u.onend = u.onerror = () => {
-        if (turn === mine) voice.speaking = null;
-      };
-      voice.preparing = null;
-      voice.speaking = key;
-      speechSynthesis.speak(u);
+      speakWithSystem(key, steps, c, mine);
       return;
     }
-    const ac = audioContext();
-    let buffer: AudioBuffer;
-    if (engine === 'openai') {
-      if (!keys.openai) throw new Error('falta a chave da OpenAI nas configurações.');
-      aborter = new AbortController();
-      buffer = await openaiAudio(text, c, keys.openai, ac, aborter.signal);
-    } else if (engine === 'elevenlabs') {
-      if (!keys.elevenlabs) throw new Error('falta a chave da ElevenLabs, em "Voz dos personagens" nas configurações.');
-      aborter = new AbortController();
-      buffer = await elevenAudio(text, c, keys.elevenlabs, ac, aborter.signal);
-    } else {
+    if (engine === 'openai' && !keys.openai) throw new Error('falta a chave da OpenAI nas configurações.');
+    if (eleven && !keys.elevenlabs) throw new Error('falta a chave da ElevenLabs, em "Voz dos personagens" nas configurações.');
+    if (engine === 'local') {
       if (voice.downloaded === null) await checkLocalVoice();
       if (!voice.downloaded) throw new Error('a voz do aparelho ainda não foi baixada. Baixe nas Configurações, em "Voz dos personagens".');
-      const { pcm, sampleRate } = await localAudio(text, voiceFor(c, 'local'));
-      buffer = ac.createBuffer(1, pcm.length, sampleRate);
-      buffer.copyToChannel(pcm as Float32Array<ArrayBuffer>, 0);
     }
-    if (turn !== mine) return;
-    const s = ac.createBufferSource();
-    s.buffer = buffer;
-    s.connect(ac.destination);
-    s.onended = () => {
+    const ac = audioContext();
+    aborter = new AbortController();
+    const signal = aborter.signal;
+
+    const make = async (step: Exclude<VoiceStep, { kind: 'pause' }>): Promise<AudioBuffer | null> => {
+      if (step.kind === 'sfx') {
+        // A sound that fails (no credit for it, a refused prompt) is skipped: the speech goes on.
+        try {
+          return await ac.decodeAudioData(await elevenSoundEffect(step.prompt, keys.elevenlabs, fetch, signal));
+        } catch (e) {
+          if (e instanceof DOMException && e.name === 'AbortError') throw e;
+          console.warn('[voz] o efeito sonoro não saiu:', step.prompt, e);
+          return null;
+        }
+      }
+      if (engine === 'openai') return openaiAudio(step.text, c, keys.openai, ac, signal);
+      if (eleven) return elevenAudio(step.text, c, keys.elevenlabs, ac, signal);
+      const { pcm, sampleRate } = await localAudio(step.text, voiceFor(c, 'local'));
+      const b = ac.createBuffer(1, pcm.length, sampleRate);
+      b.copyToChannel(pcm as Float32Array<ArrayBuffer>, 0);
+      return b;
+    };
+
+    let cursor = 0;
+    let gap = 0;
+    let lastSource: AudioBufferSourceNode | null = null;
+    for (const step of steps) {
+      if (step.kind === 'pause') {
+        gap += step.seconds;
+        continue;
+      }
+      const buffer = await make(step);
+      if (turn !== mine) return;
+      if (!buffer) continue;
+      const s = ac.createBufferSource();
+      s.buffer = buffer;
+      s.connect(ac.destination);
+      const at = Math.max(ac.currentTime + 0.05, cursor + gap);
+      s.start(at);
+      cursor = at + buffer.duration;
+      gap = 0;
+      sources.push(s);
+      lastSource = s;
+      if (voice.preparing === key) {
+        voice.preparing = null;
+        voice.speaking = key;
+      }
+    }
+    if (!lastSource) throw new Error('nada para ler nesta fala.');
+    const finalSource = lastSource;
+    finalSource.onended = () => {
       if (turn === mine) {
         voice.speaking = null;
-        source = null;
+        sources = [];
       }
     };
-    source = s;
-    voice.preparing = null;
-    voice.speaking = key;
-    s.start();
   } catch (e) {
     if (turn !== mine || (e instanceof DOMException && e.name === 'AbortError')) return;
     voice.preparing = null;
     voice.speaking = null;
     voice.error = `A voz não saiu: ${e instanceof Error ? e.message : e}`;
   }
+}
+
+/** The device's own speech, piece by piece, waiting the pauses between them. */
+function speakWithSystem(key: string, steps: VoiceStep[], c: VoiceCharacter, mine: number): void {
+  if (typeof speechSynthesis === 'undefined') throw new Error('este aparelho não tem voz do sistema.');
+  const v = systemVoice(c);
+  let i = 0;
+  const next = (): void => {
+    if (turn !== mine) return;
+    let wait = 0;
+    while (i < steps.length && steps[i]!.kind !== 'speech') {
+      const s = steps[i]!;
+      if (s.kind === 'pause') wait += s.seconds;
+      i++;
+    }
+    const step = steps[i++];
+    if (!step || step.kind !== 'speech') {
+      voice.speaking = null;
+      return;
+    }
+    systemTimer = setTimeout(() => {
+      if (turn !== mine) return;
+      const u = new SpeechSynthesisUtterance(step.text);
+      u.lang = 'pt-BR';
+      if (v) u.voice = v;
+      u.onend = u.onerror = () => next();
+      speechSynthesis.speak(u);
+    }, wait * 1000);
+  };
+  voice.preparing = null;
+  voice.speaking = key;
+  next();
 }

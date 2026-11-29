@@ -39,9 +39,11 @@ export interface Config {
   voz: 'off' | 'local' | 'openai' | 'elevenlabs' | 'sistema';
   /** 6.6.0: read every new reply on its own. Off by default. */
   vozAuto: boolean;
+  /** 7.1.0: with the ElevenLabs voice, sounds for some actions (zipper, door). On by default; costs credits. */
+  vozEfeitos: boolean;
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false };
+const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true };
 
 function carregar(): Config {
   try {
@@ -100,5 +102,7 @@ export function opcoesDeIA(): OpcoesDoChat {
     simular: config.dev && config.simularIA,
     // 7.0.0: with the ElevenLabs voice on, the AI writes audio tags in the speech (hidden on screen).
     audioTags: config.voz === 'elevenlabs',
+    // 7.1.0: and marks the sound of some actions ([sfx: ...]) for the ElevenLabs sound effects.
+    soundEffects: config.voz === 'elevenlabs' && config.vozEfeitos && !!config.elevenlabs.trim(),
   };
 }

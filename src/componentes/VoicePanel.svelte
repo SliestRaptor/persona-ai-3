@@ -31,8 +31,9 @@
 
   // Two short lines to hear the engine with a female and a male character.
   const SAMPLES = [
-    { key: 'amostra-f', label: 'Ouvir uma voz feminina', who: { id: -1, nome: 'Amostra', genero: 'Feminino' }, text: 'Oi... você demorou. Achei que não vinha mais. Senta aí, o café ainda está quente.' },
-    { key: 'amostra-m', label: 'Ouvir uma voz masculina', who: { id: -2, nome: 'Amostra', genero: 'Masculino' }, text: 'Calma. Eu sei o que vi ontem na biblioteca, e você também sabe.' },
+    // 7.1.0: with an action in the middle, to hear the pause (and the sound, with ElevenLabs).
+    { key: 'amostra-f', label: 'Ouvir uma voz feminina', who: { id: -1, nome: 'Amostra', genero: 'Feminino' }, text: '[softly] Oi... você demorou. Achei que não vinha mais. *empurro a xícara pra você [sfx: ceramic cup sliding on wooden table]* Senta aí, o café ainda está quente.' },
+    { key: 'amostra-m', label: 'Ouvir uma voz masculina', who: { id: -2, nome: 'Amostra', genero: 'Masculino' }, text: 'Calma. *fecho a porta [sfx: wooden door closing softly]* [whispers] Eu sei o que vi ontem na biblioteca, e você também sabe.' },
   ];
 
   const canHear = $derived(
@@ -93,6 +94,13 @@
       <button class="botao" type="button" onclick={() => (showElevenKey = !showElevenKey)} aria-pressed={showElevenKey}>{showElevenKey ? 'Esconder' : 'Mostrar'}</button>
     </div>
     <p class="ajuda">Cada personagem usa uma voz da sua conta, conforme o gênero da ficha (as em português primeiro, se você tiver alguma salva).</p>
+    <label class="interruptor">
+      <input type="checkbox" bind:checked={config.vozEfeitos} onchange={salvarConfig} />
+      <span>
+        <strong>Efeitos sonoros nas ações</strong>
+        <small>Quando o personagem faz algo com som (abrir uma mochila, fechar uma porta), a ElevenLabs toca o som no meio da fala. Cada som novo gasta créditos de lá; um som que já tocou fica guardado e não gasta de novo.</small>
+      </span>
+    </label>
   {/if}
 
   {#if config.voz !== 'off'}
@@ -109,7 +117,7 @@
         {#if voice.speaking === s.key || voice.preparing === s.key}
           <button class="botao" type="button" onclick={stopVoice}><Icone nome="parar" tamanho={16} /> {voice.preparing === s.key ? 'Preparando...' : 'Parar'}</button>
         {:else}
-          <button class="botao" type="button" disabled={!canHear} onclick={() => speak(s.key, s.text, s.who, config.voz, keys)}><Icone nome="falar" tamanho={16} /> {s.label}</button>
+          <button class="botao" type="button" disabled={!canHear} onclick={() => speak(s.key, s.text, s.who, config.voz, keys, { soundEffects: config.vozEfeitos })}><Icone nome="falar" tamanho={16} /> {s.label}</button>
         {/if}
       {/each}
     </div>
@@ -206,13 +214,8 @@
     margin: var(--e-3) 0;
   }
 
-  .interruptor input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin-top: 2px;
-    accent-color: var(--acento);
-  }
+  /* The switch itself comes from app.css (.interruptor input[type='checkbox']); 7.1.0 took out the
+     20px override that squeezed the track and let the knob slide over the text. */
 
   .interruptor span {
     display: grid;

@@ -57,6 +57,8 @@ export interface OpcoesDoChat {
   simular?: boolean;
   /** 7.0.0: the replies are read by ElevenLabs, so the AI marks how to say them ([whispers]). */
   audioTags?: boolean;
+  /** 7.1.0: some actions carry a sound mark ([sfx: ...]) for the ElevenLabs sound effects. */
+  soundEffects?: boolean;
 }
 
 export interface DependenciasDoChat {
@@ -195,6 +197,7 @@ async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: Es
     // 6.0.0: a model on the device gets the short prompt.
     compacto: isLocalModel(p.opcoes.modelo),
     audioTags: !!p.opcoes.audioTags && !isLocalModel(p.opcoes.modelo),
+    soundEffects: !!p.opcoes.soundEffects && !isLocalModel(p.opcoes.modelo),
   };
   return { ctx, persona, historico };
 }
