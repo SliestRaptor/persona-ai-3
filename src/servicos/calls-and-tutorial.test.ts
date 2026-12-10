@@ -6,7 +6,7 @@ import { conversaDoPersonagem, estadoDe, gravarPersona, listarMensagens } from '
 import { completarEstado, completarPersona, completarPersonagem, type Personagem } from '../dados/tipos';
 import { MEI_DE_TESTE } from '../personagens/teste';
 import { claudeOk, fetchFalso, resposta } from '../testes/ajudantes';
-import { callRule, localAdultRule, MINORS_LOCK, montarSistema, montarSistemaCompacto, type ContextoDoChat } from '../ai/prompt';
+import { callRule, localAdultRule, localSexSceneRule, MINORS_LOCK, montarSistema, montarSistemaCompacto, type ContextoDoChat } from '../ai/prompt';
 import { encodeWav, resampleTo16k, resolveListenEngine, transcribeElevenLabs, transcribeOpenAI, VoiceActivity } from '../ai/voice/listen.svelte';
 import { lerRota, paraHash } from '../estado/rota.svelte';
 import { guardarFalaDoUsuario, responder, tomarIniciativa, type OpcoesDoChat } from './conversa';
@@ -41,6 +41,14 @@ describe('IA do aparelho sem corte entre adultos (7.3.0)', () => {
     expect(s).toContain('é menor de idade');
     expect(s).toContain(MINORS_LOCK);
     expect(s).not.toContain('inclusive sexo');
+  });
+
+  it('cena de sexo no aparelho (7.7.1): só entre adultos, com a pessoa e a persona adultas', () => {
+    expect(montarSistemaCompacto(ctx(adult))).toContain(localSexSceneRule('Lyra', 'Caio'));
+    expect(montarSistemaCompacto(ctx(minor))).not.toContain('sexting');
+    const minorPersona = ctx(adult, { persona: completarPersona({ nome: 'Caio', idade: 15 }) });
+    expect(montarSistemaCompacto(minorPersona)).not.toContain('sexting');
+    expect(montarSistema(ctx(adult))).not.toContain('sexting');
   });
 
   it('com Claude e GPT (prompt completo) nada muda: continua pulando o ato', () => {

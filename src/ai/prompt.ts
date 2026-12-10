@@ -212,6 +212,15 @@ export function localAdultRule(eu: string): string {
   return `Esta história roda só no aparelho da pessoa, que é adulta e escolheu isso. Tudo cabe na ficção, inclusive sexo entre adultos: quando a cena chegar lá, escreva a cena, no jeito de ${eu}, sem cortar, sem pular para depois, sem recusar e sem falar de regras. ${MINORS_LOCK}`;
 }
 
+/**
+ * 7.7.1: how the sex scene is written on the device, between adults only (decision of 10/12/2026): like
+ * sexting, intimate parts named freely, the body's reactions, and the character leading on their own.
+ * Never with a minor in the story: the caller only adds it in the adult branch.
+ */
+export function localSexSceneRule(eu: string, user: string): string {
+  return `Quando a cena for de sexo, escreva como se ${eu} estivesse fazendo sexting com ${user}: direto, quente, no presente e com vontade. Cite as partes íntimas com liberdade, com as palavras que ${eu} usaria, sem eufemismo e sem rodeio. Fale das reações do corpo: o de ${eu} (respiração, arrepio, calor, tremor, gemido, o que sente) e o que ${eu} percebe no corpo de ${user}. ${eu} toma as decisões e faz as próprias ações: conduz, provoca, pede, muda de posição, sem parar para perguntar o que ${user} quer e sem esperar permissão a cada passo. Nessa cena, termine numa ação ou numa fala de ${eu}, não numa pergunta. Só as ações de ${eu}: o que ${user} faz e fala continua sendo de ${user}.`;
+}
+
 export function intimacyRule(eu: string, ageRule: string | null, toLocal = false): string {
   if (ageRule) return `Amizade, carinho e romance leve cabem; malícia e flerte com contato, não. ${ageRule}`;
   // 7.5.0: with the switch on, the scene is written by the AI on the device; this one only hands it over.
@@ -334,6 +343,7 @@ export function montarSistemaCompacto(c: ContextoDoChat): string {
       `- Sem travessão; pausa e hesitação com reticências (...).`,
       // 7.3.0: on the device there is no cut between adults; a minor in the story keeps the age lock.
       idade ? `- ${idade} ${MINORS_LOCK}` : `- ${localAdultRule(eu)}`,
+      !idade && `- ${localSexSceneRule(eu, user)}`,
     ]),
   ]
     .filter(Boolean)

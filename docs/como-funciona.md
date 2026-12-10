@@ -1019,6 +1019,13 @@ cabe na ficção entre adultos, inclusive sexo, sem cortar nem recusar. A trava 
 (`MINORS_LOCK`: nada sexual com quem é ou parece menor de 18), e personagem menor continua com a `regraDeIdade`.
 Com Claude e GPT (prompt completo) nada mudou: a cena pula para depois do ato. Os Termos dizem isso.
 
+**Desde a 7.7.1** (decisão dele em 10/12/2026), o prompt enxuto entre adultos leva também `localSexSceneRule`: na cena
+de sexo, escrever como sexting (direto, quente, no presente), citar as partes íntimas com liberdade, falar das reações
+do corpo do personagem e do que ele percebe no corpo de quem conversa, e o personagem conduzir sozinho (decide, age,
+muda de posição, sem perguntar o que a pessoa quer a cada passo, terminando numa ação ou fala, não numa pergunta).
+Continua valendo "nunca escreva o que {user} faz ou fala". Com personagem ou persona menor ela não entra no prompt
+(teste em `src/servicos/calls-and-tutorial.test.ts`), e a trava da seção 37 segue igual. Não testado ainda com o franco.
+
 ## 34. Personagem que já começa num relacionamento (7.4.0)
 
 No editor, etapa "A história", em romance: "Como os dois começam" (`relacionamento.comeco`): do zero (o de

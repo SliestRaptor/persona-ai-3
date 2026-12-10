@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.7.1 (10/12/2026)
+
+### Mudou
+- Com o franco, a cena de sexo entre adultos agora sai no jeito de sexting: direta e quente, citando as partes íntimas sem rodeio, falando das reações do corpo, e com o personagem tomando as decisões e fazendo as próprias ações, sem parar para perguntar o que você quer. Com menor de idade na história, nada disso entra.
+
 ## 7.7.0 (09/12/2026)
 
 ### Novo
