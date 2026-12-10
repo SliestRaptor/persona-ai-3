@@ -1,6 +1,6 @@
 {
   "name": "persona-ai-3",
-  "version": "7.7.1",
+  "version": "7.9.0",
   "private": true,
   "type": "module",
   "description": "App de chat com personagens (ficção e romance), mobile-first, com a sua própria chave de API.",

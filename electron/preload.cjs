@@ -26,4 +26,9 @@ contextBridge.exposeInMainWorld('paiApp', {
       return () => ipcRenderer.removeListener('franco:progresso', listener);
     },
   },
+  // 7.9.0: Stable Diffusion through the person's ComfyUI (electron/sd.mjs).
+  sd: {
+    checar: (base) => ipcRenderer.invoke('sd:checar', base),
+    gerar: (pedido) => ipcRenderer.invoke('sd:gerar', pedido),
+  },
 });

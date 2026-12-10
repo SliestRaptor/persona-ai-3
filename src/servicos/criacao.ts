@@ -12,6 +12,7 @@ import { fichaComoDados, LIMITE_DE_CAMPO, type OpcoesDeCriacao } from './campos'
 import { withoutDashes } from '../ai/dashes';
 import type { Ficha } from './ficha';
 import { repairUserGender, USER_GENDER_RULE } from './userGender';
+import { ehRomance } from './relacionamento';
 
 export const MAX_TOPICOS_DE_LORE = 8;
 
@@ -109,7 +110,7 @@ export function pedidosDaFicha(f: Ficha): PedidosDoPacote {
   return {
     cartao: !f.cartao.trim() && !!(f.descricao.trim() || f.personalidade.trim()),
     lore: f.lore.trim().length > 0 && f.topicosDeLore.length === 0,
-    rituais: f.tipoDeHistoria === 'romance' && f.rituais.length === 0,
+    rituais: ehRomance(f) && f.rituais.length === 0,
     arco: f.objetivo.trim().length > 0 && f.arco.length === 0,
   };
 }

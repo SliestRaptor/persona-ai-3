@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.9.0 (10/12/2026)
+
+### Novo
+- **Foto com IA, no editor:** ao lado de "Escolher foto", um botão abre um balão onde você escreve como é a imagem e escolhe quem desenha:
+  - **GPT**, com a sua chave da OpenAI;
+  - **Stable Diffusion** com o modelo Animagine, pelo ComfyUI aberto no seu computador (só no app de janela). A IA que escreve (Claude, GPT ou o franco) transforma o seu pedido nas tags que o Animagine entende.
+- A foto é sempre comum: pedido com palavra proibida não vai, o prompt do Stable Diffusion perde qualquer tag adulta, e o filtro que o ComfyUI tiver continua valendo. A foto feita assim passa pela mesma checagem das outras; com o franco como IA, que não enxerga imagem, ela entra sem a checagem.
+
+## 7.8.0 (10/12/2026)
+
+### Mudou
+- Personagem com menos de 14 anos não tem romance nenhum, nem leve: a história fica de amizade e aventura. No editor, o Romance aparece travado para essa idade e a ficha passa sozinha para Amizade e aventura; personagem antigo dessa idade que estava como romance passa a conversar assim também. De 14 a 17 anos continua como antes: romance leve, sem contato nem nada sensual.
+
 ## 7.7.1 (10/12/2026)
 
 ### Mudou

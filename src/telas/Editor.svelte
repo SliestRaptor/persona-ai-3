@@ -37,9 +37,12 @@
   import { apagarRascunho, gravarRascunho, lerRascunho, type Rascunho } from '../servicos/rascunho';
   import { FichaRecusada, gerarOQueFalta, salvarFicha, type SavePhase } from '../servicos/salvar';
   import { playSound } from '../servicos/sounds';
-  import { ehCasal } from '../servicos/relacionamento';
+  import { ehCasal, NO_ROMANCE_UNDER, tooYoungForRomance } from '../servicos/relacionamento';
   import type { ComecoDoRelacionamento } from '../dados/tipos';
   import CharacterVoicePicker from '../componentes/CharacterVoicePicker.svelte';
+  import { createCharacterImage, MAX_IMAGE_REQUEST, SD_DEFAULT_BASE, type ImageEngine } from '../ai/image/characterImage';
+  import { isLocalModel } from '../ai/local/models';
+  import { desktopApp } from '../servicos/desktop';
 
   let { personagemId = null }: { personagemId?: number | null } = $props();
 
@@ -155,8 +158,18 @@
   let beforeAlter: Ficha | null = null;
   const hasContent = $derived(!!(ficha.descricao.trim() || ficha.personalidade.trim()));
 
-  const ocupado = $derived(gerandoCampo !== null || gerandoParte !== null || gerandoOQueFalta || canonBusy || alterBusy || ideaBusy);
+  // 7.9.0: the picture made by AI is on its way.
+  let imgBusy = $state(false);
+  const ocupado = $derived(gerandoCampo !== null || gerandoParte !== null || gerandoOQueFalta || canonBusy || alterBusy || ideaBusy || imgBusy);
   const menor = $derived(ficha.idade != null && ficha.idade < 18);
+  // 7.8.0: under 14 there is no romance at all; a sheet set to romance turns into friendship and adventure.
+  const crianca = $derived(tooYoungForRomance(ficha));
+  $effect(() => {
+    if (crianca && ficha.tipoDeHistoria === 'romance') {
+      ficha.tipoDeHistoria = 'ficcao';
+      ficha.relacionamento.comeco = undefined;
+    }
+  });
 
   let controle: AbortController | null = null;
 
@@ -276,10 +289,13 @@
     }
   }
 
-  async function verificarFoto(url: string) {
+  async function verificarFoto(url: string, generated = false) {
     ficha.avatar = null;
     foto = { estado: 'verificando', previa: url, pendente: url };
-    const r = await checarFoto(url, { nome: ficha.nome, papel: ficha.papel }, opcoesDeCriacao());
+    // 7.9.0: the franco cannot see images. A picture the app just drew (GPT's moderation, or SD with the
+    // safe prompt and whatever filter the ComfyUI has) goes in without the check when the text AI is the franco.
+    const o = opcoesDeCriacao();
+    const r = generated && isLocalModel(o.modelo) ? ({ ok: true } as const) : await checarFoto(url, { nome: ficha.nome, papel: ficha.papel }, o);
     if (foto.pendente !== url) return; // a pessoa trocou de foto no meio
     if (r.ok) {
       ficha.avatar = url;
@@ -295,6 +311,58 @@
     fotoVerificada = null;
     foto = { estado: 'nenhuma', previa: null, pendente: null };
     erroDeFoto = '';
+  }
+
+  // ---------- foto feita pela IA (7.9.0) ----------
+  let imgOpen = $state(false);
+  let imgPedido = $state('');
+  let imgStage = $state<'prompt' | 'desenho' | null>(null);
+  let imgErro = $state('');
+  let imgCtrl: AbortController | null = null;
+  const sdBridge = desktopApp()?.sd ?? null;
+  const gptOk = $derived(!!config.openai.trim());
+  const sdOk = $derived(!!sdBridge && temChave);
+  const motor = $derived<ImageEngine | null>(
+    config.imagemMotor === 'sd' && sdOk ? 'sd' : config.imagemMotor === 'gpt' && gptOk ? 'gpt' : sdOk ? 'sd' : gptOk ? 'gpt' : null,
+  );
+
+  async function criarImagem() {
+    if (imgBusy || !motor) return;
+    const pedido = imgPedido.trim();
+    imgErro = '';
+    if (!pedido) {
+      imgErro = 'Escreva como é a imagem que você quer.';
+      return;
+    }
+    if (moderarCampos([{ campo: 'Pedido da imagem', texto: pedido }]).length) {
+      imgErro = 'Esse pedido tem palavras que o app não aceita. Escreva de outro jeito.';
+      return;
+    }
+    imgBusy = true;
+    imgCtrl = new AbortController();
+    try {
+      const r = await createCharacterImage(
+        motor,
+        pedido,
+        { nome: ficha.nome, papel: ficha.papel, idade: ficha.idade, genero: ficha.genero, aparencia: ficha.aparencia },
+        { ...opcoesDeCriacao(), signal: imgCtrl.signal, sd: sdBridge, sdBase: config.sdUrl, onStage: (s) => (imgStage = s) },
+      );
+      if (imgCtrl.signal.aborted) return;
+      const url = await reduzirImagem(r.imagem);
+      imgOpen = false;
+      erroDeFoto = '';
+      await verificarFoto(url, true);
+    } catch (e) {
+      if (!imgCtrl?.signal.aborted) imgErro = mensagemDe(e);
+    } finally {
+      imgBusy = false;
+      imgStage = null;
+      imgCtrl = null;
+    }
+  }
+
+  function cancelarImagem() {
+    imgCtrl?.abort();
   }
 
   // ---------- IA: campo a campo ----------
@@ -949,11 +1017,54 @@
                 {foto.estado === 'ok' || foto.estado === 'verificando' ? 'Trocar foto' : 'Escolher foto'}
                 <input class="escondido" type="file" accept="image/*" onchange={escolherFoto} disabled={foto.estado === 'verificando'} />
               </label>
+              <button class="ui-botao" type="button" aria-expanded={imgOpen} aria-controls="img-ia" onclick={() => (imgOpen = !imgOpen)} disabled={foto.estado === 'verificando'}>
+                <Icone nome="magia" tamanho={18} />Foto com IA
+              </button>
               {#if foto.estado === 'ok'}
                 <button class="ui-botao" type="button" onclick={ficarSemFoto}>Tirar foto</button>
               {/if}
             </div>
           </div>
+
+          {#if imgOpen}
+            <div class="img-ia" id="img-ia" role="group" aria-labelledby="img-ia-titulo">
+              <strong id="img-ia-titulo">Criar a foto com IA</strong>
+              <label class="ui-rotulo" for="img-pedido">Como é a imagem</label>
+              <textarea id="img-pedido" class="ui-campo" rows="3" maxlength={MAX_IMAGE_REQUEST} bind:value={imgPedido} disabled={imgBusy} placeholder="Ex.: garota de cabelo prateado curto e olhos verdes, casaco de couro, sorriso de canto, de noite na cidade"></textarea>
+              <p class="ui-rotulo" id="img-motor">Quem desenha</p>
+              <div class="tipos curtos motores" role="radiogroup" aria-labelledby="img-motor">
+                <button class="tipo" class:ativa={motor === 'sd'} type="button" role="radio" aria-checked={motor === 'sd'} disabled={!sdOk || imgBusy} onclick={() => (config.imagemMotor = 'sd')}>
+                  <strong>Stable Diffusion</strong>
+                  <span>{sdBridge ? 'Animagine, no seu PC, pelo ComfyUI.' : 'Só no app de janela, no computador.'}</span>
+                </button>
+                <button class="tipo" class:ativa={motor === 'gpt'} type="button" role="radio" aria-checked={motor === 'gpt'} disabled={!gptOk || imgBusy} onclick={() => (config.imagemMotor = 'gpt')}>
+                  <strong>GPT</strong>
+                  <span>{gptOk ? 'Com a sua chave da OpenAI.' : 'Precisa da chave da OpenAI.'}</span>
+                </button>
+              </div>
+              {#if motor === 'sd'}
+                <p class="ui-ajuda">A IA que escreve transforma o seu pedido nas tags que o Animagine entende. Precisa do ComfyUI aberto, com o modelo animagine-xl-4.0.</p>
+                <details class="img-endereco">
+                  <summary>Endereço do ComfyUI</summary>
+                  <input class="ui-campo" type="url" bind:value={config.sdUrl} placeholder={SD_DEFAULT_BASE} autocomplete="off" disabled={imgBusy} />
+                </details>
+              {:else if !motor}
+                <p class="ui-ajuda">Para criar a foto, coloque a sua chave da OpenAI nas configurações{sdBridge ? ', ou uma IA para escrever o prompt do Stable Diffusion' : ''}.</p>
+              {/if}
+              {#if imgBusy}
+                <p class="ui-ajuda" role="status">{imgStage === 'prompt' ? 'Escrevendo o prompt...' : 'Desenhando...'}</p>
+              {/if}
+              {#if imgErro}<p class="ui-erro" role="alert">{imgErro}</p>{/if}
+              <div class="botoes">
+                {#if imgBusy}
+                  <button class="ui-botao" type="button" onclick={cancelarImagem}>Cancelar</button>
+                {:else}
+                  <button class="ui-botao principal" type="button" onclick={criarImagem} disabled={!motor || !imgPedido.trim()}><Icone nome="magia" tamanho={18} />Criar imagem</button>
+                  <button class="ui-botao" type="button" onclick={() => (imgOpen = false)}>Fechar</button>
+                {/if}
+              </div>
+            </div>
+          {/if}
 
           {#if foto.estado === 'verificando'}
             <p class="ui-ajuda" role="status">Checando a foto...</p>
@@ -1005,7 +1116,9 @@
               <input id="e-genero" class="ui-campo" type="text" bind:value={ficha.genero} maxlength="40" autocomplete="off" />
             </div>
           </div>
-          {#if menor}
+          {#if crianca}
+            <p class="ui-ajuda">Com menos de {NO_ROMANCE_UNDER} anos, a história não tem romance nenhum: fica de amizade e aventura.</p>
+          {:else if menor}
             <p class="ui-ajuda">Com menos de 18 anos, o app nunca faz cena romântica com contato nem sensual com este personagem.</p>
           {/if}
         </section>
@@ -1027,7 +1140,7 @@
           <p class="ui-rotulo">Relação</p>
           <div class="tipos" role="radiogroup" aria-label="Relação na história">
             {#each tipos as t (t.id)}
-              <button class="tipo" class:ativa={ficha.tipoDeHistoria === t.id} type="button" role="radio" aria-checked={ficha.tipoDeHistoria === t.id} onclick={() => (ficha.tipoDeHistoria = t.id)}>
+              <button class="tipo" class:ativa={ficha.tipoDeHistoria === t.id} type="button" role="radio" aria-checked={ficha.tipoDeHistoria === t.id} disabled={crianca && t.id === 'romance'} onclick={() => (ficha.tipoDeHistoria = t.id)}>
                 <strong>{t.nome}</strong>
                 <span>{t.nota}</span>
               </button>
@@ -1542,6 +1655,38 @@
     margin: var(--e-3) 0;
   }
 
+  /* 7.9.0: the picture made by AI. */
+  .img-ia {
+    display: flex;
+    flex-direction: column;
+    gap: var(--e-2);
+    padding: var(--e-4);
+    margin: 0 0 var(--e-4);
+    border: 1px solid var(--acento);
+    border-radius: var(--raio-card);
+    background: var(--superficie);
+    color: var(--texto-2);
+    font-size: var(--t-pequeno);
+  }
+
+  .img-ia strong {
+    color: var(--texto-1);
+    font-size: var(--t-corpo);
+    font-weight: 600;
+  }
+
+  .img-ia .tipos.motores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .img-endereco summary {
+    cursor: pointer;
+    color: var(--texto-2);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
   .foto-botoes {
     display: flex;
     flex-direction: column;
@@ -1606,6 +1751,12 @@
 
   .tipo.ativa {
     border-color: var(--acento);
+  }
+
+  /* 7.8.0: romance locked for a character under 14. */
+  .tipo:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   /* 6.3.0: the opening's size choice is a lighter version of the same buttons (two by two on a phone, 6.3.1). */

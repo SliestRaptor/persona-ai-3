@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { completarPersona, completarPersonagem } from '../dados/tipos';
-import { ancora, JANELA_DE_MENSAGENS, momento, montarMemoriaLonga, montarMensagens, montarSistema, periodoDoDia, regraDeIdade, resolverNomes, splitOpening, type ContextoDoChat } from './prompt';
+import { ancora, JANELA_DE_MENSAGENS, momento, montarMemoriaLonga, montarMensagens, montarSistema, montarSistemaCompacto, periodoDoDia, regraDeIdade, resolverNomes, splitOpening, type ContextoDoChat } from './prompt';
 import { marcarPensamentos, temPensamento } from './pensamento';
+import { conjuntoDe, ehCasal, ehRomance } from '../servicos/relacionamento';
 
 const mei = completarPersonagem({
   nome: 'Mei',
@@ -81,6 +82,25 @@ describe('trava de idade', () => {
     expect(regraDeIdade({ ...mei, idade: null }, persona)).toBeNull();
     expect(regraDeIdade({ ...mei, idade: 18 }, persona)).toBeNull();
     expect(montarSistema(ctx())).not.toContain('menor de idade');
+  });
+  it('abaixo de 14: romance nenhum, no prompt completo e no enxuto (7.8.0)', () => {
+    const crianca = { ...mei, idade: 13, tipoDeHistoria: 'romance' as const, relacionamento: { ...mei.relacionamento, comeco: 'namorando' as const } };
+    expect(ehRomance(crianca)).toBe(false);
+    expect(ehCasal(crianca)).toBe(false);
+    expect(conjuntoDe(crianca)).toBe('ficcao');
+    const full = montarSistema(ctx({ personagem: crianca }));
+    expect(full).toContain('é uma criança: nada de romance');
+    expect(full).toContain('romance nenhum');
+    expect(full).not.toContain('romance leve cabem');
+    expect(full).not.toContain('O que Mei sente por');
+    expect(montarSistemaCompacto(ctx({ personagem: crianca, compacto: true }))).toContain('é uma criança: nada de romance');
+  });
+  it('14 a 17 continua com o romance leve; idade vazia não trava (7.8.0)', () => {
+    const quatorze = { ...mei, idade: 14, tipoDeHistoria: 'romance' as const };
+    expect(ehRomance(quatorze)).toBe(true);
+    expect(montarSistema(ctx({ personagem: quatorze }))).toContain('romance leve cabem');
+    expect(montarSistema(ctx({ personagem: quatorze }))).not.toContain('é uma criança');
+    expect(ehRomance({ ...mei, idade: null, tipoDeHistoria: 'romance' as const })).toBe(true);
   });
 });
 

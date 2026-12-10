@@ -1206,3 +1206,48 @@ necrofilia, bestialidade, pornografia, sexo explícito, sexo anal e sexo oral.
 **Testes:** `src/ai/local/local.test.ts` (modelos, recomendação, endereço), `src/estado/config.test.ts` (interruptor
 nos dois sentidos, troca na recusa escolhendo o franco, migração), `src/servicos/minorLock.test.ts` (a trava com o
 franco simulado), `src/servicos/local-takeover.test.ts` e `src/moderacao/palavras.test.ts`.
+
+## 38. Sem romance abaixo de 14 anos (7.8.0)
+
+Decisão dele em 10/12/2026. A trava de idade já impedia qualquer coisa sensual ou sexual com menor de 18 e deixava,
+de 14 a 17, amizade, carinho e romance leve sem contato. Abaixo de 14 o romance some de vez.
+
+- **Onde decide:** `tooYoungForRomance` e `ehRomance` em `src/servicos/relacionamento.ts` (`NO_ROMANCE_UNDER = 14`).
+  `ehCasal` e `conjuntoDe` passam por `ehRomance`, então um personagem de 13 anos salvo como romance (ou como casal)
+  conversa com os estágios de amizade e aventura, sem precisar regravar a ficha. Idade vazia não trava, como no resto.
+- **No prompt:** `regraDeIdade` acrescenta `childNoRomanceRule` (nada de paquera, namoro, crush, ciúme romântico,
+  declaração ou beijo, nem de brincadeira) e `intimacyRule` troca o "romance leve cabe" por "romance nenhum". Vale no
+  prompt completo e no enxuto do franco. O bloco "o que sente por {user}" e a malícia do romance não entram.
+- **No editor:** com idade abaixo de 14, o botão Romance fica desabilitado, a ficha passa sozinha para Amizade e
+  aventura (e perde o "já namorando/noivos/casados") e aparece o aviso embaixo da idade.
+- **Geradores:** a ficha mandada para a IA (`fichaComoDados`) diz "amizade e aventura" e os rituais de romance não são
+  pedidos. O "personagem que já existe" e o "criar pela descrição" já tiravam o romance de qualquer menor de 18.
+- **O que não mudou:** a trava de 18 anos continua inteira, inclusive para personagem fictício. Em 10/12/2026 ele pediu
+  para tirar a trava de personagem fictício com 16 ou 17 anos; isso não foi feito (regra 5 do `CLAUDE.md`).
+
+**Testes:** `src/ai/prompt.test.ts` (13 anos sem romance no completo e no enxuto; 14 continua com o romance leve).
+
+## 39. Foto com IA (7.9.0)
+
+Pedido dele em 10/12/2026. No editor, etapa Básico, o botão **Foto com IA** abre um balão com o pedido (até 600 letras)
+e a escolha de quem desenha. O que fica lembrado nas configurações: `imagemMotor` (`sd` ou `gpt`) e `sdUrl` (endereço
+do ComfyUI, vazio é `http://127.0.0.1:8188`).
+
+- **GPT** (`openaiImage` em `src/ai/image/characterImage.ts`): o pedido vai como está para o `gpt-image-2.6-flare`,
+  1024 x 1024, qualidade média, JPEG, com a chave da OpenAI da pessoa, direto do aparelho (a OpenAI aceita CORS).
+  Recusa de segurança da OpenAI vira "tente descrever de outro jeito".
+- **Stable Diffusion** (só no app de janela): a IA de texto em uso (`opcoesDeCriacao`, Claude, GPT ou o franco) recebe o
+  pedido e a ficha (nome, papel, idade, gênero, aparência) e devolve as tags Danbooru (`sdPromptRequest`, `readSdTags`).
+  O app limpa as tags (`finishSdPrompt`: tira qualquer tag adulta e o rating que vier, põe `safe` e as tags de qualidade
+  do Animagine) e manda com o negativo fixo (`SD_NEGATIVE`, com nsfw e nudez). Quem fala com o ComfyUI é o processo
+  principal do Electron (`electron/sd.mjs`, IPC `sd:checar` e `sd:gerar`, ponte `paiApp.sd`), porque o ComfyUI pode
+  recusar página da web. Grafo: Animagine XL 4.0 (`animagine-xl-4.0.safetensors`), euler_ancestral, 28 passos, CFG 5,
+  1024 x 1024, semente sorteada, imagem só de prévia (nada fica salvo na pasta do ComfyUI), e no fim o `/free` tira o
+  modelo da placa de vídeo. Um pedido por vez; desiste em 6 minutos.
+- **Filtros:** o pedido passa por `moderarCampos` antes de sair. Um filtro do próprio ComfyUI que responda 403 aparece
+  como recusa, com o motivo dele, e nunca é contornado. A imagem pronta é reduzida (`reduzirImagem`) e passa pela
+  checagem de foto de sempre; com o franco como IA (não enxerga imagem) a foto feita pelo app entra sem ela.
+- **O P.AI não abre o ComfyUI.** Fechado, a mensagem diz para abrir; sem o modelo, diz qual arquivo falta.
+
+**Testes:** `src/ai/image/characterImage.test.ts` (prompt, tags, GPT com fetch falso) e `tests/sd.test.mjs` (o ComfyUI
+falso: grafo, prévia, `/free`, recusa 403, modelo que falta, fechado).

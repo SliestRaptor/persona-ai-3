@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createUpdater } from './updater.mjs';
 import { createStaticServer } from './static-server.mjs';
 import { createFranco } from './franco.mjs';
+import { createSd } from './sd.mjs';
 import { posicaoDaJanela } from './window-position.mjs';
 
 /**
@@ -249,6 +250,16 @@ ipcMain.handle('franco:cancelar', francoCall(() => { franco.cancel(); return {};
 ipcMain.handle('franco:iniciar', francoCall((tier) => franco.start(tierOf(tier))));
 ipcMain.handle('franco:apagar', francoCall((tier) => franco.remove(tierOf(tier))));
 ipcMain.handle('franco:apagarTudo', francoCall(() => { franco.removeAll(); return {}; }));
+
+// ----------------------------------------------------------------- IPC (Stable Diffusion, 7.9.0)
+
+const sd = createSd();
+const sdCall = (fn) => async (e, ...args) => {
+  if (!fromWindow(e)) return refused;
+  try { return { ok: true, ...(await fn(...args)) }; } catch (x) { return { ok: false, erro: String(x?.message ?? x), tipo: x?.kind ?? 'erro' }; }
+};
+ipcMain.handle('sd:checar', sdCall((base) => sd.check(base)));
+ipcMain.handle('sd:gerar', sdCall((pedido) => sd.generate({ base: pedido?.base, positive: pedido?.positivo, negative: pedido?.negativo })));
 
 // ----------------------------------------------------------------- lifecycle
 

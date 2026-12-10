@@ -63,12 +63,25 @@ export const CONJUNTOS_DE_ESTAGIOS: { id: IdDoConjunto; nome: string; estagios: 
   { id: 'casal', nome: 'Casal', estagios: CASAL },
 ];
 
-type SoORelacionamento = Pick<Personagem, 'tipoDeHistoria' | 'relacionamento'>;
+type SoORelacionamento = Pick<Personagem, 'tipoDeHistoria' | 'relacionamento'> & { idade?: number | null };
+
+/** 7.8.0 (his decision, 10/12/2026): a character under this age is never a romance, not even a light one. */
+export const NO_ROMANCE_UNDER = 14;
+
+/** Under 14: no romance at all. An unknown age does not lock anything, like the rest of the age lock. */
+export function tooYoungForRomance(p: { idade?: number | null }): boolean {
+  return p.idade != null && p.idade < NO_ROMANCE_UNDER;
+}
+
+/** The story is a romance: chosen as one and the character is old enough for it. */
+export function ehRomance(p: SoORelacionamento): boolean {
+  return p.tipoDeHistoria === 'romance' && !tooYoungForRomance(p);
+}
 
 /** 7.4.0: the two already are a couple when the story starts (romance only). */
 export function ehCasal(p: SoORelacionamento): boolean {
   const c = p.relacionamento.comeco;
-  return p.tipoDeHistoria === 'romance' && !!c && c !== 'zero';
+  return ehRomance(p) && !!c && c !== 'zero';
 }
 
 /** What they are, for the prompt and the screen ("casados"), or null when they start from scratch. */
@@ -81,7 +94,7 @@ export function statusDoCasal(p: SoORelacionamento): string | null {
 export function conjuntoDe(p: SoORelacionamento): IdDoConjunto {
   if (ehCasal(p)) return 'casal';
   if (p.relacionamento.rivalidade) return 'rivalidade';
-  return p.tipoDeHistoria === 'romance' ? 'romance' : 'ficcao';
+  return ehRomance(p) ? 'romance' : 'ficcao';
 }
 
 /** O conjunto de estágios que vale para esse personagem. */

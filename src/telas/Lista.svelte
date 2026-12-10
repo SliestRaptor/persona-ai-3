@@ -5,6 +5,7 @@
   import { countUserLines, listRecentChats } from '../dados/recent';
   import { gravarAjuste, lerAjuste, lerPersona, listarPersonagens } from '../dados/repositorio';
   import type { Personagem } from '../dados/tipos';
+  import { ehRomance } from '../servicos/relacionamento';
   import { iaPronta } from '../estado/config.svelte';
   import { wallet } from '../economia/wallet.svelte';
   import { guardarImportado } from '../estado/importado';
@@ -177,7 +178,7 @@
       out.push({ kind: 'top10', id: 'top10', title: 'Top 10 no seu P.AI', note: anyTalk ? 'Os que você mais conversa, e depois os favoritos da casa' : 'Os favoritos da casa, até você ter os seus', items: ranked });
     }
 
-    add('romance', 'Romance', 'Para se apaixonar devagar', personagens.filter((p) => p.tipoDeHistoria === 'romance'));
+    add('romance', 'Romance', 'Para se apaixonar devagar', personagens.filter((p) => ehRomance(p)));
 
     // The pick of the week: someone other than the hero, a new one every week.
     const pool = real.filter((p) => p.avatar && p.id !== featured?.p.id);
@@ -193,7 +194,7 @@
     add('aventura', 'Amizade e aventura', 'De estranhos a inseparáveis', personagens.filter((p) => p.tipoDeHistoria === 'ficcao'));
 
     const mood = MOOD_OF_THE_HOUR[partOfDay];
-    add('agora', mood.title, mood.note, real.filter((p) => (p.genres ?? []).some((g) => mood.genres.includes(g)) || (mood.romance && p.tipoDeHistoria === 'romance')), 2);
+    add('agora', mood.title, mood.note, real.filter((p) => (p.genres ?? []).some((g) => mood.genres.includes(g)) || (mood.romance && ehRomance(p))), 2);
 
     add('catalogo', 'Do P.AI', 'Os personagens que vêm com o app', personagens.filter((p) => p.origem === 'catalogo'));
     add('seus', 'Criados por você', 'Os seus personagens', personagens.filter((p) => p.origem === 'usuario'));

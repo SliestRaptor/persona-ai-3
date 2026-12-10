@@ -55,9 +55,13 @@ export interface Config {
   localTroca: boolean;
   /** 7.5.0: which downloaded franco does that (its tier); empty = the one in `localTier`, or the first downloaded. */
   localModeloTroca: string;
+  /** 7.9.0: who draws the character's picture in the editor: the GPT image model or Stable Diffusion. */
+  imagemMotor: 'gpt' | 'sd';
+  /** 7.9.0: the ComfyUI address for Stable Diffusion; empty = http://127.0.0.1:8188. */
+  sdUrl: string;
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true, ouvir: 'auto', localTroca: false, localModeloTroca: '', iaModo: 'api', localTier: '', francoUrl: '' };
+const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true, ouvir: 'auto', localTroca: false, localModeloTroca: '', iaModo: 'api', localTier: '', francoUrl: '', imagemMotor: 'sd', sdUrl: '' };
 
 const isTier = (x: unknown): x is LocalTier => x === 'pc' || x === 'celular';
 

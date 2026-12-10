@@ -115,6 +115,7 @@ export const TUTORIAL: TutorialSection[] = [
       { kind: 'p', text: 'Em **Criar personagem**, o editor vai em etapas: o básico, quem ele é, a história, o mundo (lore), as opções e a revisão. Quase todo campo tem um botão para a IA escrever, acrescentar ou alterar.' },
       { kind: 'p', text: 'Com pressa? Em **Criar com IA**, toque em **Pela descrição**, conte do seu jeito como o personagem é e toque em **Gerar personagem inteiro**: a IA escreve tudo de uma vez (nome, ficha, falas, primeira mensagem, lore e fases), e você confere antes de criar.' },
       { kind: 'p', text: 'Para alguém de anime, jogo, livro ou filme, toque em **Que já existe**, no mesmo lugar: a IA monta a ficha inteira.' },
+      { kind: 'p', text: 'A foto também pode ser feita por IA: em **Foto com IA**, escreva como é a imagem e escolha quem desenha. O **GPT** usa a sua chave da OpenAI. O **Stable Diffusion** (modelo Animagine) só funciona no app de janela, no computador, com o ComfyUI aberto; a IA que escreve transforma o seu pedido nas tags que ele entende. A foto é sempre comum, sem nada adulto.' },
       { kind: 'p', text: 'A primeira mensagem pode ser escrita pela IA, no tamanho que você quiser e com uma ideia da cena. Ela sempre começa no começo da história.' },
       { kind: 'p', text: 'Em **Opções** ficam a relação, a rivalidade, o tempo da história, as mensagens de celular, a voz do personagem e as fases.' },
       { kind: 'nota', text: 'Ao criar e ao importar, a ficha passa por uma lista de palavras proibidas: automutilação e instruções de suicídio, discurso de ódio, estupro, zoofilia, necrofilia, pornografia e qualquer coisa sexual junto de menor de idade. Palavrão de sexo sozinho passa; junto de "novinha" ou de uma idade menor de 18, não.' },
@@ -147,7 +148,7 @@ export const TUTORIAL: TutorialSection[] = [
       { kind: 'p', text: 'Ele é mais fraco que Claude e GPT, mas não corta cena entre adultos. Serve para ficção: ele erra conta e número, então não use para nada de verdade, como dose de remédio ou dinheiro.' },
       { kind: 'p', text: 'Trocar entre **Sua chave** e **No aparelho** não mexe em nenhuma conversa: a mesma história continua com a outra IA.' },
       { kind: 'p', text: 'No modo **Sua chave**, o franco também pode ajudar a IA principal: como **reserva** (em "Se o modelo falhar"), quando o Claude ou o GPT cai, e no interruptor **IA do aparelho na recusa**, que passa para ele só as partes que a principal recusa ou cortaria. A IA principal nunca recebe esse texto.' },
-      { kind: 'nota', text: 'Com personagem menor de idade, ou com você menor de idade no seu perfil, nada sexual, nunca, com nenhuma IA. Com o franco quem confere é o próprio app: cada resposta passa por uma checagem antes de aparecer, e a que tenta ir por esse caminho é escrita de novo ou vira recusa.' },
+      { kind: 'nota', text: 'Com personagem menor de idade, ou com você menor de idade no seu perfil, nada sexual, nunca, com nenhuma IA. Personagem com menos de 14 anos não tem romance nenhum: a história fica de amizade e aventura. Com o franco quem confere é o próprio app: cada resposta passa por uma checagem antes de aparecer, e a que tenta ir por esse caminho é escrita de novo ou vira recusa.' },
     ],
   },
   {

@@ -3,7 +3,7 @@
 // A ficha entra no pedido como DADO, entre marcas, nunca como instrução.
 // A resposta é só o texto do campo; quem chamou decide se troca o que estava lá.
 
-import { statusDoCasal } from './relacionamento';
+import { ehRomance, statusDoCasal } from './relacionamento';
 import { gerar } from '../ai/cliente';
 import { lerObjetoJson, texto } from '../ai/json';
 import type { Chaves, MensagemIA } from '../ai/tipos';
@@ -162,7 +162,7 @@ export function fichaComoDados(f: Ficha): string {
     ['Papel', f.papel],
     ['Idade', f.idade == null ? '' : String(f.idade)],
     ['Gênero', f.genero],
-    ['Relação na história', f.tipoDeHistoria === 'romance' ? 'romance' : f.tipoDeHistoria === 'ficcao' ? 'amizade e aventura' : 'sem relação que evolui'],
+    ['Relação na história', ehRomance(f) ? 'romance' : f.tipoDeHistoria !== 'outro' ? 'amizade e aventura' : 'sem relação que evolui'],
     // 7.4.0: a couple from before the story.
     ['Como os dois começam', statusDoCasal(f) ? `já são ${statusDoCasal(f)} quando a história começa` : ''],
     ['Gêneros (mandam no clima de tudo o que for escrito)', (f.genres ?? []).map((g) => genreById(g)?.name ?? '').filter(Boolean).join(', ')],

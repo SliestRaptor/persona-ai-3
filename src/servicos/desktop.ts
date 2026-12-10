@@ -31,6 +31,13 @@ export type FrancoBridge = {
   aoProgresso(fn: (p: { etapa: 'llama' | 'modelo'; feito: number; total: number }) => void): () => void;
 };
 
+/** 7.9.0: Stable Diffusion through the person's ComfyUI (electron/sd.mjs). */
+export type SdFail = { ok: false; erro: string; tipo: 'offline' | 'recusado' | 'sem-modelo' | 'tempo' | 'ocupado' | 'endereco' | 'vazio' | 'comfyui' | 'erro' };
+export type SdBridge = {
+  checar(base: string): Promise<{ ok: true; base: string; temModelo: boolean } | SdFail>;
+  gerar(pedido: { base: string; positivo: string; negativo: string }): Promise<{ ok: true; imagem: string; semente: number } | SdFail>;
+};
+
 export type DesktopBridge = {
   nativo: true;
   atualizacao: {
@@ -43,6 +50,8 @@ export type DesktopBridge = {
   };
   /** Missing in an app window from before 7.7.0. */
   franco?: FrancoBridge;
+  /** Missing in an app window from before 7.9.0. */
+  sd?: SdBridge;
 };
 
 export function desktopApp(): DesktopBridge | null {

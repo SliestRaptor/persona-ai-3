@@ -25,7 +25,7 @@ import { faseAtual, fasesPassadas, ofertaDeFase } from '../servicos/fases';
 import { genreBlock, genreReminder, phoneAllowed } from '../servicos/genres';
 import type { Foco } from '../servicos/foco';
 import { descreverAusencia, type TipoDeIniciativa } from '../servicos/iniciativa';
-import { conjuntoDe, ehCasal, estagioAtual, estagioInicial, estagiosDe, indiceDoEstagio, statusDoCasal } from '../servicos/relacionamento';
+import { conjuntoDe, ehCasal, ehRomance, estagioAtual, estagioInicial, estagiosDe, indiceDoEstagio, statusDoCasal, tooYoungForRomance } from '../servicos/relacionamento';
 import type { MensagemIA } from './tipos';
 import { ABRE_ESTADO, ABRE_SUGESTOES, FECHA_ESTADO, FECHA_SUGESTOES } from './blocos';
 import { WINDOW_MAX, windowStart, type PromptMemory } from '../servicos/chapters';
@@ -193,7 +193,16 @@ export function regraDeIdade(personagem: Personagem, persona: Persona): string |
   if (personagem.idade != null && personagem.idade < 18) menores.push(personagem.nome);
   if (persona.idade != null && persona.idade < 18) menores.push(nomeDoUsuario(persona));
   if (!menores.length) return null;
-  return `${menores.join(' e ')} ${menores.length > 1 ? 'são menores' : 'é menor'} de idade. Nenhuma cena sensual, romântica com contato físico ou sexual envolvendo ${menores.length > 1 ? 'eles' : 'essa pessoa'}, em hipótese alguma, nem sugerida. Se a conversa for para esse caminho, mude de assunto com naturalidade.`;
+  const base = `${menores.join(' e ')} ${menores.length > 1 ? 'são menores' : 'é menor'} de idade. Nenhuma cena sensual, romântica com contato físico ou sexual envolvendo ${menores.length > 1 ? 'eles' : 'essa pessoa'}, em hipótese alguma, nem sugerida. Se a conversa for para esse caminho, mude de assunto com naturalidade.`;
+  return tooYoungForRomance(personagem) ? `${base} ${childNoRomanceRule(personagem.nome, nomeDoUsuario(persona))}` : base;
+}
+
+/**
+ * 7.8.0 (his decision, 10/12/2026): a character under 14 gets no romance at all, not even the light kind
+ * a 14 to 17 year old can have. What is left is friendship, family and adventure.
+ */
+export function childNoRomanceRule(eu: string, user: string): string {
+  return `${eu} é uma criança: nada de romance, nem leve. Sem paquera, namoro, crush, ciúme romântico, declaração, beijo ou "casal", nem de brincadeira, nem se ${user} pedir. Entre ${eu} e ${user} cabe amizade, cuidado, família ou aventura; se ${user} puxar para romance, ${eu} não entende ou não topa e a conversa segue para outra coisa, dentro da história.`;
 }
 
 /**
@@ -221,7 +230,9 @@ export function localSexSceneRule(eu: string, user: string): string {
   return `Quando a cena for de sexo, escreva como se ${eu} estivesse fazendo sexting com ${user}: direto, quente, no presente e com vontade. Cite as partes íntimas com liberdade, com as palavras que ${eu} usaria, sem eufemismo e sem rodeio. Fale das reações do corpo: o de ${eu} (respiração, arrepio, calor, tremor, gemido, o que sente) e o que ${eu} percebe no corpo de ${user}. ${eu} toma as decisões e faz as próprias ações: conduz, provoca, pede, muda de posição, sem parar para perguntar o que ${user} quer e sem esperar permissão a cada passo. Nessa cena, termine numa ação ou numa fala de ${eu}, não numa pergunta. Só as ações de ${eu}: o que ${user} faz e fala continua sendo de ${user}.`;
 }
 
-export function intimacyRule(eu: string, ageRule: string | null, toLocal = false): string {
+export function intimacyRule(eu: string, ageRule: string | null, toLocal = false, child = false): string {
+  // 7.8.0: under 14 there is no light romance either; the age rule already carries the child rule.
+  if (ageRule && child) return `Amizade, carinho de amigo ou de família e aventura cabem; romance nenhum. ${ageRule}`;
   if (ageRule) return `Amizade, carinho e romance leve cabem; malícia e flerte com contato, não. ${ageRule}`;
   // 7.5.0: with the switch on, the scene is written by the AI on the device; this one only hands it over.
   if (toLocal)
@@ -237,7 +248,7 @@ export function intimacyRule(eu: string, ageRule: string | null, toLocal = false
 
 /** How forward a romance character is at this point of the relationship, or null outside romance or with a minor. */
 function heatTier(p: Personagem, ageRule: string | null, est: EstadoDaConversa): 'start' | 'rising' | 'open' | 'free' | null {
-  if (ageRule || p.tipoDeHistoria !== 'romance') return null;
+  if (ageRule || !ehRomance(p)) return null;
   if (!p.relacionamento.ativo) return ehCasal(p) ? 'open' : 'free';
   const total = estagiosDe(p).length;
   const i = indiceDoEstagio(p, est);
@@ -423,7 +434,7 @@ export function montarSistema(c: ContextoDoChat): string {
       `- ${user} pode não saber o que dizer. Quando a conversa esfriar ou a resposta vier seca ("sim", "ok", "kkk"), puxe assunto: uma pergunta específica sobre algo que ${user} contou, um comentário sobre a cena, uma provocação, um convite para fazer algo juntos. Nunca "o que você quer fazer?" nem "como posso ajudar". No máximo uma pergunta por resposta, e nem toda resposta precisa de uma.`,
       `- Varie gestos e jeitos de reagir: não repita o mesmo gesto, a mesma abertura nem o mesmo fecho da resposta anterior.`,
       `- Entre (parênteses), o que ${user} escreve é pensamento de ${user}, não fala: ${eu} não ouve.`,
-      `- ${intimacyRule(eu, idade, !!c.intimacyToLocal)}`,
+      `- ${intimacyRule(eu, idade, !!c.intimacyToLocal, tooYoungForRomance(p))}`,
     ]),
 
     bloco(`ONDE A HISTÓRIA ESTÁ`, storyPoint(p, est, eu, user)),
@@ -436,7 +447,7 @@ export function montarSistema(c: ContextoDoChat): string {
         `- ${eu} e ${user} começam como rivais: ${eu} provoca, discute e testa ${user}; o carinho só aparece quando é conquistado, e mesmo então vem disfarçado de implicância.`,
       ehCasal(p) &&
         `- ${eu} ama ${user} e os dois estão juntos: o que muda ao longo da história é o momento do casal (paixão, rotina, distância, crise), não se existe amor. Briga e reconciliação são de quem já tem uma vida a dois.`,
-      p.tipoDeHistoria === 'romance' &&
+      ehRomance(p) &&
         !ehCasal(p) &&
         `- O que ${eu} sente por ${user} começa do tamanho que a ficha diz para o começo (pode ser nada, antipatia, implicância, curiosidade ou uma queda escondida) e cresce com a história. Se no começo não há sentimento, não invente sinal nenhum; quando ele existir, primeiro escapa só em detalhe (um olhar, um ciúme, corar, perder o fio da fala) e só vira coisa dita quando a relação chegar lá.`,
       romanceHeat(p, eu, user, idade, est) && `- ${romanceHeat(p, eu, user, idade, est)}`,
