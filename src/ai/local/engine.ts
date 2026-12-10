@@ -55,7 +55,7 @@ async function appConfigFor(m: LocalModel): Promise<AppConfig> {
     model_list: [
       {
         ...base,
-        model: webllmModelUrl(weightsBase(), m),
+        model: webllmModelUrl(weightsBase('webllm'), m),
         model_id: m.webllm!.id,
         overrides: { ...base.overrides, context_window_size: m.contextWindow },
       },
@@ -63,13 +63,13 @@ async function appConfigFor(m: LocalModel): Promise<AppConfig> {
   };
 }
 
-const needsAddress = () => new ErroIA('sem-chave', 'Falta o endereço de onde baixar o franco. Coloque nas Configurações, em "IA no aparelho".');
+const needsAddress = () => new ErroIA('sem-chave', 'No navegador o franco precisa de um endereço de onde baixar. Coloque nas Configurações, em "IA no aparelho", ou use o app de janela.');
 
 /** Only from inside the queue. */
 async function loadUnlocked(m: LocalModel, onProgress?: (p: DownloadProgress) => void): Promise<WebWorkerMLCEngine> {
   const id = m.webllm!.id;
   if (engine && loadedId === id) return engine;
-  if (!weightsBase()) throw needsAddress();
+  if (!weightsBase('webllm')) throw needsAddress();
   const report = (r: InitProgressReport) => onProgress?.({ fraction: r.progress, text: r.text });
   const appConfig = await appConfigFor(m);
   try {
@@ -100,7 +100,7 @@ export async function downloadedTiers(): Promise<LocalTier[]> {
     const r = await b.estado();
     return r.ok ? r.baixados : [];
   }
-  if (!weightsBase()) return [];
+  if (!weightsBase('webllm')) return [];
   const w = await lib().catch(() => null);
   if (!w) return [];
   const out: LocalTier[] = [];
@@ -124,14 +124,14 @@ export function downloadModel(tier: LocalTier, onProgress?: (p: DownloadProgress
   const b = bridge();
   if (b) {
     return exclusive(async () => {
-      if (!weightsBase()) throw needsAddress();
+      if (!weightsBase('llama')) throw needsAddress();
       const off = b.aoProgresso((p) => {
         const name = p.etapa === 'llama' ? 'o llama.cpp (o motor)' : m.name;
         const mb = (n: number) => Math.round(n / 2 ** 20);
         onProgress?.({ fraction: p.total ? p.feito / p.total : 0, text: `Baixando ${name}: ${mb(p.feito)} de ${mb(p.total)} MB` });
       });
       try {
-        const r = await b.baixar(tier, weightsBase());
+        const r = await b.baixar(tier, weightsBase('llama'));
         if (!r.ok) throw new ErroIA('servidor', r.erro, { tecnica: true });
       } finally {
         off();
@@ -203,7 +203,7 @@ export function deleteAllModels(): Promise<void> {
       if (await w.hasModelInCache(id).catch(() => false)) await w.deleteModelAllInfoInCache(id).catch(() => undefined);
     }
     for (const m of LOCAL_MODELS) {
-      if (!m.webllm || !weightsBase()) continue;
+      if (!m.webllm || !weightsBase('webllm')) continue;
       const cfg = await appConfigFor(m).catch(() => null);
       if (cfg && (await w.hasModelInCache(m.webllm.id, cfg).catch(() => false))) await w.deleteModelAllInfoInCache(m.webllm.id, cfg).catch(() => undefined);
     }

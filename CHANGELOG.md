@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.9.1 (10/12/2026)
+
+### Mudou
+- **O franco baixa sozinho no app de janela.** Os pesos agora estão publicados no GitHub, e o app de janela baixa de lá sem precisar colar endereço nenhum (o arquivo vem em partes e é juntado e conferido no caminho). O campo "Endereço dos pesos" continua lá para quem quiser outro lugar.
+- No navegador e no celular o franco ainda precisa de um endereço próprio: o GitHub não deixa o navegador baixar os pesos de lá.
+
 ## 7.9.0 (10/12/2026)
 
 ### Novo

@@ -9,8 +9,13 @@
 //   only has the Gemma 4 E2B model library, so franco PC (E4B) does not exist there.
 //
 // Where the weights come from is an address (config.francoUrl, or VITE_FRANCO_URL when the app is
-// built): nothing is published by the app's author yet, and without an address there is nothing to
-// download.
+// built). 7.9.1: with no address, the desktop app downloads the GGUF files from the public release on
+// GitHub (FRANCO_RELEASE_BASE), split into parts under GitHub's 2 GiB limit and joined on the way. The
+// browser cannot use it (GitHub's download redirect has no CORS header), so there an address is still
+// needed.
+
+/** 7.9.1: the public release with the franco's GGUF files (desktop app only). */
+export const FRANCO_RELEASE_BASE = 'https://github.com/SliestRaptor/franco-modelos/releases/download/v1.0.0';
 
 /** How the app names a local model: "local:" plus the tier. */
 export const LOCAL_PREFIX = 'local:';
@@ -21,8 +26,8 @@ export type LocalEngineKind = 'llama' | 'webllm';
 export interface LocalModel {
   tier: LocalTier;
   name: string;
-  /** The GGUF the desktop app downloads and runs with llama.cpp. */
-  gguf: { file: string; bytes: number; sha256: string };
+  /** The GGUF the desktop app downloads and runs with llama.cpp; `parts` is how many pieces the release has. */
+  gguf: { file: string; bytes: number; sha256: string; parts: number };
   /** The MLC package for WebLLM (browser and phone), or null where it cannot run there. */
   webllm: { id: string; folder: string; bytes: number; vramMb: number; baseModelId: string } | null;
   /** Tokens of conversation it holds at once. */
@@ -36,7 +41,7 @@ export const LOCAL_MODELS: LocalModel[] = [
   {
     tier: 'pc',
     name: 'franco PC',
-    gguf: { file: 'franco-pc-Q5_K_M.gguf', bytes: 5754117152, sha256: '29dfb85974769ba248833ec73538a4fbe9c88cbbec25267bcf2e18e83c8e10be' },
+    gguf: { file: 'franco-pc-Q5_K_M.gguf', bytes: 5754117152, sha256: '29dfb85974769ba248833ec73538a4fbe9c88cbbec25267bcf2e18e83c8e10be', parts: 3 },
     webllm: null,
     contextWindow: 8192,
     about: 'Para computador com placa de vídeo. O mais forte dos dois: escreve melhor e segue mais a história. Só no app de janela do P.AI 3.',
@@ -46,7 +51,7 @@ export const LOCAL_MODELS: LocalModel[] = [
   {
     tier: 'celular',
     name: 'franco celular',
-    gguf: { file: 'franco-celular-Q5_K_M.gguf', bytes: 3627301312, sha256: '53d9725a751b53aafa7bc5909c9338cbac25283213978e7f3f3f8d45db9b8881' },
+    gguf: { file: 'franco-celular-Q5_K_M.gguf', bytes: 3627301312, sha256: '53d9725a751b53aafa7bc5909c9338cbac25283213978e7f3f3f8d45db9b8881', parts: 2 },
     webllm: {
       id: 'franco-celular-q4f16_1-MLC',
       folder: 'franco-celular-q4f16_1-MLC',
@@ -185,7 +190,10 @@ export function setWeightsBase(get: () => string): void {
   baseGetter = get;
 }
 
-/** The weights address in use now, clean, or '' when there is none. */
-export function weightsBase(): string {
-  return cleanBase(baseGetter());
+/**
+ * The weights address in use now, clean. The one the person (or the build) set wins; without it the
+ * desktop app uses the public release, and the browser has none ('').
+ */
+export function weightsBase(engine: LocalEngineKind): string {
+  return cleanBase(baseGetter()) || (engine === 'llama' ? FRANCO_RELEASE_BASE : '');
 }

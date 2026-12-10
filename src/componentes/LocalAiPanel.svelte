@@ -5,7 +5,7 @@
   // Also offers to delete the four stock models from before 7.7.0, if they are still in the browser.
   import { onMount } from 'svelte';
   import { cancelDownload, deleteModel, deleteOldModels, downloadedTiers, downloadModel, engineKind, oldModelsHere, type DownloadProgress } from '../ai/local/engine';
-  import { detectHardware, LOCAL_MODELS, modelsFor, recommendTier, webllmBlocker, weightsBase, type Hardware, type LocalModel, type LocalTier } from '../ai/local/models';
+  import { detectHardware, FRANCO_RELEASE_BASE, LOCAL_MODELS, modelsFor, recommendTier, webllmBlocker, weightsBase, type Hardware, type LocalModel, type LocalTier } from '../ai/local/models';
   import { config, FRANCO_URL_PADRAO, salvarConfig } from '../estado/config.svelte';
   import Icone from './Icone.svelte';
 
@@ -28,7 +28,7 @@
   const has = (m: LocalModel) => config.localBaixados.includes(m.tier);
   const inUse = (m: LocalModel) => config.iaModo === 'local' && config.localTier === m.tier;
   const blocker = $derived(kind === 'webllm' && hw ? webllmBlocker(hw) : null);
-  const address = $derived(weightsBase());
+  const address = $derived(weightsBase(kind));
 
   /** WebLLM reports in English ("Fetching param cache[21/22]: 633MB fetched..."): said in Portuguese here. */
   function progressText(p: DownloadProgress): string {
@@ -133,9 +133,17 @@
 
   <label class="rotulo" for="franco-url">Endereço dos pesos</label>
   <div class="linha">
-    <input id="franco-url" class="campo" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder={FRANCO_URL_PADRAO || 'https://...'} bind:value={urlField} onchange={saveUrl} />
+    <input id="franco-url" class="campo" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder={FRANCO_URL_PADRAO || (kind === 'llama' ? FRANCO_RELEASE_BASE : 'https://...')} bind:value={urlField} onchange={saveUrl} />
   </div>
-  <p class="ajuda">{address ? 'De onde o franco é baixado.' : 'Os pesos do franco ainda não foram publicados: sem um endereço aqui não tem o que baixar.'}</p>
+  <p class="ajuda">
+    {#if kind === 'llama'}
+      De onde o franco é baixado. Vazio, ele vem da página pública do franco no GitHub.
+    {:else if address}
+      De onde o franco é baixado.
+    {:else}
+      No navegador o franco precisa de um endereço aqui: o GitHub, onde os pesos estão, não deixa o navegador baixar de lá. No app de janela ele baixa sozinho.
+    {/if}
+  </p>
 
   {#if !blocker}
     <ul class="modelos">

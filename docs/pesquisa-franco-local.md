@@ -71,12 +71,26 @@ no WebGPU, então o palpite é **de 5 a 10 tokens/s** no Safari. É palpite, nã
   no navegador. O WebLLM está fixado na 0.2.89 por isso; atualizar pede converter de novo e conferir.
 - **llama.cpp baixado do GitHub:** o app baixa o zip da release b13083 e confere o SHA-256. Se a release sumir, o
   franco do app de janela não instala até trocar a versão no código (`electron/franco.mjs`).
-- **Pesos não publicados:** sem endereço, ninguém além dele baixa o franco.
+- **Pesos no GitHub (desde a 7.9.1):** o app de janela baixa os GGUF da release `v1.0.0` de
+  `SliestRaptor/franco-modelos`. Se a release sumir, ele volta a precisar de endereço. O navegador continua sem
+  endereço padrão (ver a seção seguinte).
 - **O franco erra número:** o relatório dele mostra erro de dose e de conta. O app não vende o franco para isso e
   diz na tela que ele é só para ficção.
 - **Trocar depois:** o motor fica atrás de `engine.ts`; voltar para modelos prontos do WebLLM é trocar o catálogo.
 
-## O que falta para publicar os pesos (decisão dele)
+## Publicação dos pesos
+
+**Feito em 10/12/2026 (7.9.1, decisão dele):** os dois GGUF estão na release `v1.0.0` do repositório público
+`SliestRaptor/franco-modelos` (README, `LICENSE` Apache 2.0, `NOTICE` e `SHA256SUMS.txt`). Como a release aceita
+no máximo 2 GiB por arquivo, cada GGUF foi cortado em partes de 1900 MiB (`.part1`, `.part2`...), que juntas dão o
+arquivo original byte a byte; o app de janela baixa as partes em sequência num arquivo só e confere o tamanho e o
+SHA-256 do todo. Conferido baixando o franco celular da release com o próprio `electron/franco.mjs`.
+
+O que continua de fora: o GitHub manda o download por um redirecionamento sem cabeçalho de CORS, então o
+navegador (WebLLM) não consegue baixar de lá. A pasta MLC do franco celular não foi publicada. Para o navegador e o
+celular terem o franco sem endereço, o caminho ainda é o Hugging Face, descrito abaixo.
+
+### Hugging Face (ainda não feito, decisão dele)
 
 **Onde:** um repositório de modelo no Hugging Face (público, porque o app baixa sem login), por exemplo
 `<conta>/franco`, com:
@@ -89,8 +103,8 @@ no WebGPU, então o palpite é **de 5 a 10 tokens/s** no Safari. É palpite, nã
 
 Depois, o endereço base é `https://huggingface.co/<conta>/franco/resolve/main` (com o `/resolve/main` no fim): vai no
 `VITE_FRANCO_URL` do build (arquivo `.env` na pasta, uma linha) ou cada pessoa cola nas Configurações. O Hugging Face
-manda os arquivos com CORS aberto, que é o que o navegador precisa. O GitHub não serve: o limite de arquivo é 2 GB
-nas releases e o GGUF do PC tem 5,4 GB.
+manda os arquivos com CORS aberto, que é o que o navegador precisa. O GitHub serve o app de janela (em partes, ver
+acima), mas não o navegador.
 
 **Licenças (conferidas em 09/12/2026):**
 

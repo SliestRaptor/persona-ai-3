@@ -144,7 +144,7 @@ export const TUTORIAL: TutorialSection[] = [
     icon: '🤖',
     title: 'IA no aparelho',
     blocks: [
-      { kind: 'p', text: 'A IA que roda no aparelho é o **franco**, de graça e sem chave. Em **Configurações**, "Quem escreve", escolha **No aparelho** e baixe um dos dois: o **franco PC**, para computador com placa de vídeo (só no app de janela do P.AI 3), ou o **franco celular**, mais leve, que roda também no navegador e no celular. O app marca o recomendado para o seu aparelho.' },
+      { kind: 'p', text: 'A IA que roda no aparelho é o **franco**, de graça e sem chave. Em **Configurações**, "Quem escreve", escolha **No aparelho** e baixe um dos dois: o **franco PC**, para computador com placa de vídeo (só no app de janela do P.AI 3), ou o **franco celular**, mais leve, que roda também no navegador e no celular. O app marca o recomendado para o seu aparelho. No app de janela ele baixa sozinho; no navegador e no celular, por enquanto, só com um endereço dos pesos colado nas Configurações.' },
       { kind: 'p', text: 'Ele é mais fraco que Claude e GPT, mas não corta cena entre adultos. Serve para ficção: ele erra conta e número, então não use para nada de verdade, como dose de remédio ou dinheiro.' },
       { kind: 'p', text: 'Trocar entre **Sua chave** e **No aparelho** não mexe em nenhuma conversa: a mesma história continua com a outra IA.' },
       { kind: 'p', text: 'No modo **Sua chave**, o franco também pode ajudar a IA principal: como **reserva** (em "Se o modelo falhar"), quando o Claude ou o GPT cai, e no interruptor **IA do aparelho na recusa**, que passa para ele só as partes que a principal recusa ou cortaria. A IA principal nunca recebe esse texto.' },

@@ -3,8 +3,10 @@
  *
  * - llama.cpp itself (the official Vulkan build, pinned to b13083, SHA-256 checked) is downloaded from
  *   the llama.cpp releases on GitHub the first time a franco is downloaded, into the data folder.
- * - The GGUF comes from the weights address the window passes (config.francoUrl), and is checked
- *   against the SHA-256 the app knows: a wrong file never runs.
+ * - The GGUF comes from the weights address the window passes (config.francoUrl, or the public
+ *   release on GitHub), and is checked against the SHA-256 the app knows: a wrong file never runs.
+ *   7.9.1: when the address has no whole file (404), it downloads the raw parts the release has
+ *   (`<file>.part1`, `.part2`...; GitHub takes at most 2 GiB per file) and joins them on the way.
  * - llama-server runs hidden on 127.0.0.1, on a free port, with a key made per launch, so only this
  *   window talks to it. It stops when the app quits; a server left behind by a crash is stopped on the
  *   next start (Node has no job object to tie it to the app's life).
@@ -12,14 +14,14 @@
  */
 import { spawn, execFile } from 'node:child_process';
 import crypto from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { finished } from 'node:stream/promises';
 
 const LLAMA = {
   build: 'b13083',
@@ -29,14 +31,16 @@ const LLAMA = {
 };
 
 /** The two models, as the window knows them (src/ai/local/models.ts). */
-const MODELS = {
-  pc: { file: 'franco-pc-Q5_K_M.gguf', bytes: 5754117152, sha256: '29dfb85974769ba248833ec73538a4fbe9c88cbbec25267bcf2e18e83c8e10be' },
-  celular: { file: 'franco-celular-Q5_K_M.gguf', bytes: 3627301312, sha256: '53d9725a751b53aafa7bc5909c9338cbac25283213978e7f3f3f8d45db9b8881' },
+const DEFAULT_MODELS = {
+  pc: { file: 'franco-pc-Q5_K_M.gguf', bytes: 5754117152, sha256: '29dfb85974769ba248833ec73538a4fbe9c88cbbec25267bcf2e18e83c8e10be', parts: 3 },
+  celular: { file: 'franco-celular-Q5_K_M.gguf', bytes: 3627301312, sha256: '53d9725a751b53aafa7bc5909c9338cbac25283213978e7f3f3f8d45db9b8881', parts: 2 },
 };
 
 const CONTEXT = 8192;
 
-export function createFranco({ dataDir, origin, send }) {
+/** `models` is only for the tests (small files instead of the real ones). */
+export function createFranco({ dataDir, origin, send, models = DEFAULT_MODELS }) {
+  const MODELS = models;
   const root = path.join(dataDir, 'franco');
   const llamaDir = path.join(root, `llama-${LLAMA.build}`);
   const serverExe = path.join(llamaDir, 'llama-server.exe');
@@ -58,7 +62,6 @@ export function createFranco({ dataDir, origin, send }) {
     };
   }
 
-  /** Streams `url` into `dest` (through a .part file), reporting progress, checking size and SHA-256. */
   /**
    * GET with redirects (GitHub and Hugging Face send the file from another host), by Node's own http.
    * Not fetch: its parser (undici) asserts and takes the whole app down when a server closes the
@@ -76,7 +79,7 @@ export function createFranco({ dataDir, origin, send }) {
         }
         if (code !== 200) {
           res.resume();
-          return reject(new Error(`O endereço respondeu ${code}.`));
+          return reject(Object.assign(new Error(`O endereço respondeu ${code}.`), { status: code }));
         }
         resolve(res);
       });
@@ -84,34 +87,44 @@ export function createFranco({ dataDir, origin, send }) {
     });
   }
 
-  async function fetchTo(url, dest, { bytes, sha256 }, signal, onBytes) {
-    let res;
-    try {
-      res = await get(url, signal);
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      throw new Error(`${e.message ?? e} (${path.basename(dest)})`);
-    }
+  /**
+   * Streams `urls` one after the other into `dest` (through a .part file), reporting progress and
+   * checking the total size and SHA-256. One url is a whole file; several are its parts, in order.
+   */
+  async function fetchTo(urls, dest, { bytes, sha256 }, signal, onBytes) {
+    const list = Array.isArray(urls) ? urls : [urls];
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const part = `${dest}.part`;
     const hash = crypto.createHash('sha256');
+    const out = fs.createWriteStream(part);
     let got = 0;
     let told = 0;
-    const count = new Transform({
-      transform(chunk, _enc, done) {
-        hash.update(chunk);
-        got += chunk.length;
-        // The window hears about every 4 MB, not every 64 KB chunk.
-        if (got - told >= 4 * 1024 * 1024 || got === bytes) {
-          told = got;
-          onBytes(got);
-        }
-        done(null, chunk);
-      },
-    });
     try {
-      await pipeline(res, count, fs.createWriteStream(part), { signal });
+      for (const url of list) {
+        let res;
+        try {
+          res = await get(url, signal);
+        } catch (e) {
+          if (signal?.aborted) throw e;
+          throw Object.assign(new Error(`${e.message ?? e} (${url.slice(url.lastIndexOf('/') + 1)})`), { status: e.status });
+        }
+        for await (const chunk of res) {
+          hash.update(chunk);
+          got += chunk.length;
+          // The window hears about every 4 MB, not every 64 KB chunk.
+          if (got - told >= 4 * 1024 * 1024 || got === bytes) {
+            told = got;
+            onBytes(got);
+          }
+          if (got > bytes) throw new Error(`O arquivo ${path.basename(dest)} veio maior que o esperado. Confira o endereço dos pesos.`);
+          if (!out.write(chunk)) await once(out, 'drain', { signal });
+        }
+      }
+      out.end();
+      await finished(out);
     } catch (e) {
+      out.destroy();
+      await finished(out).catch(() => undefined);
       fs.rmSync(part, { force: true });
       throw e;
     }
@@ -120,6 +133,21 @@ export function createFranco({ dataDir, origin, send }) {
       throw new Error(`O arquivo ${path.basename(dest)} veio diferente do esperado (tamanho ou SHA-256). Confira o endereço dos pesos.`);
     }
     fs.renameSync(part, dest);
+  }
+
+  /** The model's GGUF: the whole file, or, where the address has none (404), its parts. */
+  async function fetchModel(base, tier, signal) {
+    const m = MODELS[tier];
+    const progress = (n) => send({ etapa: 'modelo', feito: n, total: m.bytes });
+    send({ etapa: 'modelo', feito: 0, total: m.bytes });
+    try {
+      await fetchTo(`${base}/${m.file}`, modelPath(tier), m, signal, progress);
+    } catch (e) {
+      if (e?.status !== 404 || !(m.parts > 1)) throw e;
+      send({ etapa: 'modelo', feito: 0, total: m.bytes });
+      const urls = Array.from({ length: m.parts }, (_, i) => `${base}/${m.file}.part${i + 1}`);
+      await fetchTo(urls, modelPath(tier), m, signal, progress);
+    }
   }
 
   async function ensureLlama(signal) {
@@ -148,11 +176,7 @@ export function createFranco({ dataDir, origin, send }) {
     downloading = { tier, abort: () => ctrl.abort() };
     try {
       await ensureLlama(ctrl.signal);
-      if (!has(tier)) {
-        const m = MODELS[tier];
-        send({ etapa: 'modelo', feito: 0, total: m.bytes });
-        await fetchTo(`${clean}/${m.file}`, modelPath(tier), m, ctrl.signal, (n) => send({ etapa: 'modelo', feito: n, total: m.bytes }));
-      }
+      if (!has(tier)) await fetchModel(clean, tier, ctrl.signal);
       return state();
     } catch (e) {
       if (ctrl.signal.aborted) throw new Error('Download cancelado.');

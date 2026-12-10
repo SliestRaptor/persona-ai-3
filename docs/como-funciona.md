@@ -1167,9 +1167,10 @@ checagem de foto e o que precisa de imagem continuam pedindo chave). No modo da 
 e o "IA do aparelho na recusa" (seção 35), agora apontando para o franco baixado (`localTrocaModelo`). Config antiga com
 um modelo local como principal vira `iaModo: 'local'`; reserva e troca apontando para modelo antigo são limpas.
 
-**Endereço dos pesos:** os pesos não estão publicados. O endereço vem de `config.francoUrl` (campo "Endereço dos
-pesos" no cartão) ou de `VITE_FRANCO_URL` no build; sem ele, "Baixar" fica desligado com o aviso. Para testar
-servindo do PC: `python ferramentas\servir-pesos.py <pasta>` (porta 8793), com a pasta MLC e os dois GGUF dentro.
+**Endereço dos pesos:** o endereço vem de `config.francoUrl` (campo "Endereço dos pesos" no cartão) ou de
+`VITE_FRANCO_URL` no build. Desde a 7.9.1, sem nenhum dos dois, o app de janela usa a release pública (seção 40); o
+navegador fica sem e "Baixar" desliga com o aviso. Para testar servindo do PC: `python ferramentas\servir-pesos.py <pasta>`
+(porta 8793), com a pasta MLC e os dois GGUF dentro.
 
 **Modelos antigos:** quem tinha baixado um dos quatro antigos vê "Apagar os modelos antigos" no cartão
 (`oldModelsHere` e `deleteOldModels`, pelo próprio WebLLM). O service worker continua sem apagar cache que não comece
@@ -1251,3 +1252,24 @@ do ComfyUI, vazio é `http://127.0.0.1:8188`).
 
 **Testes:** `src/ai/image/characterImage.test.ts` (prompt, tags, GPT com fetch falso) e `tests/sd.test.mjs` (o ComfyUI
 falso: grafo, prévia, `/free`, recusa 403, modelo que falta, fechado).
+
+## 40. Os pesos do franco publicados (7.9.1)
+
+Decisão dele em 10/12/2026: os GGUF do franco ficam públicos no repositório **`SliestRaptor/franco-modelos`**
+(Apache 2.0, com `LICENSE`, `NOTICE` e README; commit com o e-mail anônimo da SliestRaptor), na release `v1.0.0`.
+
+- **Em partes:** a release do GitHub aceita no máximo 2 GiB por arquivo, então cada GGUF foi cortado em pedaços crus
+  de 1900 MiB (`franco-pc-Q5_K_M.gguf.part1` a `.part3`, `franco-celular-Q5_K_M.gguf.part1` e `.part2`), mais o
+  `SHA256SUMS.txt`. Juntar os pedaços dá o arquivo original, com o mesmo SHA-256 de sempre (`LOCAL_MODELS`).
+- **No app de janela** (`electron/franco.mjs`, `fetchModel`): pede o arquivo inteiro no endereço; se ele responder 404
+  (é o caso da release), baixa as partes em ordem (`parts` no modelo) para o mesmo `.part` local e confere tamanho e
+  SHA-256 do todo no fim. Um endereço com o arquivo inteiro (Hugging Face, `servir-pesos.py`) continua funcionando.
+- **O endereço padrão** é `FRANCO_RELEASE_BASE` em `src/ai/local/models.ts`, usado só pelo app de janela
+  (`weightsBase('llama')`). O endereço da pessoa ou do build vale mais.
+- **O navegador não usa:** o redirecionamento de download do GitHub não manda cabeçalho CORS, então o WebLLM não
+  consegue baixar de lá. No navegador continua precisando de um endereço próprio (Hugging Face, por exemplo, com a pasta
+  MLC). A pasta MLC não foi publicada.
+- **Trocar os pesos** é uma release nova lá (outra tag) com o endereço e os SHA-256 novos no app.
+
+**Testes:** `tests/franco.test.mjs` (inteiro, partes depois do 404, parte trocada barrada pelo SHA-256, parte que falta)
+e `src/ai/local/local.test.ts` (endereço padrão só no app de janela).

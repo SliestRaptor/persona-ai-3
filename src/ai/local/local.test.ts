@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { acharModelo, ladoDe, nomeDoLado } from '../modelos';
 import { reservaEfetiva } from '../cliente';
 import { localMaxTokens, localMessages, squeeze } from './engine';
-import { cleanBase, findLocalModel, ggufUrl, localIdOf, LOCAL_MODELS, modelsFor, OLD_WEBLLM_IDS, recommendTier, webllmBlocker, webllmModelUrl, type Hardware } from './models';
+import { cleanBase, FRANCO_RELEASE_BASE, setWeightsBase, weightsBase, findLocalModel, ggufUrl, localIdOf, LOCAL_MODELS, modelsFor, OLD_WEBLLM_IDS, recommendTier, webllmBlocker, webllmModelUrl, type Hardware } from './models';
 
 const hw = (over: Partial<Hardware>): Hardware => ({ webgpu: true, f16: true, maxBufferMb: 2048, mobile: false, memoryGb: 8, vendor: '', architecture: '', ...over });
 
@@ -106,5 +106,19 @@ describe('IA no aparelho: o que não cabe', () => {
     const out = localMessages([{ role: 'system', content: 'regras' }, { role: 'user', content: `PEDIDO ${'y'.repeat(60000)} RESPONDA EM JSON` }], 8192, 2048);
     expect(String(out.at(-1)!.content)).toContain('RESPONDA EM JSON');
     expect(String(out.at(-1)!.content).length).toBeLessThan(25000);
+  });
+});
+
+describe('de onde vêm os pesos (7.9.1)', () => {
+  it('sem endereço, o app de janela usa a release pública e o navegador fica sem', () => {
+    setWeightsBase(() => '');
+    expect(weightsBase('llama')).toBe(FRANCO_RELEASE_BASE);
+    expect(weightsBase('webllm')).toBe('');
+  });
+  it('o endereço da pessoa vale para os dois', () => {
+    setWeightsBase(() => ' http://127.0.0.1:8793/ ');
+    expect(weightsBase('llama')).toBe('http://127.0.0.1:8793');
+    expect(weightsBase('webllm')).toBe('http://127.0.0.1:8793');
+    setWeightsBase(() => '');
   });
 });
