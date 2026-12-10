@@ -21,7 +21,8 @@ import { MEI_DE_TESTE } from '../personagens/teste';
 import { claudeOk, fetchFalso, resposta } from '../testes/ajudantes';
 import { guardarFalaDoUsuario, localTrocaFor, regerar, responder, type OpcoesDoChat } from './conversa';
 
-const LOCAL = 'local:Llama-3.2-3B-Instruct-q4f16_1-MLC';
+// 7.7.0: the franco.
+const LOCAL = 'local:celular';
 const base: OpcoesDoChat = { modelo: 'claude-haiku-5-5', reserva: 'nenhuma' as unknown as null, chaves: { anthropic: 'sk-ant-x', openai: '' }, tamanho: 'normal', sugestoes: false };
 const comTroca: OpcoesDoChat = { ...base, reserva: null, localTroca: LOCAL };
 

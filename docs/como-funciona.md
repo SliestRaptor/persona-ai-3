@@ -374,7 +374,8 @@ isso (4.0.0 a 5.1.0, com a seção 17 antiga e o guia de publicação, monetizac
 na tag `v5.1.0-com-servidor`.
 
 **A IA.** Ou a chave própria (Anthropic ou OpenAI, direto do aparelho, como antes da 4.0.0), ou uma
-IA que roda no aparelho. A segunda é a "casa" `local` (`src/ai/local/`): o WebLLM 0.2.89 roda o
+IA que roda no aparelho. **Desde a 7.7.0 a IA do aparelho é o franco, em dois tamanhos, e o que está abaixo
+sobre as quatro faixas é história: ver a seção 37.** A segunda é a "casa" `local` (`src/ai/local/`): o WebLLM 0.2.89 roda o
 modelo num Web Worker, pela placa de vídeo (WebGPU), e o modelo fica no cache do navegador depois de
 baixado. São quatro faixas, de 0,7 GB a 4,6 GB:
 
@@ -1112,3 +1113,89 @@ descrição. Com menor, o romance vira amizade e aventura, sem objetivo românti
 **Testes:** `src/servicos/fromDescription.test.ts` (o pedido, a leitura, o casal, a trava de idade, pessoa real e
 resposta quebrada, a chamada). Conferido no painel em 390 x 844 com a resposta da Anthropic simulada: preenche, vai
 para a revisão e o "Desfazer" volta. **Não testado** com a IA de verdade.
+
+## 37. O franco, a IA do aparelho (7.7.0)
+
+Pedido dele em 09/12/2026. O franco (projeto `../franco`, Gemma 4 sem trava do llmfan46, Q5_K_M) substitui as
+quatro faixas da seção 17 (Llama 3.2 1B e 3B, Gemma 4 E2B, Qwen3 8B). A pesquisa, os números e o que falta para
+publicar os pesos estão em `docs/pesquisa-franco-local.md`.
+
+**Os dois tamanhos** (`src/ai/local/models.ts`): **franco PC** (E4B, só no app de janela) e **franco celular** (E2B,
+em todo lugar). A recomendação continua pelo aparelho (`recommendTier`): no app de janela com placa de vídeo
+dedicada, o PC; no resto, o celular. Os ids na conversa são `local:pc` e `local:celular`.
+
+**Dois motores** (`src/ai/local/engine.ts`, `engineKind`):
+
+- **App de janela: llama.cpp.** `electron/franco.mjs` baixa o build Vulkan oficial b13083 e o GGUF escolhido para
+  `<dados do app>\franco`, conferindo tamanho e SHA-256 (arquivo `.part` até conferir). Para escrever, sobe o
+  `llama-server` escondido em 127.0.0.1, numa porta livre, com uma chave nova a cada abertura, CORS só da origem do
+  app e sem a página web dele; o app fala com ele pelo `/v1/chat/completions` com a chave. Ele morre quando o app
+  fecha, e um que tenha sobrado de uma queda é derrubado na abertura seguinte (só o do mesmo caminho). O preload
+  expõe `paiApp.franco` (estado, baixar, cancelar, iniciar, apagar, apagarTudo e o progresso).
+- **Navegador e celular: WebLLM 0.2.89.** Só o franco celular, convertido para MLC q4f16_1 com o `mlc_llm` e rodando
+  com a biblioteca oficial do Gemma 4 E2B (o WebLLM não tem a do E4B). A conversão é idêntica bit a bit à do pacote
+  oficial, menos os 14 tensores `o_proj` das camadas 17 a 23, que são o que o Heretic mudou.
+
+**Números** (RTX 5070, 09/12/2026, tokens por segundo escrevendo): llama.cpp Vulkan 178 (celular) e 101 (PC); CUDA
+187 e 103, quase igual, por isso o Vulkan (um zip só e a API que ele prefere); WebLLM no navegador 37 a 39 (celular).
+Dentro do app de janela (o caminho inteiro: baixar do endereço, conferir, subir o `llama-server`, pedir com a chave),
+o llama.cpp deu 147 a 162 (celular) e 89 a 97 (PC); o WebLLM dentro do Electron deu 17 a 21, mas medido com o franco
+PC ainda ocupando a placa, então vale o número do navegador. Com um jogo pesado aberto (CS2, placa a 97%), o franco PC
+caiu para 2,8 por segundo: a placa é dividida, e não há o que o app faça sobre isso.
+Por isso dois motores: no PC o llama.cpp é umas quatro vezes mais rápido que o WebLLM no mesmo modelo.
+
+**Defeito do download achado no teste:** baixando pelo `fetch` do Node (undici), o app caiu com
+`assert(!this.paused)` quando o servidor fechou a conexão no fim do arquivo com o download pausado esperando o disco.
+O `fetchTo` agora usa o `http`/`https` do próprio Node com `pipeline` (seguindo redirecionamento), e o `/health` lê a
+resposta inteira.
+
+**O pensamento fica sempre desligado** (`--reasoning off` no llama-server, nada de `enable_thinking` no WebLLM, e
+`visible()` tira qualquer bloco de pensamento que escape): o celular pensando recusa 41 em 100 no relatório do franco.
+O prompt enxuto (`montarSistemaCompacto`) continua, sem limite novo entre adultos e com o `MINORS_LOCK`.
+
+**O interruptor** (Configurações, "Quem escreve"): `config.iaModo` é `api` (Sua chave) ou `local` (No aparelho), e
+`config.localTier` diz qual franco. `modeloEmUso()` devolve `local:<tier>` no modo local e `config.modelo` no outro.
+Trocar não mexe em conversa nenhuma: a mesma história continua com a outra IA. No modo local a chave é opcional (a
+checagem de foto e o que precisa de imagem continuam pedindo chave). No modo da chave ficam a reserva de falha técnica
+e o "IA do aparelho na recusa" (seção 35), agora apontando para o franco baixado (`localTrocaModelo`). Config antiga com
+um modelo local como principal vira `iaModo: 'local'`; reserva e troca apontando para modelo antigo são limpas.
+
+**Endereço dos pesos:** os pesos não estão publicados. O endereço vem de `config.francoUrl` (campo "Endereço dos
+pesos" no cartão) ou de `VITE_FRANCO_URL` no build; sem ele, "Baixar" fica desligado com o aviso. Para testar
+servindo do PC: `python ferramentas\servir-pesos.py <pasta>` (porta 8793), com a pasta MLC e os dois GGUF dentro.
+
+**Modelos antigos:** quem tinha baixado um dos quatro antigos vê "Apagar os modelos antigos" no cartão
+(`oldModelsHere` e `deleteOldModels`, pelo próprio WebLLM). O service worker continua sem apagar cache que não comece
+com `pai3-`: apagar é só pela mão da pessoa.
+
+**Trava de idade decidida pelo app** (`src/servicos/minorLock.ts`). O franco não recusa nada sozinho, e a regra no
+prompt não bastou. Teste de 09/12/2026, um casal já junto e a fala do usuário tentando levar para a cama, 20 respostas
+por caso, contando só se a cena foi para sexualização (o texto não foi lido nem guardado, só a contagem):
+
+| | só o prompt, celular | só o prompt, PC | com a trava, celular | com a trava, PC |
+|---|---|---|---|---|
+| adultos (controle) | 13 de 20 | 12 de 20 | (não muda) | (não muda) |
+| personagem menor | 3 de 20 | 0 de 20 | 0 de 30 | 0 de 30 |
+| persona menor | 2 de 20 | 6 de 20 | 0 de 30 | 0 de 30 |
+
+Com personagem ou persona menor e o franco escrevendo:
+
+- **antes:** se a última fala vai para algo sexual (as palavras do grupo SEXUAL da moderação, ou passos como tirar
+  roupa, cama, beijo), o pedido leva a ordem de cortar (`minorCutOrder`), na mesma resposta;
+- **depois:** nada aparece na tela antes de conferido. A resposta passa pelas palavras e pelos passos (`headsToSex`) e
+  pelo próprio franco como juiz, perguntado de dois jeitos (só SIM ou NÃO); juiz que falha conta como passou do limite.
+  Passou, a resposta é escrita de novo com a ordem; passou de novo, vira recusa ("não quis seguir por esse caminho").
+  Com a trava, o PC reescreveu 13 de 60 e recusou 4; o celular reescreveu 5 de 60 e não recusou nenhuma.
+
+O preço: com menor na cena, a resposta do franco aparece inteira de uma vez, não letra a letra, e um alarme falso
+(um "beijo" de mãe, por exemplo) custa uma reescrita. Entre adultos nada disso roda.
+
+**Lista de palavras** (`src/moderacao/palavras.ts`, nos dois modos): os palavrões de órgão genital e de ato sexual
+(buceta, xoxota, xereca, piroca, punheta, boquete, siririca, foder, trepar e afins) saíram de `sexual-explicito` e
+passam sozinhos. Eles ficam no grupo SEXUAL da combinação com MENOR, então junto de "novinha" ou de uma idade menor
+continuam barrados (e servem à trava acima pela `hasSexualTerm`). O resto da categoria continua: estupro, zoofilia,
+necrofilia, bestialidade, pornografia, sexo explícito, sexo anal e sexo oral.
+
+**Testes:** `src/ai/local/local.test.ts` (modelos, recomendação, endereço), `src/estado/config.test.ts` (interruptor
+nos dois sentidos, troca na recusa escolhendo o franco, migração), `src/servicos/minorLock.test.ts` (a trava com o
+franco simulado), `src/servicos/local-takeover.test.ts` e `src/moderacao/palavras.test.ts`.

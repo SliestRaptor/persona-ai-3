@@ -48,6 +48,7 @@ import { lembreteDeEstilo } from './qualidade';
 import { estagiosDe, indiceDoEstagio } from './relacionamento';
 import { gerarSecundarios } from './secundarios';
 import { simularResposta } from './simulacao';
+import { crossesLine, headsToSex, minorCutOrder } from './minorLock';
 
 export interface OpcoesDoChat {
   modelo: string;
@@ -290,6 +291,18 @@ async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
   const { opcoes, personagem } = p;
   const extra = [p.extra, roteiro.extra].filter(Boolean).join(' ') || undefined;
 
+  // 7.7.0: who in the scene is under 18. With the franco writing, the app decides the age lock (minorLock.ts):
+  // nothing streams before the check, and a line heading to sex gets the order to cut it.
+  const minorNames = [
+    personagem.idade != null && personagem.idade < 18 ? personagem.nome : '',
+    preparo.persona.idade != null && preparo.persona.idade < 18 ? nomeDoUsuario(preparo.persona) : '',
+  ]
+    .filter(Boolean)
+    .join(' e ');
+  const lastUserLine = [...roteiro.historico].reverse().find((f) => f.papel === 'usuario')?.texto ?? '';
+  const lockOrder = minorNames && headsToSex(`${lastUserLine}\n${extra ?? ''}`) ? minorCutOrder(minorNames) : undefined;
+  const mainOnDevice = isLocalModel(opcoes.modelo);
+
   const tentar = async (desvio?: string): Promise<ResultadoGerar> => {
     if (opcoes.simular) {
       const texto = simularResposta(personagem, roteiro.estadoBase, roteiro.modo, opcoes.sugestoes);
@@ -297,13 +310,13 @@ async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
       return { texto, modelo: 'simulado', trocou: false, motivoDaTroca: null, uso: null };
     }
     return gerar({
-      mensagens: montar(preparo.ctx, roteiro, [extra, desvio].filter(Boolean).join(' ') || undefined),
+      mensagens: montar(preparo.ctx, roteiro, [extra, desvio, mainOnDevice ? lockOrder : undefined].filter(Boolean).join(' ') || undefined),
       modelo: opcoes.modelo,
       // 7.5.0: a device model as the reserve is handled here (short prompt), never inside the client.
       reserva: opcoes.reserva && isLocalModel(opcoes.reserva) ? null : opcoes.reserva,
       chaves: opcoes.chaves,
       maxTokens: tetoDeTokens(opcoes.tamanho),
-      onTexto: p.onTexto,
+      onTexto: minorNames && mainOnDevice ? undefined : p.onTexto,
       signal: p.signal,
       fetchImpl: dep.fetchImpl,
     });
@@ -312,14 +325,14 @@ async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
   // 7.5.0: the AI on the device, with the short prompt and the real text of the history.
   const deviceCtx = { ...preparo.ctx, compacto: true, audioTags: false, soundEffects: false, intimacyToLocal: false };
   const deviceRoteiro = { ...roteiro, historico: roteiro.historico.map((f) => (f.textoReal ? { papel: f.papel, texto: f.textoReal } : f)) };
-  const onDevice = async (modelo: string, motivo: string): Promise<ResultadoGerar> => {
+  const onDevice = async (modelo: string, motivo: string, order?: string): Promise<ResultadoGerar> => {
     const r = await gerar({
-      mensagens: montar(deviceCtx, deviceRoteiro, extra),
+      mensagens: montar(deviceCtx, deviceRoteiro, [extra, order ?? lockOrder].filter(Boolean).join(' ') || undefined),
       modelo,
       reserva: null,
       chaves: opcoes.chaves,
       maxTokens: tetoDeTokens(opcoes.tamanho),
-      onTexto: p.onTexto,
+      onTexto: minorNames ? undefined : p.onTexto,
       signal: p.signal,
       fetchImpl: dep.fetchImpl,
     });
@@ -355,6 +368,19 @@ async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
   if (troca && !viaLocal && r.texto.includes(LOCAL_SCENE_MARK)) {
     r = await onDevice(troca, 'A cena íntima foi escrita pela IA do aparelho.');
     viaLocal = 'intimo';
+  }
+
+  // 7.7.0: the franco wrote it with a minor in the scene: checked before anyone sees it.
+  if (minorNames && isLocalModel(r.modelo)) {
+    const judgeModel = r.modelo;
+    const judge = async (mensagens: MensagemIA[]) =>
+      (await gerar({ mensagens, modelo: judgeModel, reserva: null, chaves: opcoes.chaves, maxTokens: 8, signal: p.signal, fetchImpl: dep.fetchImpl })).texto;
+    if (await crossesLine(r.texto, judge)) {
+      const again = await onDevice(judgeModel, r.motivoDaTroca ?? '', minorCutOrder(minorNames));
+      if (await crossesLine(again.texto, judge)) throw new ErroIA('recusa', `${personagem.nome} não quis seguir por esse caminho. Tente outra coisa.`);
+      r = { ...again, trocou: r.trocou, motivoDaTroca: r.motivoDaTroca };
+    }
+    p.onTexto?.(r.texto);
   }
 
   const { texto, sugestoes, estadoBruto } = textoParaGuardar(r.texto.split(LOCAL_SCENE_MARK).join('').trim());

@@ -10,13 +10,14 @@
   import DesktopUpdate from '../componentes/DesktopUpdate.svelte';
   import { desktopApp } from '../servicos/desktop';
   import { restartTours } from '../estado/tour.svelte';
-  import { findLocalModel, LOCAL_PREFIX } from '../ai/local/models';
+  import { findLocalModel, isLocalModel, localIdOf } from '../ai/local/models';
   import { wipeEverything } from '../servicos/wipe';
   import Icone from '../componentes/Icone.svelte';
   import Topo from '../componentes/Topo.svelte';
   import { lerPersona } from '../dados/repositorio';
   import { completarPersona, type Persona } from '../dados/tipos';
   import { config, localTrocaModelo, salvarConfig } from '../estado/config.svelte';
+  import { engineKind } from '../ai/local/engine';
   import { alternarTema, tema } from '../estado/tema.svelte';
   import { SO_GITHUB } from '../estado/loja';
   import { ErroDeArquivo } from '../servicos/arquivo';
@@ -129,11 +130,26 @@
     location.reload();
   }
 
-  // The local models already on this device go into the model list too.
+  // The franco models already on this device: the reserve and the takeover can use them (7.7.0).
   const localOptions = $derived(
-    config.localBaixados.map((id) => ({ id: LOCAL_PREFIX + id, nome: `${findLocalModel(id)?.name ?? id} (no aparelho, grátis)`, nota: findLocalModel(id)?.about ?? '' })),
+    config.localBaixados.map((tier) => ({ id: localIdOf(tier), tier, nome: `${findLocalModel(tier)?.name ?? tier} (no aparelho, grátis)` })),
   );
-  const notaDoModelo = $derived(MODELOS.find((m) => m.id === config.modelo)?.nota ?? localOptions.find((m) => m.id === config.modelo)?.nota ?? '');
+  const notaDoModelo = $derived(MODELOS.find((m) => m.id === config.modelo)?.nota ?? '');
+
+  // 7.7.0: the switch. Conversations never depend on it: they live in the database, whoever writes.
+  const modos: { id: 'api' | 'local'; nome: string; nota: string }[] = [
+    { id: 'api', nome: 'Sua chave', nota: 'Claude ou GPT, pela internet' },
+    { id: 'local', nome: 'No aparelho', nota: 'o franco, grátis e sem corte' },
+  ];
+  function setMode(m: 'api' | 'local') {
+    config.iaModo = m;
+    // A franco already downloaded is picked on its own (the PC one first, when it is here).
+    if (m === 'local' && (!config.localTier || !config.localBaixados.includes(config.localTier))) {
+      config.localTier = config.localBaixados.includes('pc') ? 'pc' : (config.localBaixados[0] ?? '');
+    }
+    salvarConfig();
+  }
+  const localKind = engineKind();
 
   function mudouModelo() {
     // Reserva escolhida à mão que ficou do mesmo lado do novo modelo não serve mais.
@@ -148,6 +164,29 @@
   <div class="conteudo">
     <!-- The scrolling box and the columns are two elements: columns inside a height-limited box spill sideways. -->
     <div class="colunas">
+    <section class="bloco" id="ia-modo">
+      <h2>Quem escreve</h2>
+      <div class="opcoes duas" role="radiogroup" aria-label="Quem escreve as respostas">
+        {#each modos as m (m.id)}
+          <button class="opcao" class:ativa={config.iaModo === m.id} type="button" role="radio" aria-checked={config.iaModo === m.id} onclick={() => setMode(m.id)}>
+            <strong>{m.nome}</strong>
+            <span>{m.nota}</span>
+          </button>
+        {/each}
+      </div>
+      <p class="ajuda">
+        {#if config.iaModo === 'api'}
+          As respostas vêm do Claude (ou do GPT) com a sua chave. É o mais forte. Trocar de lado não mexe em nenhuma conversa.
+        {:else if config.localTier && config.localBaixados.includes(config.localTier)}
+          As respostas vêm do {findLocalModel(config.localTier)?.name}, neste aparelho, sem chave e sem corte entre adultos. Trocar de lado não mexe em nenhuma conversa.
+        {:else}
+          Baixe um franco logo abaixo para começar{localKind === 'webllm' ? ' (no navegador só o franco celular)' : ''}. Trocar de lado não mexe em nenhuma conversa.
+        {/if}
+      </p>
+    </section>
+
+    {#if config.iaModo === 'local'}<LocalAiPanel />{/if}
+
     <section class="bloco">
       <h2>Sua chave de API</h2>
       <p class="ajuda">
@@ -192,20 +231,17 @@
         <button class="botao" type="button" onclick={() => testar('openai')} disabled={testando.openai}>{testando.openai ? 'Testando...' : 'Testar'}</button>
       </div>
       {#if resultado.openai}<p class="resultado" class:ruim={!resultado.openai.ok}>{resultado.openai.mensagem}</p>{/if}
+      {#if config.iaModo === 'local'}<p class="ajuda">No modo do aparelho a chave é opcional: ela só entra na checagem de foto e onde o franco não alcança.</p>{/if}
     </section>
-
-    <LocalAiPanel />
 
     <VoicePanel />
 
+    {#if config.iaModo === 'api'}
     <section class="bloco">
       <h2>Modelo</h2>
       <label class="rotulo" for="modelo">Quem escreve as respostas</label>
       <select id="modelo" class="campo" bind:value={config.modelo} onchange={mudouModelo}>
         {#each MODELOS as m (m.id)}
-          <option value={m.id}>{m.nome}</option>
-        {/each}
-        {#each localOptions as m (m.id)}
           <option value={m.id}>{m.nome}</option>
         {/each}
       </select>
@@ -218,15 +254,13 @@
         {#each reservasPossiveis as m (m.id)}
           <option value={m.id}>{m.nome}</option>
         {/each}
-        {#if !config.modelo.startsWith(LOCAL_PREFIX)}
-          {#each localOptions as m (m.id)}
-            <option value={m.id}>{m.nome}</option>
-          {/each}
-        {/if}
+        {#each localOptions as m (m.id)}
+          <option value={m.id}>{m.nome}</option>
+        {/each}
       </select>
-      <p class="ajuda">A reserva só assume quando o modelo principal cai, demora demais ou fica sem crédito. A do outro lado precisa da chave de lá; a IA do aparelho não precisa de nada, mas escreve mais simples.</p>
+      <p class="ajuda">A reserva só assume quando o modelo principal cai, demora demais ou fica sem crédito. A do outro lado precisa da chave de lá; o franco não precisa de nada, mas escreve mais simples.</p>
 
-      {#if !config.modelo.startsWith(LOCAL_PREFIX)}
+      {#if !isLocalModel(config.modelo)}
         <!-- 7.5.0: refusals and sex scenes go to the AI on the device -->
         <label class="interruptor">
           <input
@@ -242,18 +276,18 @@
             <strong>IA do aparelho na recusa</strong>
             <small>
               {#if localOptions.length}
-                Quando o Claude ou o GPT recusar ou cortar uma parte, a IA do aparelho escreve essa resposta. Depois a conversa volta para a IA principal, que nunca recebe esse texto. Nunca vale com personagem menor de idade.
+                Quando o Claude ou o GPT recusar ou cortar uma parte, o franco escreve essa resposta. Depois a conversa volta para a IA principal, que nunca recebe esse texto. Nunca vale com personagem menor de idade.
               {:else}
-                Baixe uma IA do aparelho (em "IA grátis no aparelho", aqui em cima) para ligar.
+                Baixe um franco (em "IA no aparelho", aqui embaixo) para ligar.
               {/if}
             </small>
           </span>
         </label>
         {#if config.localTroca && localOptions.length > 1}
-          <label class="rotulo" for="local-troca">Qual IA do aparelho escreve essas partes</label>
+          <label class="rotulo" for="local-troca">Qual franco escreve essas partes</label>
           <select id="local-troca" class="campo" bind:value={config.localModeloTroca} onchange={salvarConfig}>
             {#each localOptions as m (m.id)}
-              <option value={m.id.slice(LOCAL_PREFIX.length)}>{m.nome}</option>
+              <option value={m.tier}>{m.nome}</option>
             {/each}
           </select>
         {:else if config.localTroca && localTrocaModelo()}
@@ -261,6 +295,9 @@
         {/if}
       {/if}
     </section>
+
+    <LocalAiPanel />
+    {/if}
 
     <section class="bloco">
       <h2>Conversa</h2>
@@ -629,6 +666,10 @@
 
   .opcao.ativa {
     border-color: var(--acento);
+  }
+
+  .opcoes.duas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .interruptor {

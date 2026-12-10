@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.7.0 (09/12/2026)
+
+### Novo
+- **O franco é a IA do aparelho:** dois tamanhos, o **franco PC** (mais forte, só no app de janela, para computador com placa de vídeo) e o **franco celular** (mais leve, roda também no navegador e no celular). O app marca o recomendado para o seu aparelho. Ele não corta cena entre adultos e escreve rápido: no app de janela, numa placa como a RTX 5070, passa de 100 palavras-pedaço por segundo.
+- **"Quem escreve", no topo das Configurações:** um interruptor entre **Sua chave** (Claude ou GPT) e **No aparelho** (o franco). Trocar não mexe em nenhuma conversa: a mesma história continua com a outra IA. No modo Sua chave, o franco continua podendo ser a reserva e a "IA do aparelho na recusa".
+- Campo **Endereço dos pesos** no cartão do franco: os pesos ainda não foram publicados, então o download só funciona com um endereço.
+- **Apagar os modelos antigos:** quem tinha baixado uma das IAs antigas vê um botão para liberar o espaço.
+
+### Mudou
+- Com personagem menor de idade, ou com você menor de idade no seu perfil, quem decide a trava de idade do franco é o próprio app: cada resposta é conferida antes de aparecer, e a que tenta ir para algo sexual é escrita de novo ou vira recusa. Por isso, nessas conversas, a resposta do franco aparece inteira de uma vez.
+- Na lista de palavras da ficha, os palavrões de sexo (de órgão e de ato) passam sozinhos. Junto de "novinha" ou de uma idade menor de 18 continuam barrados. O resto (estupro, zoofilia, pornografia, ódio, automutilação e afins) continua igual.
+- O tutorial e o cartão da IA explicam o franco, inclusive que ele erra conta e número: serve para ficção, não para dose de remédio nem dinheiro.
+
+### Saiu
+- As quatro IAs antigas do aparelho (Llama 3.2 1B e 3B, Gemma 4 E2B e Qwen3 8B).
+
 ## 7.6.1 (29/11/2026)
 
 ### Mudou

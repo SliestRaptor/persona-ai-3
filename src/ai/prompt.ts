@@ -646,7 +646,8 @@ export function montarMensagens(c: ContextoDoChat, historico: FalaGuardada[], ex
   if (c.compacto) {
     const curtas: MensagemIA[] = [{ role: 'system', content: montarSistemaCompacto({ ...c, openingNarration: narration }) }, ...windowMessages(c, window)];
     const fim = curtas[curtas.length - 1];
-    if (fim && fim.role === 'user') fim.content = `${fim.content}\n\n${ancoraCompacta(c)}`;
+    // 7.7.0: the extra line (the Direção, a detour, the franco's age lock) reaches the short prompt too.
+    if (fim && fim.role === 'user') fim.content = `${fim.content}\n\n${extraAncora ? `${extraAncora}\n\n` : ''}${ancoraCompacta(c)}`;
     return curtas;
   }
   const mensagens: MensagemIA[] = [...systemLayers(c, narration), ...windowMessages(c, window)];

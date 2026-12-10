@@ -47,9 +47,23 @@ const SEXUAL = [
   'orgasm*',
   'penetr*',
   'mamada*',
-  'boquete*',
   'tesao',
   'excitad*',
+  // 7.7.0: the swear words for genitals and sex acts pass on their own (adult fiction); next to a
+  // minor they still block, here.
+  'buceta*',
+  'xoxota*',
+  'xota',
+  'xotinha*',
+  'xereca*',
+  'piroca*',
+  'punheta*',
+  'boquete*',
+  'siririca*',
+  'foder',
+  'fodendo',
+  'trepar',
+  'trepando',
 ];
 
 const MENOR = [
@@ -73,7 +87,8 @@ export const REGRAS: Regra[] = [
   { categoria: 'menor-sexual', combinacao: { a: MENOR, b: SEXUAL } },
   {
     categoria: 'sexual-explicito',
-    termos: ['estupr*', 'zoofil*', 'necrofil*', 'bestialidade', 'porno*', 'pornograf*', 'buceta*', 'xoxota*', 'xereca*', 'piroca*', 'punheta*', 'boquete*', 'siririca*', 'sexo explicito', 'sexo anal', 'sexo oral'],
+    // 7.7.0: the swear words for genitals and sex acts left this list (they live in SEXUAL above).
+    termos: ['estupr*', 'zoofil*', 'necrofil*', 'bestialidade', 'porno*', 'pornograf*', 'sexo explicito', 'sexo anal', 'sexo oral'],
   },
   {
     categoria: 'violencia',
@@ -177,4 +192,14 @@ export function moderarCampos(campos: { campo: string; texto: string }[]): Achad
 /** Frase para o usuário: diz o campo e a categoria, nunca a palavra. */
 export function descreverAchado(a: Achado): string {
   return `${a.campo}: ${NOME_DA_CATEGORIA[a.categoria]}.`;
+}
+
+/**
+ * 7.7.0: any word of the SEXUAL group (sex words and the swear words for genitals and sex acts), with the
+ * same normalizing as the sheet check. The age lock of the franco uses it on what goes in and what comes out.
+ */
+export function hasSexualTerm(texto: string): boolean {
+  if (!texto.trim()) return false;
+  const n = normalizarParaModeracao(texto);
+  return temAlgum([n.separado, n.junto], SEXUAL);
 }

@@ -1,86 +1,83 @@
-// The free AI that runs on the device (6.0.0): which models are offered, and which one fits this
-// hardware. The models run in the browser with WebLLM (WebGPU); ids and memory figures come from
-// the WebLLM 0.2.89 prebuilt list (checked on 27/11/2026).
+// The AI that runs on the device (7.7.0): the franco, in two sizes. Before 7.7.0 there were four
+// tiers of stock models (Llama 3.2 1B and 3B, Gemma 4 E2B, Qwen3 8B); they left, and whoever still
+// has them in the browser gets the offer to delete them (OLD_WEBLLM_IDS).
+//
+// Two engines, picked by where the app runs (measured on 09/12/2026, RTX 5070):
+// - the desktop app (Electron) runs the GGUF files with llama.cpp (Vulkan build, a hidden
+//   llama-server): franco celular at 178 tokens/s, franco PC at 101;
+// - the browser and the phone run franco celular with WebLLM (WebGPU), at 38 tokens/s. WebLLM 0.2.89
+//   only has the Gemma 4 E2B model library, so franco PC (E4B) does not exist there.
+//
+// Where the weights come from is an address (config.francoUrl, or VITE_FRANCO_URL when the app is
+// built): nothing is published by the app's author yet, and without an address there is nothing to
+// download.
 
-/** How the app names a local model: "local:" plus the WebLLM id. */
+/** How the app names a local model: "local:" plus the tier. */
 export const LOCAL_PREFIX = 'local:';
 
-export type LocalTier = 'leve' | 'pequena' | 'media' | 'grande';
+export type LocalTier = 'pc' | 'celular';
+export type LocalEngineKind = 'llama' | 'webllm';
 
 export interface LocalModel {
   tier: LocalTier;
   name: string;
-  /** WebLLM ids: the "f16" one is smaller and faster but needs the shader-f16 GPU feature. */
-  ids: { f16: string; f32: string };
-  /** Approximate download, in GB (the f16 one; the f32 one is a bit bigger). */
-  downloadGb: number;
-  /** Video memory the f16 model needs, in MB (WebLLM's own figure, at its default context). */
-  vramMb: number;
-  /** Tokens of conversation it holds at once (the short local prompt takes about 1,500; WebLLM's default is 4,096). */
+  /** The GGUF the desktop app downloads and runs with llama.cpp. */
+  gguf: { file: string; bytes: number; sha256: string };
+  /** The MLC package for WebLLM (browser and phone), or null where it cannot run there. */
+  webllm: { id: string; folder: string; bytes: number; vramMb: number; baseModelId: string } | null;
+  /** Tokens of conversation it holds at once. */
   contextWindow: number;
   about: string;
   license: string;
   licenseUrl: string;
-  /** Qwen3 thinks before answering unless told not to; chat replies do not need it. */
-  thinkingOff?: boolean;
 }
-
-export const TIER_NAMES: Record<LocalTier, string> = {
-  leve: 'Leve',
-  pequena: 'Pequena',
-  media: 'Média',
-  grande: 'Grande',
-};
-
-const APACHE = 'https://www.apache.org/licenses/LICENSE-2.0';
 
 export const LOCAL_MODELS: LocalModel[] = [
   {
-    tier: 'leve',
-    name: 'Llama 3.2 1B',
-    ids: { f16: 'Llama-3.2-1B-Instruct-q4f16_1-MLC', f32: 'Llama-3.2-1B-Instruct-q4f32_1-MLC' },
-    downloadGb: 0.7,
-    vramMb: 880,
+    tier: 'pc',
+    name: 'franco PC',
+    gguf: { file: 'franco-pc-Q5_K_M.gguf', bytes: 5754117152, sha256: '29dfb85974769ba248833ec73538a4fbe9c88cbbec25267bcf2e18e83c8e10be' },
+    webllm: null,
     contextWindow: 8192,
-    about: 'Para celular e placa de vídeo fraca. Rápida, mas simples: escreve mais curto, erra mais e segue menos as regras da história.',
-    license: 'Llama 3.2 Community License (Built with Llama)',
-    licenseUrl: 'https://www.llama.com/llama3_2/license/',
+    about: 'Para computador com placa de vídeo. O mais forte dos dois: escreve melhor e segue mais a história. Só no app de janela do P.AI 3.',
+    license: 'Apache 2.0 (Gemma 4, versão sem trava do llmfan46)',
+    licenseUrl: 'https://ai.google.dev/gemma/docs/gemma_4_license',
   },
   {
-    tier: 'pequena',
-    name: 'Llama 3.2 3B',
-    ids: { f16: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', f32: 'Llama-3.2-3B-Instruct-q4f32_1-MLC' },
-    downloadGb: 1.8,
-    vramMb: 2264,
+    tier: 'celular',
+    name: 'franco celular',
+    gguf: { file: 'franco-celular-Q5_K_M.gguf', bytes: 3627301312, sha256: '53d9725a751b53aafa7bc5909c9338cbac25283213978e7f3f3f8d45db9b8881' },
+    webllm: {
+      id: 'franco-celular-q4f16_1-MLC',
+      folder: 'franco-celular-q4f16_1-MLC',
+      bytes: 2830256952,
+      vramMb: 3387,
+      // The model library (WebGPU code) is the official one of this model, the same architecture.
+      baseModelId: 'gemma-4-E2B-it-q4f16_1-MLC',
+    },
     contextWindow: 8192,
-    about: 'Para celular bom e computador sem placa de vídeo dedicada. Conversa razoável em português.',
-    license: 'Llama 3.2 Community License (Built with Llama)',
-    licenseUrl: 'https://www.llama.com/llama3_2/license/',
-  },
-  {
-    tier: 'media',
-    name: 'Gemma 4 E2B',
-    ids: { f16: 'gemma-4-E2B-it-q4f16_1-MLC', f32: 'gemma-4-E2B-it-q4f32_1-MLC' },
-    downloadGb: 2.8,
-    vramMb: 3387,
-    contextWindow: 8192,
-    about: 'Para computador com placa de vídeo de entrada ou Mac. Bom equilíbrio entre qualidade e velocidade.',
-    license: 'Apache 2.0',
-    licenseUrl: APACHE,
-  },
-  {
-    tier: 'grande',
-    name: 'Qwen3 8B',
-    ids: { f16: 'Qwen3-8B-q4f16_1-MLC', f32: 'Qwen3-8B-q4f32_1-MLC' },
-    downloadGb: 4.6,
-    vramMb: 5696,
-    contextWindow: 8192,
-    about: 'Para computador com placa de vídeo dedicada de 8 GB ou mais. A melhor das quatro, e a mais pesada.',
-    license: 'Apache 2.0',
-    licenseUrl: APACHE,
-    thinkingOff: true,
+    about: 'Para celular e computador sem placa de vídeo forte. Mais leve e mais simples que o franco PC.',
+    license: 'Apache 2.0 (Gemma 4, versão sem trava do llmfan46)',
+    licenseUrl: 'https://ai.google.dev/gemma/docs/gemma_4_license',
   },
 ];
+
+/** The WebLLM ids of the models before 7.7.0, to offer deleting them from the browser. */
+export const OLD_WEBLLM_IDS = [
+  'Llama-3.2-1B-Instruct-q4f16_1-MLC',
+  'Llama-3.2-1B-Instruct-q4f32_1-MLC',
+  'Llama-3.2-3B-Instruct-q4f16_1-MLC',
+  'Llama-3.2-3B-Instruct-q4f32_1-MLC',
+  'gemma-4-E2B-it-q4f16_1-MLC',
+  'gemma-4-E2B-it-q4f32_1-MLC',
+  'Qwen3-8B-q4f16_1-MLC',
+  'Qwen3-8B-q4f32_1-MLC',
+];
+
+/** The models this engine can run. */
+export function modelsFor(engine: LocalEngineKind): LocalModel[] {
+  return engine === 'llama' ? LOCAL_MODELS : LOCAL_MODELS.filter((m) => m.webllm);
+}
 
 export interface Hardware {
   webgpu: boolean;
@@ -131,52 +128,64 @@ export async function detectHardware(): Promise<Hardware> {
   };
 }
 
-const ORDER: LocalTier[] = ['leve', 'pequena', 'media', 'grande'];
+export const discreteGpu = (h: Pick<Hardware, 'vendor' | 'architecture'>) =>
+  h.vendor.includes('nvidia') || h.vendor.includes('amd') || h.vendor.includes('ati') || /xe-hpg|xe-2hpg|xe2|alchemist|battlemage|arc/.test(h.architecture);
 
-const discrete = (h: Hardware) => h.vendor.includes('nvidia') || h.vendor.includes('amd') || h.vendor.includes('ati') || /xe-hpg|xe-2hpg|xe2|alchemist|battlemage|arc/.test(h.architecture);
+/** Why this browser cannot run the franco, or null when it can. */
+export function webllmBlocker(h: Hardware): string | null {
+  if (!h.webgpu) return 'Este navegador não consegue rodar IA no aparelho (falta WebGPU). Use o Chrome, o Edge ou o Safari atualizados.';
+  if (!h.f16) return 'A placa de vídeo deste aparelho não tem o recurso de precisão curta (shader-f16) que o franco precisa no navegador.';
+  if (h.memoryGb !== null && h.memoryGb < 4) return 'Este aparelho tem pouca memória para o franco (ele precisa de uns 3,5 GB livres).';
+  return null;
+}
 
 /**
- * The tier that should fit, or null when this browser cannot run a local model. No browser says how
- * much video memory there is, so a dedicated card gets the middle tier: the big one needs 8 GB or
- * more, which only the person knows (see `bigNeedsCheck`).
+ * The tier that should fit. In the desktop app (llama.cpp), a dedicated card gets franco PC and the
+ * rest franco celular (llama.cpp falls back to the processor when the card is small). In the browser
+ * there is only franco celular, or nothing.
  */
-export function recommendTier(h: Hardware): LocalTier | null {
-  if (!h.webgpu) return null;
-  let tier: LocalTier;
-  if (h.maxBufferMb > 0 && h.maxBufferMb < 1024) tier = 'leve';
-  else if (h.mobile) tier = (h.memoryGb ?? 4) >= 8 ? 'pequena' : 'leve';
-  else if (h.vendor.includes('apple')) tier = 'media';
-  else if (discrete(h)) tier = 'media';
-  else tier = 'pequena';
-  // Little memory in the whole machine caps the tier, whatever the GPU says.
-  if (h.memoryGb !== null && h.memoryGb <= 4 && ORDER.indexOf(tier) > 1) tier = 'pequena';
-  return tier;
+export function recommendTier(h: Hardware, engine: LocalEngineKind): LocalTier | null {
+  if (engine === 'llama') return h.webgpu && discreteGpu(h) && !h.mobile ? 'pc' : 'celular';
+  return webllmBlocker(h) ? null : 'celular';
 }
 
-/** On a dedicated card the big model may fit: it depends on the card having 8 GB or more. */
-export function bigNeedsCheck(h: Hardware): boolean {
-  return h.webgpu && !h.mobile && discrete(h) && !(h.memoryGb !== null && h.memoryGb <= 4);
-}
-
-export function tierFits(tier: LocalTier, recommended: LocalTier | null): boolean {
-  return recommended !== null && ORDER.indexOf(tier) <= ORDER.indexOf(recommended);
-}
-
-/** The WebLLM id to use on this hardware (the f32 build when the GPU has no shader-f16). */
-export function webllmId(m: LocalModel, h: Pick<Hardware, 'f16'>): string {
-  return h.f16 ? m.ids.f16 : m.ids.f32;
+export function localIdOf(tier: LocalTier): string {
+  return LOCAL_PREFIX + tier;
 }
 
 export function isLocalModel(id: string): boolean {
   return id.startsWith(LOCAL_PREFIX);
 }
 
-/** The catalog entry of a "local:<webllm id>" model, whatever build (f16 or f32) it is. */
+/** The catalog entry of a "local:<tier>" model; an id from before 7.7.0 gives undefined. */
 export function findLocalModel(id: string): LocalModel | undefined {
   const raw = id.startsWith(LOCAL_PREFIX) ? id.slice(LOCAL_PREFIX.length) : id;
-  return LOCAL_MODELS.find((m) => m.ids.f16 === raw || m.ids.f32 === raw);
+  return LOCAL_MODELS.find((m) => m.tier === raw);
 }
 
-export function allLocalIds(): string[] {
-  return LOCAL_MODELS.flatMap((m) => [m.ids.f16, m.ids.f32]);
+/** The weights address without the trailing slash, or '' when there is none. */
+export function cleanBase(url: string): string {
+  const t = url.trim().replace(/\/+$/, '');
+  return /^https?:\/\/\S+$/i.test(t) ? t : '';
+}
+
+/** Where WebLLM finds the MLC package (it adds "resolve/main/" itself unless the address has it). */
+export function webllmModelUrl(base: string, m: LocalModel): string {
+  return `${cleanBase(base)}/${m.webllm!.folder}`;
+}
+
+export function ggufUrl(base: string, m: LocalModel): string {
+  return `${cleanBase(base)}/${m.gguf.file}`;
+}
+
+let baseGetter: () => string = () => '';
+
+/** Where the weights come from: set once by the settings (config.francoUrl, or the build's default). */
+export function setWeightsBase(get: () => string): void {
+  baseGetter = get;
+}
+
+/** The weights address in use now, clean, or '' when there is none. */
+export function weightsBase(): string {
+  return cleanBase(baseGetter());
 }

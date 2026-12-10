@@ -1,32 +1,39 @@
 <script lang="ts">
-  // "IA grátis no aparelho" (6.0.0): finds out what this device can run, offers the four models
-  // with the one that fits marked, downloads with a progress bar, and lets the person use or
-  // delete each one. The model runs in the browser (WebLLM, WebGPU); nothing goes to a server.
+  // "IA no aparelho" (6.0.0; the franco since 7.7.0): the two franco models, the one that fits this
+  // device marked, download with a progress bar, use or delete. In the desktop app the franco runs with
+  // llama.cpp (both models); in the browser and on the phone with WebLLM (franco celular only).
+  // Also offers to delete the four stock models from before 7.7.0, if they are still in the browser.
   import { onMount } from 'svelte';
-  import { MODELO_PADRAO } from '../ai/modelos';
-  import { deleteModel, isDownloaded, loadModel, type DownloadProgress } from '../ai/local/engine';
-  import { bigNeedsCheck, detectHardware, LOCAL_MODELS, LOCAL_PREFIX, recommendTier, TIER_NAMES, tierFits, webllmId, type Hardware, type LocalModel, type LocalTier } from '../ai/local/models';
-  import { config, salvarConfig } from '../estado/config.svelte';
+  import { cancelDownload, deleteModel, deleteOldModels, downloadedTiers, downloadModel, engineKind, oldModelsHere, type DownloadProgress } from '../ai/local/engine';
+  import { detectHardware, LOCAL_MODELS, modelsFor, recommendTier, webllmBlocker, weightsBase, type Hardware, type LocalModel, type LocalTier } from '../ai/local/models';
+  import { config, FRANCO_URL_PADRAO, salvarConfig } from '../estado/config.svelte';
   import Icone from './Icone.svelte';
+
+  const kind = engineKind();
+  const models = modelsFor(kind);
 
   let hw = $state<Hardware | null>(null);
   let recommended = $state<LocalTier | null>(null);
-  let downloaded = $state<string[]>([]);
-  let working = $state<string | null>(null);
+  let working = $state<LocalTier | null>(null);
   let progress = $state<DownloadProgress | null>(null);
   let error = $state('');
   let freeGb = $state<number | null>(null);
+  let oldIds = $state<string[]>([]);
+  let deletingOld = $state(false);
+  let urlField = $state(config.francoUrl);
 
-  const idOf = (m: LocalModel) => (hw ? webllmId(m, hw) : m.ids.f16);
-  /** The f32 builds are about a fifth bigger. */
-  const sizeOf = (m: LocalModel) => (hw?.f16 === false ? m.downloadGb * 1.2 : m.downloadGb);
-  /** The browser said how much room it has; a bigger download would fail halfway. */
-  const noRoom = (m: LocalModel) => freeGb !== null && sizeOf(m) > freeGb;
-  const inUse = (m: LocalModel) => config.modelo === LOCAL_PREFIX + idOf(m);
+  const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(1).replace('.', ',');
+  const sizeOf = (m: LocalModel) => (kind === 'llama' ? m.gguf.bytes : m.webllm!.bytes);
+  const noRoom = (m: LocalModel) => kind === 'webllm' && freeGb !== null && sizeOf(m) / 2 ** 30 > freeGb;
+  const has = (m: LocalModel) => config.localBaixados.includes(m.tier);
+  const inUse = (m: LocalModel) => config.iaModo === 'local' && config.localTier === m.tier;
+  const blocker = $derived(kind === 'webllm' && hw ? webllmBlocker(hw) : null);
+  const address = $derived(weightsBase());
 
   /** WebLLM reports in English ("Fetching param cache[21/22]: 633MB fetched..."): said in Portuguese here. */
   function progressText(p: DownloadProgress): string {
     const pct = `${Math.round(p.fraction * 100)}%`;
+    if (kind === 'llama') return `${pct} · ${p.text}`;
     const mb = p.text.match(/(\d+)\s*MB fetched/i);
     if (mb) return `${pct} · ${mb[1]} MB baixados`;
     if (/loading model from cache|shader|gpu|compil|pipeline/i.test(p.text)) return `${pct} · carregando na placa de vídeo...`;
@@ -34,51 +41,56 @@
     return `${pct} · preparando...`;
   }
 
-  const gpuText = $derived.by(() => {
+  const deviceText = $derived.by(() => {
     if (!hw) return 'Vendo o que este aparelho aguenta...';
-    if (!hw.webgpu) return 'Este navegador não consegue rodar IA no aparelho (falta WebGPU). Use o Chrome ou o Edge atualizados.';
-    const brand = hw.vendor ? hw.vendor.replace(/^./, (c) => c.toUpperCase()) : 'desconhecida';
-    return `Placa de vídeo: ${brand}${hw.f16 ? '' : ' (sem precisão curta, então os modelos ficam um pouco maiores)'}. ${recommended ? `Recomendado para este aparelho: ${TIER_NAMES[recommended]}.` : ''}`;
+    const rec = recommended ? ` Recomendado aqui: ${LOCAL_MODELS.find((m) => m.tier === recommended)!.name}.` : '';
+    if (kind === 'llama') return `No app de janela o franco roda com o llama.cpp, na placa de vídeo quando dá.${rec}`;
+    return blocker ?? `No navegador só cabe o franco celular; o franco PC roda no app de janela do P.AI 3.${rec}`;
   });
 
   onMount(async () => {
     hw = await detectHardware();
-    recommended = recommendTier(hw);
+    recommended = recommendTier(hw, kind);
     await refresh();
-    try {
-      const e = await navigator.storage?.estimate?.();
-      if (e?.quota) freeGb = Math.max(0, (e.quota - (e.usage ?? 0)) / 2 ** 30);
-    } catch {
-      freeGb = null;
+    if (kind === 'webllm') {
+      try {
+        const e = await navigator.storage?.estimate?.();
+        if (e?.quota) freeGb = Math.max(0, (e.quota - (e.usage ?? 0)) / 2 ** 30);
+      } catch {
+        freeGb = null;
+      }
     }
+    oldIds = await oldModelsHere().catch(() => []);
   });
 
   async function refresh() {
-    if (!hw?.webgpu) return;
-    const have: string[] = [];
-    for (const m of LOCAL_MODELS) if (await isDownloaded(idOf(m))) have.push(idOf(m));
-    downloaded = have;
-    config.localBaixados = have;
+    config.localBaixados = await downloadedTiers().catch(() => config.localBaixados);
+    if (config.localTier && !config.localBaixados.includes(config.localTier)) config.localTier = '';
     salvarConfig();
   }
 
   function use(m: LocalModel) {
-    config.modelo = LOCAL_PREFIX + idOf(m);
-    // A reserve picked by hand stays; the automatic one needs an OpenAI key anyway.
+    config.localTier = m.tier;
     salvarConfig();
+  }
+
+  function saveUrl() {
+    config.francoUrl = urlField.trim();
+    salvarConfig();
+    void refresh();
   }
 
   async function download(m: LocalModel) {
     if (working) return;
-    working = idOf(m);
+    working = m.tier;
     progress = { fraction: 0, text: 'Começando...' };
     error = '';
     try {
       // Gigabytes the browser could throw away when space runs low: ask it to keep them.
-      await navigator.storage?.persist?.().catch(() => false);
-      await loadModel(idOf(m), (p) => (progress = p));
+      if (kind === 'webllm') await navigator.storage?.persist?.().catch(() => false);
+      await downloadModel(m.tier, (p) => (progress = p));
       await refresh();
-      use(m);
+      if (!config.localTier || config.iaModo === 'api') use(m);
     } catch (e) {
       error = e instanceof Error ? e.message : 'Não deu para baixar. Tente de novo.';
     } finally {
@@ -89,11 +101,10 @@
 
   async function remove(m: LocalModel) {
     if (working) return;
-    working = idOf(m);
+    working = m.tier;
     error = '';
     try {
-      await deleteModel(idOf(m));
-      if (inUse(m)) config.modelo = MODELO_PADRAO;
+      await deleteModel(m.tier);
       await refresh();
     } catch (e) {
       error = e instanceof Error ? e.message : 'Não deu para apagar. Tente de novo.';
@@ -101,46 +112,62 @@
       working = null;
     }
   }
+
+  async function removeOld() {
+    deletingOld = true;
+    try {
+      await deleteOldModels();
+      oldIds = await oldModelsHere().catch(() => []);
+    } finally {
+      deletingOld = false;
+    }
+  }
 </script>
 
 <section class="bloco local" id="ia-local">
-  <h2>IA grátis no aparelho</h2>
+  <h2>IA no aparelho: o franco</h2>
   <p class="ajuda">
-    Uma IA que roda neste aparelho, sem chave e sem internet depois de baixada. Ela é bem mais fraca que o Claude: escreve mais simples, erra mais e segue menos as regras da história. Usa a placa de vídeo, então o aparelho esquenta e a bateria vai mais rápido.
+    O franco roda neste aparelho, sem chave e sem internet depois de baixado, e escreve qualquer ficção entre adultos. Ele é mais fraco que o Claude: segue menos as regras da história e erra conta e número, então não serve para nada de verdade fora da ficção. Usa a placa de vídeo, então o aparelho esquenta e a bateria vai mais rápido.
   </p>
-  <p class="ajuda hw">{gpuText}{#if freeGb !== null}{' '}Espaço livre para o navegador: uns {freeGb.toFixed(1).replace('.', ',')} GB.{/if}</p>
+  <p class="ajuda hw">{deviceText}{#if freeGb !== null}{' '}Espaço livre para o navegador: uns {freeGb.toFixed(1).replace('.', ',')} GB.{/if}</p>
 
-  {#if hw?.webgpu}
+  <label class="rotulo" for="franco-url">Endereço dos pesos</label>
+  <div class="linha">
+    <input id="franco-url" class="campo" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder={FRANCO_URL_PADRAO || 'https://...'} bind:value={urlField} onchange={saveUrl} />
+  </div>
+  <p class="ajuda">{address ? 'De onde o franco é baixado.' : 'Os pesos do franco ainda não foram publicados: sem um endereço aqui não tem o que baixar.'}</p>
+
+  {#if !blocker}
     <ul class="modelos">
-      {#each LOCAL_MODELS as m (m.tier)}
-        {@const id = idOf(m)}
-        {@const has = downloaded.includes(id)}
-        {@const fits = tierFits(m.tier, recommended)}
+      {#each models as m (m.tier)}
         <li class="modelo" class:usando={inUse(m)}>
           <div class="cabeca">
             <strong>{m.name}</strong>
-            <span class="faixa">{TIER_NAMES[m.tier]} · uns {sizeOf(m).toFixed(1).replace('.', ',')} GB</span>
-            {#if m.tier === recommended}<span class="selo">Recomendado</span>{:else if m.tier === 'grande' && hw && bigNeedsCheck(hw)}<span class="selo">Se a placa tiver 8 GB ou mais</span>{:else if !fits}<span class="selo aviso">Pode não caber</span>{/if}
-            {#if !has && noRoom(m)}<span class="selo aviso">Falta espaço</span>{/if}
+            <span class="faixa">uns {gb(sizeOf(m))} GB</span>
+            {#if m.tier === recommended}<span class="selo">Recomendado</span>{/if}
+            {#if !has(m) && noRoom(m)}<span class="selo aviso">Falta espaço</span>{/if}
           </div>
           <p>{m.about}</p>
           <p class="licenca">Licença: <a href={m.licenseUrl} target="_blank" rel="noopener noreferrer">{m.license}</a></p>
-          {#if working === id && progress}
+          {#if working === m.tier && progress}
             <div class="progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress.fraction * 100)} aria-label={`Baixando ${m.name}`}>
               <span style:width={`${Math.round(progress.fraction * 100)}%`}></span>
             </div>
             <p class="estado">{progressText(progress)}</p>
             <p class="nota-baixando">Na primeira vez baixa tudo; depois abre direto, mesmo sem internet. Não feche a tela.</p>
+            {#if kind === 'llama'}<button class="botao" type="button" onclick={cancelDownload}>Cancelar</button>{/if}
           {:else}
             <div class="acoes">
               {#if inUse(m)}
                 <span class="em-uso"><Icone nome="check" tamanho={16} /> Em uso</span>
-              {:else if has}
+              {:else if has(m) && config.iaModo === 'local'}
                 <button class="botao" type="button" disabled={working !== null} onclick={() => use(m)}>Usar</button>
+              {:else if has(m)}
+                <span class="em-uso baixado"><Icone nome="check" tamanho={16} /> Baixado</span>
               {:else}
-                <button class="botao" type="button" disabled={working !== null || noRoom(m)} onclick={() => download(m)}><Icone nome="baixar" tamanho={16} /> Baixar e usar</button>
+                <button class="botao" type="button" disabled={working !== null || noRoom(m) || !address} onclick={() => download(m)}><Icone nome="baixar" tamanho={16} /> Baixar</button>
               {/if}
-              {#if has}
+              {#if has(m)}
                 <button class="botao perigo" type="button" disabled={working !== null} onclick={() => remove(m)}><Icone nome="lixeira" tamanho={16} /> Apagar</button>
               {/if}
             </div>
@@ -148,7 +175,14 @@
         </li>
       {/each}
     </ul>
-    <p class="ajuda">A checagem de foto do personagem e o "Personagem que já existe" funcionam melhor com uma chave: a IA do aparelho não enxerga imagens e conhece menos obras.</p>
+    <p class="ajuda">A checagem de foto do personagem e o "Personagem que já existe" funcionam melhor com uma chave: o franco não enxerga imagens e conhece menos obras.</p>
+  {/if}
+
+  {#if oldIds.length}
+    <div class="antigos">
+      <p>Os modelos que o P.AI 3 usava antes (Llama, Gemma e Qwen) ainda ocupam espaço neste navegador e não são mais usados.</p>
+      <button class="botao perigo" type="button" disabled={deletingOld} onclick={removeOld}><Icone nome="lixeira" tamanho={16} /> {deletingOld ? 'Apagando...' : 'Apagar os modelos antigos'}</button>
+    </div>
   {/if}
   {#if error}<p class="resultado ruim" role="alert">{error}</p>{/if}
 </section>
@@ -170,6 +204,36 @@
     margin: var(--e-1) 0 var(--e-3);
     font-size: var(--t-pequeno);
     color: var(--texto-2);
+  }
+
+  .rotulo {
+    display: block;
+    margin: var(--e-4) 0 var(--e-2);
+    font-size: var(--t-pequeno);
+    color: var(--texto-2);
+  }
+
+  .linha {
+    display: flex;
+    gap: var(--e-2);
+  }
+
+  .campo {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding: 0 var(--e-4);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-card);
+    background: var(--elevado);
+    color: var(--texto-1);
+    font: inherit;
+    font-size: 16px; /* 16px: the iPhone zooms in on smaller fields */
+  }
+
+  .campo::placeholder {
+    color: var(--texto-3);
   }
 
   .resultado {
@@ -250,6 +314,7 @@
   .botao {
     display: inline-flex;
     align-items: center;
+    justify-self: start;
     gap: var(--e-1);
     min-height: 44px;
     padding: 0 var(--e-4);
@@ -276,6 +341,25 @@
     min-height: 44px;
     color: var(--acento);
     font-weight: 600;
+  }
+
+  .em-uso.baixado {
+    color: var(--texto-2);
+  }
+
+  .antigos {
+    display: grid;
+    gap: var(--e-2);
+    margin-top: var(--e-3);
+    padding: var(--e-3) var(--e-4);
+    border: 1px dashed var(--borda);
+    border-radius: var(--raio-card);
+  }
+
+  .antigos p {
+    margin: 0;
+    color: var(--texto-2);
+    font-size: var(--t-pequeno);
   }
 
   .progresso {

@@ -1,19 +1,35 @@
-// The local model itself (6.0.0): download, load, chat and delete, with WebLLM in a Web Worker.
-// The library (a few MB) is only fetched when the person uses the local AI.
+// The AI on the device (6.0.0; the franco since 7.7.0): download, load, chat and delete.
 //
-// Everything that touches the engine (load, generate, delete) goes through one queue: the
-// engine has a single "interrupt" for whatever is running, and a reload in the middle of a
-// generation would cut it, so one thing at a time, and a cancel only ever stops its own request.
+// Two engines (see models.ts for the measurements):
+// - in the desktop app, llama.cpp in the main process (electron/franco.mjs), reached through the
+//   window bridge and an OpenAI-style stream on 127.0.0.1;
+// - in the browser and on the phone, WebLLM in a Web Worker, with franco celular only. The library
+//   (a few MB) is only fetched when the person uses it.
+//
+// Everything that touches an engine (load, generate, delete) goes through one queue: WebLLM has a
+// single "interrupt" for whatever is running and a reload in the middle of a generation would cut it,
+// and llama-server runs one answer at a time. One thing at a time, and a cancel only stops its own request.
 
-import type { ChatCompletionMessageParam, InitProgressReport, WebWorkerMLCEngine } from '@mlc-ai/web-llm';
+import type { AppConfig, ChatCompletionMessageParam, InitProgressReport, WebWorkerMLCEngine } from '@mlc-ai/web-llm';
 import { ErroIA, type MensagemIA, type RespostaIA } from '../tipos';
-import { allLocalIds, findLocalModel, LOCAL_PREFIX } from './models';
+import { desktopApp, type FrancoBridge } from '../../servicos/desktop';
+import { findLocalModel, LOCAL_MODELS, OLD_WEBLLM_IDS, weightsBase, webllmModelUrl, type LocalEngineKind, type LocalModel, type LocalTier } from './models';
 
 let engine: WebWorkerMLCEngine | null = null;
 let loadedId: string | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 const lib = () => import('@mlc-ai/web-llm');
+
+/** The bridge to llama.cpp in the desktop app, or null in the browser. */
+function bridge(): FrancoBridge | null {
+  return desktopApp()?.franco ?? null;
+}
+
+/** Which engine runs the franco here. */
+export function engineKind(): LocalEngineKind {
+  return bridge() ? 'llama' : 'webllm';
+}
 
 /** Runs `job` after everything queued before it; a failure does not block the ones after. */
 function exclusive<T>(job: () => Promise<T>): Promise<T> {
@@ -28,34 +44,46 @@ export interface DownloadProgress {
   text: string;
 }
 
-export async function isDownloaded(webllmId: string): Promise<boolean> {
-  try {
-    return await (await lib()).hasModelInCache(webllmId);
-  } catch {
-    return false;
-  }
+// ------------------------------------------------------------------ WebLLM (browser and phone)
+
+/** The franco's MLC package with the official Gemma 4 E2B model library (same architecture). */
+async function appConfigFor(m: LocalModel): Promise<AppConfig> {
+  const w = await lib();
+  const base = w.prebuiltAppConfig.model_list.find((r) => r.model_id === m.webllm!.baseModelId);
+  if (!base) throw new ErroIA('servidor', 'A biblioteca da IA do aparelho mudou e não tem mais a base do franco.', { tecnica: true });
+  return {
+    model_list: [
+      {
+        ...base,
+        model: webllmModelUrl(weightsBase(), m),
+        model_id: m.webllm!.id,
+        overrides: { ...base.overrides, context_window_size: m.contextWindow },
+      },
+    ],
+  };
 }
 
-function chatOptions(webllmId: string) {
-  const m = findLocalModel(webllmId);
-  return m ? { context_window_size: m.contextWindow } : {};
-}
+const needsAddress = () => new ErroIA('sem-chave', 'Falta o endereço de onde baixar o franco. Coloque nas Configurações, em "IA no aparelho".');
 
 /** Only from inside the queue. */
-async function loadUnlocked(webllmId: string, onProgress?: (p: DownloadProgress) => void): Promise<WebWorkerMLCEngine> {
-  if (engine && loadedId === webllmId) return engine;
+async function loadUnlocked(m: LocalModel, onProgress?: (p: DownloadProgress) => void): Promise<WebWorkerMLCEngine> {
+  const id = m.webllm!.id;
+  if (engine && loadedId === id) return engine;
+  if (!weightsBase()) throw needsAddress();
   const report = (r: InitProgressReport) => onProgress?.({ fraction: r.progress, text: r.text });
+  const appConfig = await appConfigFor(m);
   try {
     if (engine) {
       engine.setInitProgressCallback(report);
+      engine.setAppConfig(appConfig);
       loadedId = null;
-      await engine.reload(webllmId, chatOptions(webllmId));
+      await engine.reload(id);
     } else {
       const w = await lib();
       const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-      engine = await w.CreateWebWorkerMLCEngine(worker, webllmId, { initProgressCallback: report }, chatOptions(webllmId));
+      engine = await w.CreateWebWorkerMLCEngine(worker, id, { initProgressCallback: report, appConfig });
     }
-    loadedId = webllmId;
+    loadedId = id;
     return engine;
   } catch (e) {
     loadedId = null;
@@ -63,45 +91,137 @@ async function loadUnlocked(webllmId: string, onProgress?: (p: DownloadProgress)
   }
 }
 
-/** Downloads the model if needed and loads it on the GPU. Calling again with the same id is free. */
-export function loadModel(webllmId: string, onProgress?: (p: DownloadProgress) => void): Promise<WebWorkerMLCEngine> {
-  return exclusive(() => loadUnlocked(webllmId, onProgress));
+// ------------------------------------------------------------------ both engines
+
+/** The tiers this engine has downloaded. */
+export async function downloadedTiers(): Promise<LocalTier[]> {
+  const b = bridge();
+  if (b) {
+    const r = await b.estado();
+    return r.ok ? r.baixados : [];
+  }
+  if (!weightsBase()) return [];
+  const w = await lib().catch(() => null);
+  if (!w) return [];
+  const out: LocalTier[] = [];
+  for (const m of LOCAL_MODELS) {
+    if (!m.webllm) continue;
+    try {
+      if (await w.hasModelInCache(m.webllm.id, await appConfigFor(m))) out.push(m.tier);
+    } catch {
+      // No cache here: nothing downloaded.
+    }
+  }
+  return out;
 }
 
-/** Takes the model off the GPU and deletes its files from the browser. */
-export function deleteModel(webllmId: string): Promise<void> {
+/**
+ * Downloads the model (and, in the desktop app, llama.cpp) and gets it ready. In the browser this
+ * also loads it on the GPU, which is where WebLLM checks that it fits.
+ */
+export function downloadModel(tier: LocalTier, onProgress?: (p: DownloadProgress) => void): Promise<void> {
+  const m = findLocalModel(tier)!;
+  const b = bridge();
+  if (b) {
+    return exclusive(async () => {
+      if (!weightsBase()) throw needsAddress();
+      const off = b.aoProgresso((p) => {
+        const name = p.etapa === 'llama' ? 'o llama.cpp (o motor)' : m.name;
+        const mb = (n: number) => Math.round(n / 2 ** 20);
+        onProgress?.({ fraction: p.total ? p.feito / p.total : 0, text: `Baixando ${name}: ${mb(p.feito)} de ${mb(p.total)} MB` });
+      });
+      try {
+        const r = await b.baixar(tier, weightsBase());
+        if (!r.ok) throw new ErroIA('servidor', r.erro, { tecnica: true });
+      } finally {
+        off();
+      }
+    });
+  }
+  if (!m.webllm) return Promise.reject(new ErroIA('pedido', `O ${m.name} só roda no app de janela do P.AI 3.`));
   return exclusive(async () => {
-    if (engine && loadedId === webllmId) {
-      await engine.unload().catch(() => undefined);
-      loadedId = null;
-    }
-    await (await lib()).deleteModelAllInfoInCache(webllmId);
+    await loadUnlocked(m, onProgress);
   });
 }
 
-/** Deletes every model this app offers (used by "Apagar todos os dados"). */
+/** Stops a download in the desktop app (the browser one cannot be stopped halfway). */
+export function cancelDownload(): void {
+  void bridge()?.cancelar();
+}
+
+/** Takes the model off the GPU and deletes its files. */
+export function deleteModel(tier: LocalTier): Promise<void> {
+  const m = findLocalModel(tier)!;
+  const b = bridge();
+  return exclusive(async () => {
+    if (b) {
+      await b.apagar(tier);
+      return;
+    }
+    if (!m.webllm) return;
+    if (engine && loadedId === m.webllm.id) {
+      await engine.unload().catch(() => undefined);
+      loadedId = null;
+    }
+    await (await lib()).deleteModelAllInfoInCache(m.webllm.id, await appConfigFor(m));
+  });
+}
+
+/** The models from before 7.7.0 (Llama, Gemma, Qwen) still in this browser. */
+export async function oldModelsHere(): Promise<string[]> {
+  const w = await lib().catch(() => null);
+  if (!w) return [];
+  const out: string[] = [];
+  for (const id of OLD_WEBLLM_IDS) if (await w.hasModelInCache(id).catch(() => false)) out.push(id);
+  return out;
+}
+
+/** Deletes those old models (the person asked, on the settings screen). Only WebLLM's own entries. */
+export function deleteOldModels(): Promise<void> {
+  return exclusive(async () => {
+    const w = await lib();
+    if (engine && loadedId && OLD_WEBLLM_IDS.includes(loadedId)) {
+      await engine.unload().catch(() => undefined);
+      loadedId = null;
+    }
+    for (const id of OLD_WEBLLM_IDS) {
+      if (await w.hasModelInCache(id).catch(() => false)) await w.deleteModelAllInfoInCache(id).catch(() => undefined);
+    }
+  });
+}
+
+/** Deletes every model this app ever offered, and llama.cpp (used by "Apagar todos os dados"). */
 export function deleteAllModels(): Promise<void> {
   return exclusive(async () => {
     if (engine) {
       await engine.unload().catch(() => undefined);
       loadedId = null;
     }
+    await bridge()?.apagarTudo().catch(() => undefined);
     const w = await lib();
-    for (const id of allLocalIds()) {
+    for (const id of OLD_WEBLLM_IDS) {
       if (await w.hasModelInCache(id).catch(() => false)) await w.deleteModelAllInfoInCache(id).catch(() => undefined);
+    }
+    for (const m of LOCAL_MODELS) {
+      if (!m.webllm || !weightsBase()) continue;
+      const cfg = await appConfigFor(m).catch(() => null);
+      if (cfg && (await w.hasModelInCache(m.webllm.id, cfg).catch(() => false))) await w.deleteModelAllInfoInCache(m.webllm.id, cfg).catch(() => undefined);
     }
   });
 }
 
-/** WebGPU running out of memory, or the GPU being reset, read as "pick a smaller model". */
+/** WebGPU running out of memory, or the GPU being reset, read as "pick the smaller one". */
 function localError(e: unknown): ErroIA {
   if (e instanceof ErroIA) return e;
   const text = e instanceof Error ? e.message : String(e);
   if (/device (was )?lost|out of memory|OOM|allocation|createBuffer/i.test(text)) {
-    return new ErroIA('pedido', 'A IA do aparelho não coube na memória da placa de vídeo. Escolha um modelo menor nas Configurações.');
+    return new ErroIA('pedido', 'A IA do aparelho não coube na memória da placa de vídeo. Feche outros programas ou use o franco celular.');
   }
   if (/webgpu|navigator\.gpu|adapter/i.test(text)) {
     return new ErroIA('pedido', 'Este navegador não consegue rodar a IA no aparelho (falta WebGPU). Use o Chrome ou o Edge atualizados, ou uma chave de API.');
+  }
+  if (/Failed to fetch|NetworkError|404|403/i.test(text)) {
+    return new ErroIA('servidor', 'Não consegui baixar o franco desse endereço. Confira o endereço dos pesos nas Configurações.', { tecnica: true });
   }
   return new ErroIA('servidor', `A IA do aparelho falhou: ${text}`, { tecnica: true });
 }
@@ -167,64 +287,130 @@ export interface LocalRequest {
 }
 
 const cancelled = () => new ErroIA('cancelado', 'Cancelado.');
+const notDownloaded = () => new ErroIA('sem-chave', 'A IA do aparelho ainda não foi baixada. Baixe nas Configurações.');
 
-/** One answer from the local model, streamed like the other houses. */
+/** Same sampling as the franco app (Google's recommendation for Gemma 4). */
+const SAMPLING = { temperature: 1.0, top_p: 0.95 };
+
+interface Collected {
+  text: string;
+  reason: string;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+/** One answer from llama-server (desktop app), read from its OpenAI-style stream. */
+async function viaLlama(b: FrancoBridge, tier: LocalTier, messages: ChatCompletionMessageParam[], maxTokens: number, p: LocalRequest): Promise<Collected> {
+  const st = await b.estado();
+  if (!st.ok || !st.baixados.includes(tier)) throw notDownloaded();
+  if (p.signal?.aborted) throw cancelled();
+  const s = await b.iniciar(tier);
+  if (!s.ok) throw new ErroIA('servidor', `A IA do aparelho não abriu: ${s.erro}`, { tecnica: true });
+  if (p.signal?.aborted) throw cancelled();
+  const res = await fetch(`http://127.0.0.1:${s.porta}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.chave}` },
+    body: JSON.stringify({ messages, stream: true, stream_options: { include_usage: true }, max_tokens: maxTokens, top_k: 64, ...SAMPLING }),
+    signal: p.signal,
+  });
+  if (!res.ok || !res.body) throw new ErroIA('servidor', `A IA do aparelho respondeu ${res.status}.`, { tecnica: true });
+  const out: Collected = { text: '', reason: 'stop' };
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let nl: number;
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') continue;
+      let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; usage?: Collected['usage'] };
+      try {
+        chunk = JSON.parse(data);
+      } catch {
+        continue;
+      }
+      const c = chunk.choices?.[0];
+      if (c?.finish_reason) out.reason = c.finish_reason;
+      if (chunk.usage) out.usage = chunk.usage;
+      const delta = c?.delta?.content ?? '';
+      if (!delta) continue;
+      out.text += delta;
+      p.onTexto?.(visible(out.text));
+    }
+  }
+  return out;
+}
+
+/** One answer from WebLLM (browser and phone). */
+async function viaWebllm(m: LocalModel, messages: ChatCompletionMessageParam[], maxTokens: number, p: LocalRequest): Promise<Collected> {
+  if (!m.webllm) throw new ErroIA('pedido', `O ${m.name} só roda no app de janela do P.AI 3. Aqui, use o franco celular.`);
+  if (loadedId !== m.webllm.id && !(await downloadedTiers()).includes(m.tier)) throw notDownloaded();
+  if (p.signal?.aborted) throw cancelled();
+  const e = await loadUnlocked(m);
+  if (p.signal?.aborted) throw cancelled();
+  // From here on this request is the one running, so the engine-wide interrupt stops only it.
+  const stop = () => e.interruptGenerate();
+  p.signal?.addEventListener('abort', stop, { once: true });
+  const out: Collected = { text: '', reason: 'stop' };
+  try {
+    const stream = await e.chat.completions.create({
+      messages,
+      stream: true,
+      stream_options: { include_usage: true },
+      max_tokens: maxTokens,
+      ...SAMPLING,
+    });
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content ?? '';
+      if (chunk.choices[0]?.finish_reason) out.reason = chunk.choices[0].finish_reason;
+      if (chunk.usage) out.usage = chunk.usage;
+      if (!delta) continue;
+      out.text += delta;
+      p.onTexto?.(visible(out.text));
+    }
+  } finally {
+    p.signal?.removeEventListener('abort', stop);
+  }
+  return out;
+}
+
+/** One answer from the franco, streamed like the other houses. Thinking is always off. */
 export async function chamarLocal(p: LocalRequest): Promise<RespostaIA> {
-  const webllmId = p.modelo.slice(LOCAL_PREFIX.length);
-  const model = findLocalModel(webllmId);
-  if (!model) throw new ErroIA('sem-chave', 'Esse modelo do aparelho não existe mais. Escolha outro nas Configurações.');
+  const model = findLocalModel(p.modelo);
+  if (!model) throw new ErroIA('sem-chave', 'Esse modelo do aparelho não existe mais. Baixe o franco nas Configurações.');
   const maxTokens = localMaxTokens(p.maxTokens, model.contextWindow);
   const messages = localMessages(p.mensagens, model.contextWindow, maxTokens);
-  if (loadedId !== webllmId && !(await isDownloaded(webllmId))) {
-    throw new ErroIA('sem-chave', 'A IA do aparelho ainda não foi baixada. Baixe nas Configurações.');
-  }
+  const b = bridge();
   return exclusive(async () => {
-    // Cancelled while waiting in line or while the model loaded: the engine is never touched.
+    // Cancelled while waiting in line: the engine is never touched.
     if (p.signal?.aborted) throw cancelled();
-    const e = await loadUnlocked(webllmId);
-    if (p.signal?.aborted) throw cancelled();
-    // From here on this request is the one running, so the engine-wide interrupt stops only it.
-    const stop = () => e.interruptGenerate();
-    p.signal?.addEventListener('abort', stop, { once: true });
-    let text = '';
-    let reason = 'stop';
-    let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
+    let r: Collected;
     try {
-      const stream = await e.chat.completions.create({
-        messages,
-        stream: true,
-        stream_options: { include_usage: true },
-        max_tokens: maxTokens,
-        temperature: 0.8,
-        ...(model.thinkingOff ? { extra_body: { enable_thinking: false } } : {}),
-      });
-      for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta?.content ?? '';
-        if (chunk.choices[0]?.finish_reason) reason = chunk.choices[0].finish_reason;
-        if (chunk.usage) usage = chunk.usage;
-        if (!delta) continue;
-        text += delta;
-        p.onTexto?.(visible(text));
-      }
+      r = b ? await viaLlama(b, model.tier, messages, maxTokens, p) : await viaWebllm(model, messages, maxTokens, p);
     } catch (err) {
       if (p.signal?.aborted) throw cancelled();
       throw localError(err);
-    } finally {
-      p.signal?.removeEventListener('abort', stop);
     }
     // An interrupted answer ends like a normal one: it is a cancel, never a success.
     if (p.signal?.aborted) throw cancelled();
-    const out = visible(text);
+    const out = visible(r.text);
     if (!out.trim()) throw new ErroIA('vazio', 'A IA do aparelho respondeu sem texto.', { tecnica: true });
     return {
       texto: out,
-      motivo: reason === 'length' ? 'max_tokens' : 'end_turn',
-      uso: usage ? { entrada: usage.prompt_tokens ?? 0, saida: usage.completion_tokens ?? 0 } : null,
+      motivo: r.reason === 'length' ? 'max_tokens' : 'end_turn',
+      uso: r.usage ? { entrada: r.usage.prompt_tokens ?? 0, saida: r.usage.completion_tokens ?? 0 } : null,
     };
   });
 }
 
-/** Thinking models may still open a <think> block; the person never sees it. */
+/** A thinking block, if one ever comes through, never reaches the screen. */
 function visible(text: string): string {
-  return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/^\s+/, '');
+  return text
+    .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
+    .replace(/<\|channel>thought[\s\S]*?(<channel\|>|$)/g, '')
+    .replace(/^\s+/, '');
 }

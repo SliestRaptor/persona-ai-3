@@ -2,43 +2,52 @@ import { describe, expect, it } from 'vitest';
 import { acharModelo, ladoDe, nomeDoLado } from '../modelos';
 import { reservaEfetiva } from '../cliente';
 import { localMaxTokens, localMessages, squeeze } from './engine';
-import { bigNeedsCheck, findLocalModel, LOCAL_MODELS, recommendTier, tierFits, webllmId, type Hardware } from './models';
+import { cleanBase, findLocalModel, ggufUrl, localIdOf, LOCAL_MODELS, modelsFor, OLD_WEBLLM_IDS, recommendTier, webllmBlocker, webllmModelUrl, type Hardware } from './models';
 
 const hw = (over: Partial<Hardware>): Hardware => ({ webgpu: true, f16: true, maxBufferMb: 2048, mobile: false, memoryGb: 8, vendor: '', architecture: '', ...over });
 
-describe('IA no aparelho: qual modelo cabe (6.0.0)', () => {
-  it('escolhe a faixa pelo aparelho', () => {
-    expect(recommendTier(hw({ webgpu: false }))).toBeNull();
-    // No browser tells the video memory: a dedicated card gets the middle tier, and the big one says "8 GB or more".
-    expect(recommendTier(hw({ vendor: 'nvidia' }))).toBe('media');
-    expect(bigNeedsCheck(hw({ vendor: 'nvidia' }))).toBe(true);
-    expect(bigNeedsCheck(hw({ vendor: 'intel', architecture: 'gen-12lp' }))).toBe(false);
-    expect(recommendTier(hw({ vendor: 'intel', architecture: 'xe-2hpg' }))).toBe('media');
-    expect(recommendTier(hw({ vendor: 'apple' }))).toBe('media');
-    expect(recommendTier(hw({ vendor: 'intel', architecture: 'gen-12lp' }))).toBe('pequena');
-    expect(recommendTier(hw({ vendor: 'intel', architecture: 'xe-hpg' }))).toBe('media');
-    expect(recommendTier(hw({ mobile: true, memoryGb: 4, vendor: 'qualcomm' }))).toBe('leve');
-    expect(recommendTier(hw({ mobile: true, memoryGb: 8, vendor: 'arm' }))).toBe('pequena');
-    expect(recommendTier(hw({ vendor: 'nvidia', maxBufferMb: 512 }))).toBe('leve');
-    expect(recommendTier(hw({ vendor: 'nvidia', memoryGb: 4 }))).toBe('pequena');
+describe('IA no aparelho: o franco (7.7.0)', () => {
+  it('só dois modelos, e no navegador só o franco celular', () => {
+    expect(LOCAL_MODELS.map((m) => m.tier)).toEqual(['pc', 'celular']);
+    expect(modelsFor('llama').map((m) => m.tier)).toEqual(['pc', 'celular']);
+    expect(modelsFor('webllm').map((m) => m.tier)).toEqual(['celular']);
+    // The four stock models from before are not offered anymore, only listed to be deleted.
+    expect(OLD_WEBLLM_IDS).toContain('Qwen3-8B-q4f16_1-MLC');
+    expect(findLocalModel('local:Qwen3-8B-q4f16_1-MLC')).toBeUndefined();
+    expect(findLocalModel(localIdOf('pc'))?.name).toBe('franco PC');
   });
 
-  it('sem precisão curta, usa a versão f32 do modelo', () => {
-    const m = LOCAL_MODELS.find((x) => x.tier === 'grande')!;
-    expect(webllmId(m, { f16: true })).toBe('Qwen3-8B-q4f16_1-MLC');
-    expect(webllmId(m, { f16: false })).toBe('Qwen3-8B-q4f32_1-MLC');
-    expect(findLocalModel('local:Qwen3-8B-q4f32_1-MLC')?.name).toBe('Qwen3 8B');
-    expect(tierFits('media', 'grande')).toBe(true);
-    expect(tierFits('grande', 'pequena')).toBe(false);
+  it('a faixa recomendada sai do aparelho', () => {
+    // App de janela (llama.cpp): placa dedicada leva o PC; o resto, o celular.
+    expect(recommendTier(hw({ vendor: 'nvidia' }), 'llama')).toBe('pc');
+    expect(recommendTier(hw({ vendor: 'intel', architecture: 'xe-2hpg' }), 'llama')).toBe('pc');
+    expect(recommendTier(hw({ vendor: 'intel', architecture: 'gen-12lp' }), 'llama')).toBe('celular');
+    expect(recommendTier(hw({ webgpu: false }), 'llama')).toBe('celular');
+    // Navegador e celular (WebLLM): o franco celular, quando o aparelho aguenta.
+    expect(recommendTier(hw({ vendor: 'nvidia' }), 'webllm')).toBe('celular');
+    expect(recommendTier(hw({ mobile: true, vendor: 'apple' }), 'webllm')).toBe('celular');
+    expect(recommendTier(hw({ webgpu: false }), 'webllm')).toBeNull();
+    expect(recommendTier(hw({ f16: false }), 'webllm')).toBeNull();
+    expect(webllmBlocker(hw({ mobile: true, memoryGb: 2 }))).toMatch(/pouca memória/);
+  });
+
+  it('o endereço dos pesos é configurável e vira os endereços dos arquivos', () => {
+    expect(cleanBase('')).toBe('');
+    expect(cleanBase('nada')).toBe('');
+    expect(cleanBase(' http://127.0.0.1:8793/ ')).toBe('http://127.0.0.1:8793');
+    const cel = findLocalModel('celular')!;
+    expect(webllmModelUrl('http://127.0.0.1:8793/', cel)).toBe('http://127.0.0.1:8793/franco-celular-q4f16_1-MLC');
+    expect(ggufUrl('https://huggingface.co/x/franco/resolve/main', findLocalModel('pc')!)).toBe('https://huggingface.co/x/franco/resolve/main/franco-pc-Q5_K_M.gguf');
+    for (const m of LOCAL_MODELS) expect(m.gguf.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('o modelo do aparelho é uma "casa" própria, sem chave e sem preço', () => {
-    expect(ladoDe('local:Llama-3.2-1B-Instruct-q4f16_1-MLC')).toBe('local');
+    expect(ladoDe('local:celular')).toBe('local');
     expect(nomeDoLado('local')).toBe('IA do aparelho');
-    expect(acharModelo('local:Llama-3.2-1B-Instruct-q4f16_1-MLC')?.entrada).toBe(0);
+    expect(acharModelo('local:pc')?.entrada).toBe(0);
     // With an OpenAI key, a cloud model can still be the reserve of a local one.
-    expect(reservaEfetiva('local:Llama-3.2-1B-Instruct-q4f16_1-MLC', '', { openai: 'sk-x' })).toBe('gpt-6-luna');
-    expect(reservaEfetiva('local:Llama-3.2-1B-Instruct-q4f16_1-MLC', '', {})).toBeNull();
+    expect(reservaEfetiva('local:pc', '', { openai: 'sk-x' })).toBe('gpt-6-luna');
+    expect(reservaEfetiva('local:pc', '', {})).toBeNull();
   });
 });
 

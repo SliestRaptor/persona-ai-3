@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createUpdater } from './updater.mjs';
 import { createStaticServer } from './static-server.mjs';
+import { createFranco } from './franco.mjs';
 import { posicaoDaJanela } from './window-position.mjs';
 
 /**
@@ -229,18 +230,40 @@ ipcMain.handle('atualizacao:apagarToken', async (e) => {
   return { ok: true };
 });
 
+// ----------------------------------------------------------------- IPC (the franco, 7.7.0)
+
+const franco = createFranco({
+  dataDir: app.getPath('userData'),
+  origin: ORIGIN,
+  send: (p) => { if (win && !win.isDestroyed()) win.webContents.send('franco:progresso', p); },
+});
+const tierOf = (t) => (t === 'pc' || t === 'celular' ? t : null);
+const francoCall = (fn) => async (e, ...args) => {
+  if (!fromWindow(e)) return refused;
+  try { return { ok: true, ...(await fn(...args)) }; } catch (x) { return { ok: false, erro: String(x?.message ?? x) }; }
+};
+
+ipcMain.handle('franco:estado', francoCall(() => franco.state()));
+ipcMain.handle('franco:baixar', francoCall((tier, base) => franco.download(tierOf(tier), String(base ?? ''))));
+ipcMain.handle('franco:cancelar', francoCall(() => { franco.cancel(); return {}; }));
+ipcMain.handle('franco:iniciar', francoCall((tier) => franco.start(tierOf(tier))));
+ipcMain.handle('franco:apagar', francoCall((tier) => franco.remove(tierOf(tier))));
+ipcMain.handle('franco:apagarTudo', francoCall(() => { franco.removeAll(); return {}; }));
+
 // ----------------------------------------------------------------- lifecycle
 
 app.on('second-instance', () => {
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 });
 
-app.on('before-quit', () => { if (server) server.close(); });
+app.on('before-quit', () => { franco.stop(); if (server) server.close(); });
+process.on('exit', () => franco.stop());
 app.on('window-all-closed', () => app.quit());
 
 if (!notFirst) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    franco.cleanLeftovers();
     // Tests only: an unhandled error after the confirmed opening must not roll the version back.
     if (process.env.PAI3_TESTE && process.env.PAI3_TESTE_ERRO_TARDE) {
       setTimeout(() => { throw new Error('erro tardio de teste'); }, Number(process.env.PAI3_TESTE_ERRO_TARDE) || 0);

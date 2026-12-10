@@ -26,7 +26,7 @@ export const TUTORIAL: TutorialSection[] = [
       {
         kind: 'passos',
         items: [
-          'Em **Configurações**, escolha a IA: cole a sua chave da **Anthropic** (Claude) ou da **OpenAI**, ou baixe uma **IA que roda no aparelho**, grátis e sem chave.',
+          'Em **Configurações**, em "Quem escreve", escolha a IA: **Sua chave** (cole a chave da **Anthropic** ou da **OpenAI**) ou **No aparelho** (baixe o **franco**, grátis e sem chave).',
           'Em **Você**, conte quem você é: nome, gênero, um pouco da sua vida e o seu jeito. Os personagens usam isso para te conhecer.',
           'Escolha alguém no **Início** ou crie o seu em **Criar personagem**.',
           'Toque no personagem e comece a conversar. Não precisa saber puxar assunto: ele conduz.',
@@ -117,6 +117,7 @@ export const TUTORIAL: TutorialSection[] = [
       { kind: 'p', text: 'Para alguém de anime, jogo, livro ou filme, toque em **Que já existe**, no mesmo lugar: a IA monta a ficha inteira.' },
       { kind: 'p', text: 'A primeira mensagem pode ser escrita pela IA, no tamanho que você quiser e com uma ideia da cena. Ela sempre começa no começo da história.' },
       { kind: 'p', text: 'Em **Opções** ficam a relação, a rivalidade, o tempo da história, as mensagens de celular, a voz do personagem e as fases.' },
+      { kind: 'nota', text: 'Ao criar e ao importar, a ficha passa por uma lista de palavras proibidas: automutilação e instruções de suicídio, discurso de ódio, estupro, zoofilia, necrofilia, pornografia e qualquer coisa sexual junto de menor de idade. Palavrão de sexo sozinho passa; junto de "novinha" ou de uma idade menor de 18, não.' },
     ],
   },
   {
@@ -142,10 +143,11 @@ export const TUTORIAL: TutorialSection[] = [
     icon: '🤖',
     title: 'IA no aparelho',
     blocks: [
-      { kind: 'p', text: 'Em **Configurações**, "Modelo", dá para baixar uma IA que roda no seu aparelho, de graça e sem chave. O app recomenda o tamanho pela sua placa de vídeo.' },
-      { kind: 'p', text: 'Ela é bem mais fraca que Claude e GPT, mas não corta cena entre adultos.' },
-      { kind: 'p', text: 'Ela também pode ajudar a IA principal: como **reserva** (em "Se o modelo falhar"), quando o Claude ou o GPT cai, e no interruptor **IA do aparelho na recusa**, que passa para ela só as partes que a principal recusa ou cortaria. A IA principal nunca recebe esse texto.' },
-      { kind: 'nota', text: 'Com personagem menor de idade nada muda: nada sexual, nunca, com nenhuma IA.' },
+      { kind: 'p', text: 'A IA que roda no aparelho é o **franco**, de graça e sem chave. Em **Configurações**, "Quem escreve", escolha **No aparelho** e baixe um dos dois: o **franco PC**, para computador com placa de vídeo (só no app de janela do P.AI 3), ou o **franco celular**, mais leve, que roda também no navegador e no celular. O app marca o recomendado para o seu aparelho.' },
+      { kind: 'p', text: 'Ele é mais fraco que Claude e GPT, mas não corta cena entre adultos. Serve para ficção: ele erra conta e número, então não use para nada de verdade, como dose de remédio ou dinheiro.' },
+      { kind: 'p', text: 'Trocar entre **Sua chave** e **No aparelho** não mexe em nenhuma conversa: a mesma história continua com a outra IA.' },
+      { kind: 'p', text: 'No modo **Sua chave**, o franco também pode ajudar a IA principal: como **reserva** (em "Se o modelo falhar"), quando o Claude ou o GPT cai, e no interruptor **IA do aparelho na recusa**, que passa para ele só as partes que a principal recusa ou cortaria. A IA principal nunca recebe esse texto.' },
+      { kind: 'nota', text: 'Com personagem menor de idade, ou com você menor de idade no seu perfil, nada sexual, nunca, com nenhuma IA. Com o franco quem confere é o próprio app: cada resposta passa por uma checagem antes de aparecer, e a que tenta ir por esse caminho é escrita de novo ou vira recusa.' },
     ],
   },
   {
