@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.9.3 (11/12/2026)
+
+### Mudou
+- **O franco PC baixado do GitHub agora é o novo**, o da versão 1.4.0 do franco: treinado para roleplay e ficção adulta, fica no papel sem aviso no meio da cena e recusa no papel qualquer coisa sexual com menor de idade. Quem já tinha o franco PC antigo baixado vê o botão de baixar de novo. O franco celular não mudou.
+
+## 7.9.2 (11/12/2026)
+
+### Novo
+- **Usar o franco que já está no PC.** No app de janela, em Configurações, "IA no aparelho", o botão "Escolher a pasta" aponta para a pasta onde você já tem os arquivos do franco (`franco-pc-Q5_K_M.gguf` e `franco-celular-Q5_K_M.gguf`). O app usa os arquivos de lá, sem baixar nem copiar, aceita uma versão mais nova do que a publicada e nunca apaga nada dessa pasta. Na primeira vez falta só o motor (uns 37 MB), num botão no próprio modelo.
+
 ## 7.9.1 (10/12/2026)
 
 ### Mudou

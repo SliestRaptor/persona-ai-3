@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('paiApp', {
     iniciar: (tier) => ipcRenderer.invoke('franco:iniciar', tier),
     apagar: (tier) => ipcRenderer.invoke('franco:apagar', tier),
     apagarTudo: () => ipcRenderer.invoke('franco:apagarTudo'),
+    escolherPasta: () => ipcRenderer.invoke('franco:escolherPasta'),
+    tirarPasta: () => ipcRenderer.invoke('franco:tirarPasta'),
     aoProgresso: (fn) => {
       const listener = (_e, p) => fn(p);
       ipcRenderer.on('franco:progresso', listener);

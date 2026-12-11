@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { acharModelo, ladoDe, nomeDoLado } from '../modelos';
 import { reservaEfetiva } from '../cliente';
 import { localMaxTokens, localMessages, squeeze } from './engine';
-import { cleanBase, FRANCO_RELEASE_BASE, setWeightsBase, weightsBase, findLocalModel, ggufUrl, localIdOf, LOCAL_MODELS, modelsFor, OLD_WEBLLM_IDS, recommendTier, webllmBlocker, webllmModelUrl, type Hardware } from './models';
+import { cleanBase, FRANCO_RELEASE_BASE, FRANCO_RELEASE_ROOT, ggufBase, setWeightsBase, weightsBase, findLocalModel, ggufUrl, localIdOf, LOCAL_MODELS, modelsFor, OLD_WEBLLM_IDS, recommendTier, webllmBlocker, webllmModelUrl, type Hardware } from './models';
 
 const hw = (over: Partial<Hardware>): Hardware => ({ webgpu: true, f16: true, maxBufferMb: 2048, mobile: false, memoryGb: 8, vendor: '', architecture: '', ...over });
 
@@ -119,6 +119,14 @@ describe('de onde vêm os pesos (7.9.1)', () => {
     setWeightsBase(() => ' http://127.0.0.1:8793/ ');
     expect(weightsBase('llama')).toBe('http://127.0.0.1:8793');
     expect(weightsBase('webllm')).toBe('http://127.0.0.1:8793');
+    setWeightsBase(() => '');
+  });
+  it('cada modelo vem da release dele (7.9.3): PC na v1.1.0, celular na v1.0.0', () => {
+    setWeightsBase(() => '');
+    expect(ggufBase('pc')).toBe(`${FRANCO_RELEASE_ROOT}/v1.1.0`);
+    expect(ggufBase('celular')).toBe(`${FRANCO_RELEASE_ROOT}/v1.0.0`);
+    setWeightsBase(() => 'http://127.0.0.1:8793/');
+    expect(ggufBase('pc')).toBe('http://127.0.0.1:8793');
     setWeightsBase(() => '');
   });
 });

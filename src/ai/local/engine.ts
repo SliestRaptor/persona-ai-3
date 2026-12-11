@@ -12,8 +12,8 @@
 
 import type { AppConfig, ChatCompletionMessageParam, InitProgressReport, WebWorkerMLCEngine } from '@mlc-ai/web-llm';
 import { ErroIA, type MensagemIA, type RespostaIA } from '../tipos';
-import { desktopApp, type FrancoBridge } from '../../servicos/desktop';
-import { findLocalModel, LOCAL_MODELS, OLD_WEBLLM_IDS, weightsBase, webllmModelUrl, type LocalEngineKind, type LocalModel, type LocalTier } from './models';
+import { desktopApp, type FrancoBridge, type FrancoState } from '../../servicos/desktop';
+import { findLocalModel, ggufBase, LOCAL_MODELS, OLD_WEBLLM_IDS, weightsBase, webllmModelUrl, type LocalEngineKind, type LocalModel, type LocalTier } from './models';
 
 let engine: WebWorkerMLCEngine | null = null;
 let loadedId: string | null = null;
@@ -131,7 +131,7 @@ export function downloadModel(tier: LocalTier, onProgress?: (p: DownloadProgress
         onProgress?.({ fraction: p.total ? p.feito / p.total : 0, text: `Baixando ${name}: ${mb(p.feito)} de ${mb(p.total)} MB` });
       });
       try {
-        const r = await b.baixar(tier, weightsBase('llama'));
+        const r = await b.baixar(tier, ggufBase(tier));
         if (!r.ok) throw new ErroIA('servidor', r.erro, { tecnica: true });
       } finally {
         off();
@@ -147,6 +147,26 @@ export function downloadModel(tier: LocalTier, onProgress?: (p: DownloadProgress
 /** Stops a download in the desktop app (the browser one cannot be stopped halfway). */
 export function cancelDownload(): void {
   void bridge()?.cancelar();
+}
+
+/** 7.9.2: the desktop app's franco state (null in the browser), for the PC folder part of the panel. */
+export async function desktopFranco(): Promise<FrancoState | null> {
+  const b = bridge();
+  if (!b) return null;
+  const r = await b.estado();
+  return r.ok ? r : null;
+}
+
+/** 7.9.2: picks (system dialog) or clears the PC folder that already has the GGUF files. */
+export function setFrancoFolder(pick: boolean): Promise<FrancoState | null> {
+  const b = bridge();
+  if (!b) return Promise.resolve(null);
+  return exclusive(async () => {
+    // The main process stops a running llama-server itself: the model's file may change.
+    const r = await (pick ? b.escolherPasta() : b.tirarPasta());
+    if (!r.ok) throw new ErroIA('servidor', r.erro, { tecnica: true });
+    return r;
+  });
 }
 
 /** Takes the model off the GPU and deletes its files. */

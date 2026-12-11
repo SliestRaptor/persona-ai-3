@@ -7,6 +7,7 @@
  *   release on GitHub), and is checked against the SHA-256 the app knows: a wrong file never runs.
  *   7.9.1: when the address has no whole file (404), it downloads the raw parts the release has
  *   (`<file>.part1`, `.part2`...; GitHub takes at most 2 GiB per file) and joins them on the way.
+ * - 7.9.2: or a folder on the PC that already has the GGUF files is used where it is (setFolder).
  * - llama-server runs hidden on 127.0.0.1, on a free port, with a key made per launch, so only this
  *   window talks to it. It stops when the app quits; a server left behind by a crash is stopped on the
  *   next start (Node has no job object to tie it to the app's life).
@@ -32,7 +33,7 @@ const LLAMA = {
 
 /** The two models, as the window knows them (src/ai/local/models.ts). */
 const DEFAULT_MODELS = {
-  pc: { file: 'franco-pc-Q5_K_M.gguf', bytes: 5754117152, sha256: '29dfb85974769ba248833ec73538a4fbe9c88cbbec25267bcf2e18e83c8e10be', parts: 3 },
+  pc: { file: 'franco-pc-Q5_K_M.gguf', bytes: 5723996576, sha256: '502302604861f4d6f5efb11ff0512495f19c6afc899974e8b68df24995bdd12b', parts: 3 },
   celular: { file: 'franco-celular-Q5_K_M.gguf', bytes: 3627301312, sha256: '53d9725a751b53aafa7bc5909c9338cbac25283213978e7f3f3f8d45db9b8881', parts: 2 },
 };
 
@@ -45,21 +46,84 @@ export function createFranco({ dataDir, origin, send, models = DEFAULT_MODELS })
   const llamaDir = path.join(root, `llama-${LLAMA.build}`);
   const serverExe = path.join(llamaDir, 'llama-server.exe');
   const modelPath = (tier) => path.join(root, MODELS[tier].file);
+  const folderFile = path.join(root, 'pasta-local.json');
   let server = null; // { child, tier, port, key, ready }
   let downloading = null; // { tier, abort }
 
-  const has = (tier) => {
+  const downloaded = (tier) => {
     try { return fs.statSync(modelPath(tier)).size === MODELS[tier].bytes; } catch { return false; }
   };
+
+  /**
+   * 7.9.2: a folder on the PC that already has the GGUF files (same names as the release). They are
+   * used where they are, never copied, checked or deleted: they are the person's own files, and may
+   * be a newer franco than the release, so only the GGUF signature is checked.
+   */
+  function localFolder() {
+    try {
+      const dir = String(JSON.parse(fs.readFileSync(folderFile, 'utf8')).pasta ?? '');
+      return dir && fs.statSync(dir).isDirectory() ? dir : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function savedFolder() {
+    try { return String(JSON.parse(fs.readFileSync(folderFile, 'utf8')).pasta ?? ''); } catch { return ''; }
+  }
+
+  function isGguf(file) {
+    let fd;
+    try {
+      fd = fs.openSync(file, 'r');
+      const head = Buffer.alloc(4);
+      return fs.readSync(fd, head, 0, 4, 0) === 4 && head.toString('latin1') === 'GGUF';
+    } catch {
+      return false;
+    } finally {
+      if (fd !== undefined) fs.closeSync(fd);
+    }
+  }
+
+  const localPath = (tier) => {
+    const dir = localFolder();
+    if (!dir) return '';
+    const file = path.join(dir, MODELS[tier].file);
+    return isGguf(file) ? file : '';
+  };
+
+  const has = (tier) => !!localPath(tier) || downloaded(tier);
+  /** The file that runs: the PC folder's one wins over a downloaded copy. */
+  const modelFile = (tier) => localPath(tier) || modelPath(tier);
 
   function state() {
     return {
       llama: fs.existsSync(serverExe),
       baixados: Object.keys(MODELS).filter(has),
+      locais: Object.keys(MODELS).filter((t) => !!localPath(t)),
+      pasta: savedFolder(),
       baixando: downloading?.tier ?? null,
       rodando: server?.ready ? server.tier : null,
       memoriaGb: Math.round(os.totalmem() / 2 ** 30),
     };
+  }
+
+  /** Sets (or, with '', clears) the PC folder with the GGUF files. */
+  function setFolder(dir) {
+    const clean = String(dir ?? '').trim();
+    if (clean) {
+      let ok = false;
+      try { ok = fs.statSync(clean).isDirectory(); } catch { ok = false; }
+      if (!ok) throw new Error('Essa pasta não existe.');
+    }
+    stop(); // the running model may change file
+    if (clean) {
+      fs.mkdirSync(root, { recursive: true });
+      fs.writeFileSync(folderFile, JSON.stringify({ pasta: clean }));
+    } else {
+      fs.rmSync(folderFile, { force: true });
+    }
+    return state();
   }
 
   /**
@@ -211,7 +275,7 @@ export function createFranco({ dataDir, origin, send, models = DEFAULT_MODELS })
   /** Starts (or reuses) llama-server with this model; resolves when it answers /health. */
   async function start(tier) {
     if (!has(tier)) throw new Error('Esse franco ainda não foi baixado.');
-    if (!fs.existsSync(serverExe)) throw new Error('Falta o llama.cpp: baixe o franco de novo.');
+    if (!fs.existsSync(serverExe)) throw new Error('Falta o motor do franco (llama.cpp): baixe ele nas Configurações, em "IA no aparelho".');
     if (server?.tier === tier && server.ready) return { porta: server.port, chave: server.key };
     if (server?.tier === tier && server.starting) return server.starting;
     stop();
@@ -219,7 +283,7 @@ export function createFranco({ dataDir, origin, send, models = DEFAULT_MODELS })
     const key = crypto.randomBytes(24).toString('hex');
     const threads = String(Math.max(1, Math.min(8, os.cpus().length - 2)));
     const args = [
-      '-m', modelPath(tier),
+      '-m', modelFile(tier),
       '-c', String(CONTEXT),
       '-np', '1',
       '-t', threads,
@@ -264,6 +328,7 @@ export function createFranco({ dataDir, origin, send, models = DEFAULT_MODELS })
     }
   }
 
+  /** Deletes the downloaded copy only: a file in the PC folder is never touched. */
   function remove(tier) {
     if (!MODELS[tier]) return state();
     if (server?.tier === tier) stop();
@@ -272,7 +337,7 @@ export function createFranco({ dataDir, origin, send, models = DEFAULT_MODELS })
     return state();
   }
 
-  /** "Apagar todos os dados": the models and llama.cpp go away too. */
+  /** "Apagar todos os dados": the downloaded models, llama.cpp and the folder choice (never the folder's files). */
   function removeAll() {
     stop();
     fs.rmSync(root, { recursive: true, force: true });
@@ -285,5 +350,5 @@ export function createFranco({ dataDir, origin, send, models = DEFAULT_MODELS })
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true }, () => undefined);
   }
 
-  return { state, download, cancel, start, stop, remove, removeAll, cleanLeftovers };
+  return { state, setFolder, download, cancel, start, stop, remove, removeAll, cleanLeftovers };
 }

@@ -3,8 +3,10 @@
   // device marked, download with a progress bar, use or delete. In the desktop app the franco runs with
   // llama.cpp (both models); in the browser and on the phone with WebLLM (franco celular only).
   // Also offers to delete the four stock models from before 7.7.0, if they are still in the browser.
+  // 7.9.2: in the desktop app a folder on the PC that already has the GGUF files can be used instead.
   import { onMount } from 'svelte';
-  import { cancelDownload, deleteModel, deleteOldModels, downloadedTiers, downloadModel, engineKind, oldModelsHere, type DownloadProgress } from '../ai/local/engine';
+  import { cancelDownload, deleteModel, deleteOldModels, desktopFranco, downloadedTiers, downloadModel, engineKind, oldModelsHere, setFrancoFolder, type DownloadProgress } from '../ai/local/engine';
+  import type { FrancoState } from '../servicos/desktop';
   import { detectHardware, FRANCO_RELEASE_BASE, LOCAL_MODELS, modelsFor, recommendTier, webllmBlocker, weightsBase, type Hardware, type LocalModel, type LocalTier } from '../ai/local/models';
   import { config, FRANCO_URL_PADRAO, salvarConfig } from '../estado/config.svelte';
   import Icone from './Icone.svelte';
@@ -21,12 +23,17 @@
   let oldIds = $state<string[]>([]);
   let deletingOld = $state(false);
   let urlField = $state(config.francoUrl);
+  let desk = $state<FrancoState | null>(null);
+  let pickingFolder = $state(false);
 
   const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(1).replace('.', ',');
   const sizeOf = (m: LocalModel) => (kind === 'llama' ? m.gguf.bytes : m.webllm!.bytes);
   const noRoom = (m: LocalModel) => kind === 'webllm' && freeGb !== null && sizeOf(m) / 2 ** 30 > freeGb;
   const has = (m: LocalModel) => config.localBaixados.includes(m.tier);
   const inUse = (m: LocalModel) => config.iaModo === 'local' && config.localTier === m.tier;
+  /** It runs from the PC folder: nothing to download or delete, only the engine if it is missing. */
+  const fromPc = (m: LocalModel) => !!desk?.locais.includes(m.tier);
+  const needsEngine = (m: LocalModel) => fromPc(m) && !desk?.llama;
   const blocker = $derived(kind === 'webllm' && hw ? webllmBlocker(hw) : null);
   const address = $derived(weightsBase(kind));
 
@@ -65,6 +72,7 @@
 
   async function refresh() {
     config.localBaixados = await downloadedTiers().catch(() => config.localBaixados);
+    desk = await desktopFranco().catch(() => desk);
     if (config.localTier && !config.localBaixados.includes(config.localTier)) config.localTier = '';
     salvarConfig();
   }
@@ -113,6 +121,29 @@
     }
   }
 
+  async function folder(pick: boolean) {
+    if (working || pickingFolder) return;
+    pickingFolder = true;
+    error = '';
+    try {
+      await setFrancoFolder(pick);
+      await refresh();
+      const first = models.find((m) => desk?.locais.includes(m.tier));
+      if (first && !config.localTier) use(first);
+    } catch (e) {
+      error = e instanceof Error ? e.message : 'Não deu para usar essa pasta.';
+    } finally {
+      pickingFolder = false;
+    }
+  }
+
+  const folderText = $derived.by(() => {
+    if (!desk?.pasta) return '';
+    if (!desk.locais.length) return `Nenhum arquivo do franco nessa pasta. Os nomes precisam ser ${models.map((m) => m.gguf.file).join(' e ')}.`;
+    const names = models.filter((m) => desk!.locais.includes(m.tier)).map((m) => m.name).join(' e ');
+    return `Usando daqui: ${names}.${desk.llama ? '' : ' Falta só o motor (o llama.cpp, uns 37 MB), que vem da página dele no GitHub: o botão está no modelo.'}`;
+  });
+
   async function removeOld() {
     deletingOld = true;
     try {
@@ -145,6 +176,22 @@
     {/if}
   </p>
 
+  {#if kind === 'llama'}
+    <div class="pasta-pc">
+      <p class="rotulo">Arquivos do franco que já estão no PC</p>
+      {#if desk?.pasta}
+        <p class="caminho">{desk.pasta}</p>
+        <p class="ajuda">{folderText}</p>
+      {:else}
+        <p class="ajuda">Se você já tem os arquivos do franco ({models.map((m) => m.gguf.file).join(', ')}), escolha a pasta deles: o app usa os arquivos de lá, sem baixar nem copiar, e nunca apaga nada dela.</p>
+      {/if}
+      <div class="acoes">
+        <button class="botao" type="button" disabled={working !== null || pickingFolder} onclick={() => folder(true)}>{desk?.pasta ? 'Trocar a pasta' : 'Escolher a pasta'}</button>
+        {#if desk?.pasta}<button class="botao" type="button" disabled={working !== null || pickingFolder} onclick={() => folder(false)}>Não usar mais</button>{/if}
+      </div>
+    </div>
+  {/if}
+
   {#if !blocker}
     <ul class="modelos">
       {#each models as m (m.tier)}
@@ -153,6 +200,7 @@
             <strong>{m.name}</strong>
             <span class="faixa">uns {gb(sizeOf(m))} GB</span>
             {#if m.tier === recommended}<span class="selo">Recomendado</span>{/if}
+            {#if fromPc(m)}<span class="selo aviso">Do seu PC</span>{/if}
             {#if !has(m) && noRoom(m)}<span class="selo aviso">Falta espaço</span>{/if}
           </div>
           <p>{m.about}</p>
@@ -166,16 +214,18 @@
             {#if kind === 'llama'}<button class="botao" type="button" onclick={cancelDownload}>Cancelar</button>{/if}
           {:else}
             <div class="acoes">
-              {#if inUse(m)}
+              {#if needsEngine(m)}
+                <button class="botao" type="button" disabled={working !== null} onclick={() => download(m)}><Icone nome="baixar" tamanho={16} /> Baixar o motor (37 MB)</button>
+              {:else if inUse(m)}
                 <span class="em-uso"><Icone nome="check" tamanho={16} /> Em uso</span>
               {:else if has(m) && config.iaModo === 'local'}
                 <button class="botao" type="button" disabled={working !== null} onclick={() => use(m)}>Usar</button>
               {:else if has(m)}
-                <span class="em-uso baixado"><Icone nome="check" tamanho={16} /> Baixado</span>
+                <span class="em-uso baixado"><Icone nome="check" tamanho={16} /> {fromPc(m) ? 'Pronto' : 'Baixado'}</span>
               {:else}
                 <button class="botao" type="button" disabled={working !== null || noRoom(m) || !address} onclick={() => download(m)}><Icone nome="baixar" tamanho={16} /> Baixar</button>
               {/if}
-              {#if has(m)}
+              {#if has(m) && !fromPc(m)}
                 <button class="botao perigo" type="button" disabled={working !== null} onclick={() => remove(m)}><Icone nome="lixeira" tamanho={16} /> Apagar</button>
               {/if}
             </div>
@@ -247,6 +297,21 @@
   .resultado {
     margin: var(--e-2) 0 0;
     font-size: var(--t-pequeno);
+  }
+
+  .pasta-pc {
+    margin-top: var(--e-2);
+  }
+
+  .pasta-pc .rotulo {
+    margin-top: var(--e-2);
+  }
+
+  .caminho {
+    margin: 0;
+    color: var(--texto-1);
+    font-size: var(--t-pequeno);
+    overflow-wrap: anywhere;
   }
 
   .modelos {

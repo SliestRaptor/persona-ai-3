@@ -76,3 +76,52 @@ describe('franco: download do GGUF', () => {
     expect(fs.existsSync(`${file}.part`)).toBe(false);
   });
 });
+
+describe('franco: pasta do PC com os GGUF (7.9.2)', () => {
+  function pcFolder(content) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pai3-pasta-'));
+    if (content) fs.writeFileSync(path.join(dir, spec.file), content);
+    return dir;
+  }
+  // A newer franco: right signature, other size and hash than the release.
+  const newer = Buffer.concat([Buffer.from('GGUF'), crypto.randomBytes(1000)]);
+
+  it('usa o arquivo da pasta sem baixar nem copiar, mesmo com outro tamanho', async () => {
+    served = {};
+    hits.length = 0;
+    const { franco, file } = setup();
+    const dir = pcFolder(newer);
+    const s = franco.setFolder(dir);
+    expect(s.baixados).toEqual(['celular']);
+    expect(s.locais).toEqual(['celular']);
+    expect(s.pasta).toBe(dir);
+    await franco.download('celular', base); // only llama.cpp would be fetched, and it is "already there"
+    expect(hits).toEqual([]);
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('arquivo que não é GGUF é ignorado', () => {
+    const { franco } = setup();
+    const s = franco.setFolder(pcFolder(Buffer.from('nada disso')));
+    expect(s.baixados).toEqual([]);
+    expect(s.locais).toEqual([]);
+  });
+
+  it('apagar o modelo e apagar tudo nunca mexem no arquivo da pasta', () => {
+    const { franco } = setup();
+    const dir = pcFolder(newer);
+    franco.setFolder(dir);
+    franco.remove('celular');
+    expect(fs.readFileSync(path.join(dir, spec.file)).equals(newer)).toBe(true);
+    franco.removeAll();
+    expect(fs.readFileSync(path.join(dir, spec.file)).equals(newer)).toBe(true);
+    expect(franco.state().pasta).toBe('');
+  });
+
+  it('tirar a pasta volta para o baixado; pasta que não existe dá erro', () => {
+    const { franco } = setup();
+    franco.setFolder(pcFolder(newer));
+    expect(franco.setFolder('').locais).toEqual([]);
+    expect(() => franco.setFolder(path.join(os.tmpdir(), 'pai3-nao-existe-xyz'))).toThrow(/não existe/);
+  });
+});

@@ -250,6 +250,13 @@ ipcMain.handle('franco:cancelar', francoCall(() => { franco.cancel(); return {};
 ipcMain.handle('franco:iniciar', francoCall((tier) => franco.start(tierOf(tier))));
 ipcMain.handle('franco:apagar', francoCall((tier) => franco.remove(tierOf(tier))));
 ipcMain.handle('franco:apagarTudo', francoCall(() => { franco.removeAll(); return {}; }));
+// 7.9.2: a folder on the PC with the GGUF files, picked by the person in a system dialog.
+ipcMain.handle('franco:escolherPasta', francoCall(async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Pasta com os arquivos do franco', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return franco.state();
+  return franco.setFolder(r.filePaths[0]);
+}));
+ipcMain.handle('franco:tirarPasta', francoCall(() => franco.setFolder('')));
 
 // ----------------------------------------------------------------- IPC (Stable Diffusion, 7.9.0)
 

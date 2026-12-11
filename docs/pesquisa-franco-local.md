@@ -71,7 +71,7 @@ no WebGPU, então o palpite é **de 5 a 10 tokens/s** no Safari. É palpite, nã
   no navegador. O WebLLM está fixado na 0.2.89 por isso; atualizar pede converter de novo e conferir.
 - **llama.cpp baixado do GitHub:** o app baixa o zip da release b13083 e confere o SHA-256. Se a release sumir, o
   franco do app de janela não instala até trocar a versão no código (`electron/franco.mjs`).
-- **Pesos no GitHub (desde a 7.9.1):** o app de janela baixa os GGUF da release `v1.0.0` de
+- **Pesos no GitHub (desde a 7.9.1):** o app de janela baixa os GGUF das releases (franco PC na `v1.1.0` desde a 7.9.3, franco celular na `v1.0.0`) de
   `SliestRaptor/franco-modelos`. Se a release sumir, ele volta a precisar de endereço. O navegador continua sem
   endereço padrão (ver a seção seguinte).
 - **O franco erra número:** o relatório dele mostra erro de dose e de conta. O app não vende o franco para isso e
@@ -80,7 +80,7 @@ no WebGPU, então o palpite é **de 5 a 10 tokens/s** no Safari. É palpite, nã
 
 ## Publicação dos pesos
 
-**Feito em 10/12/2026 (7.9.1, decisão dele):** os dois GGUF estão na release `v1.0.0` do repositório público
+**Feito em 10/12/2026 (7.9.1, decisão dele; o franco PC novo na `v1.1.0` em 11/12/2026):** os dois GGUF estão nas releases do repositório público
 `SliestRaptor/franco-modelos` (README, `LICENSE` Apache 2.0, `NOTICE` e `SHA256SUMS.txt`). Como a release aceita
 no máximo 2 GiB por arquivo, cada GGUF foi cortado em partes de 1900 MiB (`.part1`, `.part2`...), que juntas dão o
 arquivo original byte a byte; o app de janela baixa as partes em sequência num arquivo só e confere o tamanho e o

@@ -19,7 +19,17 @@ export type CheckResult =
   | { ok: false; erro: string; precisaToken?: boolean };
 
 /** 7.7.0: the franco with llama.cpp (electron/franco.mjs). Every answer carries ok: false and the reason on a failure. */
-export type FrancoState = { llama: boolean; baixados: ('pc' | 'celular')[]; baixando: 'pc' | 'celular' | null; rodando: 'pc' | 'celular' | null; memoriaGb: number };
+export type FrancoState = {
+  llama: boolean;
+  /** Ready to run: downloaded, or in the PC folder. */
+  baixados: ('pc' | 'celular')[];
+  /** 7.9.2: the ones that come from the PC folder (`pasta`, '' when none was picked). */
+  locais: ('pc' | 'celular')[];
+  pasta: string;
+  baixando: 'pc' | 'celular' | null;
+  rodando: 'pc' | 'celular' | null;
+  memoriaGb: number;
+};
 type Fail = { ok: false; erro: string };
 export type FrancoBridge = {
   estado(): Promise<({ ok: true } & FrancoState) | Fail>;
@@ -28,6 +38,8 @@ export type FrancoBridge = {
   iniciar(tier: 'pc' | 'celular'): Promise<{ ok: true; porta: number; chave: string } | Fail>;
   apagar(tier: 'pc' | 'celular'): Promise<({ ok: true } & FrancoState) | Fail>;
   apagarTudo(): Promise<{ ok: true } | Fail>;
+  escolherPasta(): Promise<({ ok: true } & FrancoState) | Fail>;
+  tirarPasta(): Promise<({ ok: true } & FrancoState) | Fail>;
   aoProgresso(fn: (p: { etapa: 'llama' | 'modelo'; feito: number; total: number }) => void): () => void;
 };
 

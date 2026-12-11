@@ -1273,3 +1273,33 @@ Decisão dele em 10/12/2026: os GGUF do franco ficam públicos no repositório *
 
 **Testes:** `tests/franco.test.mjs` (inteiro, partes depois do 404, parte trocada barrada pelo SHA-256, parte que falta)
 e `src/ai/local/local.test.ts` (endereço padrão só no app de janela).
+
+### Uma release por modelo (7.9.3)
+
+Decisão dele em 11/12/2026: o franco PC da 1.4.0 do franco (a LoRA de roleplay, sext-pc3) foi publicado na release
+**`v1.1.0`** de `SliestRaptor/franco-modelos` (3 partes, SHA-256 `5023026048...bdd12b`, 5.723.996.576 bytes). O franco
+celular não mudou e ficou só na `v1.0.0`, para não subir 3,6 GB iguais de novo. Por isso cada modelo diz a sua release
+(`gguf.release` em `LOCAL_MODELS`) e o app de janela baixa de `FRANCO_RELEASE_ROOT/<release>` (`ggufBase(tier)` em
+`models.ts`, usado no `downloadModel`). O endereço da pessoa continua valendo para os dois. O franco PC antigo tem outro
+tamanho, então `has` dá falso e o painel oferece baixar de novo; o arquivo antigo é substituído no fim do download.
+Trocar um modelo de novo: release nova com ele, e o `release`, o `bytes` e o `sha256` dele em `models.ts` e no
+`DEFAULT_MODELS` de `electron/franco.mjs`.
+
+### Pasta do PC com os GGUF (7.9.2)
+
+Para quem já tem os arquivos (o autor, com o projeto do franco no mesmo PC). Só no app de janela.
+
+- **Onde fica a escolha:** `pasta-local.json` dentro da pasta `franco` dos dados do app (`%APPDATA%\P.AI 3\franco`),
+  gravado pelo processo principal (`setFolder` em `electron/franco.mjs`, IPC `franco:escolherPasta` com o diálogo do
+  sistema e `franco:tirarPasta`). Não fica no `localStorage`.
+- **O que conta como arquivo:** o mesmo nome da release (`franco-pc-Q5_K_M.gguf`, `franco-celular-Q5_K_M.gguf`) e os
+  quatro primeiros bytes `GGUF`. Tamanho e SHA-256 **não** são conferidos de propósito: o arquivo é da pessoa e pode
+  ser um franco mais novo que o publicado (o franco 1.4.0 trocou o GGUF do PC em 11/12/2026).
+- **Quem vale:** o arquivo da pasta vence uma cópia baixada (`modelFile`). `state()` devolve `locais` e `pasta`; o
+  painel (`LocalAiPanel.svelte`) mostra "Do seu PC", tira o "Apagar" desses e, sem o llama.cpp, mostra "Baixar o
+  motor", que é o `download` normal (baixa o llama.cpp e pula o modelo, porque `has` já dá verdadeiro).
+- **Nunca apaga a pasta:** `remove` apaga só a cópia baixada; `removeAll` ("Apagar todos os dados") apaga a pasta
+  `franco` dos dados, com a escolha junto, e nunca os arquivos da pasta escolhida. Trocar ou tirar a pasta para o
+  llama-server que estiver rodando.
+- **Testes:** `tests/franco.test.mjs`, bloco "pasta do PC" (usa sem baixar nem copiar, ignora o que não é GGUF, apagar
+  não mexe na pasta, tirar a pasta e pasta que não existe).
