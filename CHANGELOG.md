@@ -1,5 +1,62 @@
 # Changelog
 
+## 8.2.1 (12/12/2026)
+
+### Novo
+- **20 cenas prontas na aba Cenas**, cada uma com capa e com personagens do catálogo sugeridos para as vagas: Depois que o café fecha, Elevador parado, O namoro de mentira, A luz do farol, O cofre do baile, Cheguei cedo demais, A carta antiga, Tempestade na estalagem, Duelo ao amanhecer, Primeira noite na república, Baile de máscaras, Naufrágio em Kerys (partes 1 e 2), Prazo às seis da manhã, O presente, Verdade ou desafio, Apagão no calor, Interrogatório, A coisa debaixo da ponte e Véspera da coroação.
+- Cena pronta não se edita, mas dá para duplicar e mudar a cópia. Se você apagar uma, ela não volta.
+
+### Corrigido
+- Numa cena ou num grupo, sem nome na sua persona, o texto da situação dizia "Você" com letra maiúscula no meio da frase. Agora fica "você".
+
+## 8.2.0 (12/12/2026)
+
+### Mudou
+- **Todo chat em grupo caminha para um harém ao seu redor.** Cada personagem se sente atraído por você, do jeito da própria ficha: quem é tímido se entrega aos poucos, quem é orgulhoso provoca e finge que não liga, quem é atirado vai direto. Os outros viram rivais, com ciúme, disputa e alianças, até a disputa virar aceitação de dividir você. Quem escolhe é você, e personagem que é da sua família fica de fora.
+- Se alguém do grupo for menor de idade (um personagem ou você), o harém não acontece e a cena continua sem nada sexual ou sensual, para todo mundo.
+- As cenas não mudam: elas seguem o próprio roteiro.
+
+## 8.1.0 (12/12/2026)
+
+### Novo
+- **Cenas.** Uma aba nova, **Cenas**, com roteiros que você joga com quem quiser: escolha os personagens, a IA conduz o que acontece e cada um continua sendo quem é. No Início, o botão de claquete no topo (no computador, na barra do lado).
+- **Criar cena:** título, descrição, o que acontece e até onde vai (livre, romance ou sensual). No texto, {user} é você, {char} são os escolhidos e {char1}, {char2}... são vagas. Qualquer outra palavra entre chaves, como {lugar}, vira um campo para preencher ao começar.
+- Vaga sem ninguém vira alguém **inventado pela IA**, com nome e jeito que combinam com a cena, que fala pela voz do narrador.
+- Papel de cada vaga, regras da cena, hora, clima e lugar, gêneros e tags.
+- **Etapas e fim:** a cena pode andar em etapas, com o progresso discreto no topo. Quando o fim acontece, o narrador fecha com um desfecho e a cena fica concluída.
+- **Sequência:** uma cena pode ter continuação, que começa onde a anterior terminou, com o mesmo elenco e o que aconteceu.
+- **Capa:** sua ou feita pela IA de imagem. Ela vira o fundo da conversa, borrada e escurecida o bastante para o texto continuar legível.
+- **Gerar cena com IA:** escreva a ideia numa linha e a IA preenche tudo para você revisar antes de salvar.
+- Busca por texto e tag, favoritas, duplicar, exportar e importar uma ou várias cenas (na versão do GitHub). Cada vez que você joga fica guardada na cena, para continuar depois.
+- O que acontece numa cena fica só nela: não vai para as conversas a sós nem para os grupos.
+- Conquistas e missões do dia de cena.
+- Cenas entram no backup e no "Apagar todos os dados".
+- Seção nova no Tutorial.
+
+### Travas
+- Cena de romance não se joga com quem tem menos de 14 anos, e cena sensual só entre adultos, você incluído. O app avisa o motivo no cartão de quem não pode entrar. Quem a IA inventa para cena de romance ou sensual é sempre adulto.
+- Durante a cena, se alguém for menor de idade, nada sexual ou sensual acontece, para ninguém.
+
+## 8.0.0 (12/12/2026)
+
+### Novo
+- **Chat em grupo.** Junte de 2 a 6 personagens numa cena só: no Início, toque no **+** e em **Criar grupo**. Você escolhe quem entra, escreve a situação (com você e os nomes no texto), e pode dizer onde, quando, o seu papel e como cada par se dá (ou pedir uma sugestão pelas fichas). Eles reagem à sua chegada sozinhos.
+- Em cada fala respondem de 1 a 3 personagens, escolhidos pela cena, sem ninguém dominar. Digite **@** para chamar alguém, que responde com certeza.
+- **Cochichar:** na lista do @, fale só com uma pessoa. Os outros só percebem que você cochichou.
+- **Quem está na cena:** as fotos embaixo do topo mostram quem está ali. Personagens saem e chegam sozinhos, e você pode tirar ou trazer alguém. Quem está fora não fala e não fica sabendo do que foi dito.
+- **Narrador** opcional, que descreve a cena sem nunca dizer o que você faz ou sente.
+- **Assistir:** eles conversam entre si por algumas falas (5 por padrão, até 20), e você para ou entra quando quiser. Com a sua chave, o app diz antes quanto deve gastar.
+- Cada um sente alguma coisa por você, e isso muda com o que acontece: aparece em palavras, nunca em número.
+- **Memória do grupo:** cada personagem lembra do que viu naquele grupo, e isso fica só ali. O grupo não mexe na conversa a sós com cada um, e ela não entra no grupo.
+- **Ligação em grupo:** um fala por vez, e dizer o nome de alguém chama essa pessoa.
+- Conquistas e missões do dia de grupo.
+- Grupos entram no backup, no "Apagar todos os dados" e nas conversas recentes, e dá para exportar e importar um grupo com os personagens dele (na versão do GitHub).
+- Se alguém da cena for menor de idade (um personagem ou você), a cena inteira fica sem nada sexual ou sensual, para todo mundo.
+
+### Mudou
+- O **+** do Início abre um menu com "Criar personagem" e "Criar grupo".
+- Apagar um personagem que está num grupo avisa antes; o grupo que ficar com menos de dois vira só para ler.
+
 ## 7.9.3 (11/12/2026)
 
 ### Mudou

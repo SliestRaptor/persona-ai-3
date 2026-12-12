@@ -17,9 +17,19 @@ export type Rota =
   | { tela: 'conquistas' }
   | { tela: 'termos' }
   | { tela: 'privacidade' }
-  | { tela: 'tutorial' };
+  | { tela: 'tutorial' }
+  // 8.0.0: group chats.
+  | { tela: 'grupo'; groupId: number }
+  | { tela: 'novogrupo' }
+  | { tela: 'editargrupo'; groupId: number }
+  // 8.1.0: scenes (the library, one scene with its plays, the editor and the start screen).
+  | { tela: 'cenas' }
+  | { tela: 'cena'; sceneId: number }
+  | { tela: 'novacena' }
+  | { tela: 'editarcena'; sceneId: number }
+  | { tela: 'jogarcena'; sceneId: number; after?: number };
 
-const SIMPLES = ['config', 'novo', 'voce', 'bemvindo', 'loja', 'conquistas', 'termos', 'privacidade', 'tutorial'] as const;
+const SIMPLES = ['config', 'novo', 'voce', 'bemvindo', 'loja', 'conquistas', 'termos', 'privacidade', 'tutorial', 'novogrupo', 'cenas', 'novacena'] as const;
 
 export function lerRota(hash: string): Rota {
   // A query after the route (#/loja?pagamento=approved, from the payment page) is not part of it.
@@ -31,6 +41,14 @@ export function lerRota(hash: string): Rota {
   const simples = SIMPLES.find((s) => s === tela);
   if (simples) return { tela: simples };
   if (tela === 'editar' && numero !== null) return { tela: 'editar', personagemId: numero };
+  if (tela === 'grupo' && numero !== null) return { tela: 'grupo', groupId: numero };
+  if (tela === 'editargrupo' && numero !== null) return { tela: 'editargrupo', groupId: numero };
+  if (tela === 'cena' && numero !== null) return { tela: 'cena', sceneId: numero };
+  if (tela === 'editarcena' && numero !== null) return { tela: 'editarcena', sceneId: numero };
+  if (tela === 'jogarcena' && numero !== null) {
+    const after = partes[2] !== undefined && /^\d+$/.test(partes[2]) ? Number(partes[2]) : undefined;
+    return after != null ? { tela: 'jogarcena', sceneId: numero, after } : { tela: 'jogarcena', sceneId: numero };
+  }
   return { tela: 'lista' };
 }
 
@@ -49,7 +67,20 @@ export function paraHash(r: Rota): string {
     case 'termos':
     case 'privacidade':
     case 'tutorial':
+    case 'novogrupo':
+    case 'cenas':
+    case 'novacena':
       return `#/${r.tela}`;
+    case 'cena':
+      return `#/cena/${r.sceneId}`;
+    case 'editarcena':
+      return `#/editarcena/${r.sceneId}`;
+    case 'jogarcena':
+      return r.after != null ? `#/jogarcena/${r.sceneId}/${r.after}` : `#/jogarcena/${r.sceneId}`;
+    case 'grupo':
+      return `#/grupo/${r.groupId}`;
+    case 'editargrupo':
+      return `#/editargrupo/${r.groupId}`;
     case 'editar':
       return `#/editar/${r.personagemId}`;
     default:

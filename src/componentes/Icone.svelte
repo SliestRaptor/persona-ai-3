@@ -1,5 +1,5 @@
 <script lang="ts">
-  type Nome = 'voltar' | 'ajustes' | 'caderno' | 'enviar' | 'parar' | 'sol' | 'lua' | 'x' | 'mais' | 'olho' | 'olho-fechado' | 'lixeira' | 'tentar' | 'magia' | 'camera' | 'baixar' | 'subir' | 'check' | 'lapis' | 'direita' | 'home' | 'person' | 'restart' | 'dado' | 'lupa' | 'ramo' | 'pontos' | 'diamante' | 'conta' | 'trofeu' | 'coroa' | 'sacola' | 'sair' | 'falar' | 'telefone' | 'desligar' | 'microfone' | 'microfone-mudo' | 'teclado' | 'livro';
+  type Nome = 'voltar' | 'ajustes' | 'caderno' | 'enviar' | 'parar' | 'sol' | 'lua' | 'x' | 'mais' | 'olho' | 'olho-fechado' | 'lixeira' | 'tentar' | 'magia' | 'camera' | 'baixar' | 'subir' | 'check' | 'lapis' | 'direita' | 'home' | 'person' | 'restart' | 'dado' | 'lupa' | 'ramo' | 'pontos' | 'diamante' | 'conta' | 'trofeu' | 'coroa' | 'sacola' | 'sair' | 'falar' | 'telefone' | 'desligar' | 'microfone' | 'microfone-mudo' | 'teclado' | 'livro' | 'grupo' | 'assistir' | 'cochicho' | 'cena' | 'estrela' | 'copiar';
   let { nome, tamanho = 20 }: { nome: Nome; tamanho?: number } = $props();
 </script>
 
@@ -57,6 +57,24 @@
     <path d="M6 6l12 12M18 6 6 18" />
   {:else if nome === 'mais'}
     <path d="M12 5v14M5 12h14" />
+  {:else if nome === 'grupo'}
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+    <circle cx="17" cy="9" r="2.4" />
+    <path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5" />
+  {:else if nome === 'cena'}
+    <rect x="3" y="9" width="18" height="11" rx="2" />
+    <path d="M3 9l1.6-4.6 16 4.6M8.4 5.5 7 9.6M13.6 7 12.2 9" />
+  {:else if nome === 'estrela'}
+    <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+  {:else if nome === 'copiar'}
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+  {:else if nome === 'assistir'}
+    <rect x="3" y="5" width="18" height="13" rx="2.5" />
+    <path d="M10.5 9.2v5.6l4.6-2.8z" />
+  {:else if nome === 'cochicho'}
+    <path d="M5 6h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-6l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" stroke-dasharray="2.4 2.2" />
   {:else if nome === 'olho'}
     <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
     <circle cx="12" cy="12" r="3" />

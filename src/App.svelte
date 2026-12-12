@@ -13,6 +13,12 @@
   import Loja from './telas/Loja.svelte';
   import Conquistas from './telas/Conquistas.svelte';
   import Legal from './telas/Legal.svelte';
+  import GroupChat from './telas/GroupChat.svelte';
+  import GroupEditor from './telas/GroupEditor.svelte';
+  import Scenes from './telas/Scenes.svelte';
+  import SceneView from './telas/SceneView.svelte';
+  import SceneEditor from './telas/SceneEditor.svelte';
+  import SceneStart from './telas/SceneStart.svelte';
   import NovaConquista from './componentes/NovaConquista.svelte';
   import AgeGate from './componentes/AgeGate.svelte';
   import Tour from './componentes/Tour.svelte';
@@ -71,6 +77,32 @@
       <Loja />
     {:else if rota.atual.tela === 'conquistas'}
       <Conquistas />
+    {:else if rota.atual.tela === 'grupo'}
+      {#key rota.atual.groupId}
+        <GroupChat groupId={rota.atual.groupId} />
+      {/key}
+    {:else if rota.atual.tela === 'novogrupo'}
+      <GroupEditor />
+    {:else if rota.atual.tela === 'editargrupo'}
+      {#key rota.atual.groupId}
+        <GroupEditor groupId={rota.atual.groupId} />
+      {/key}
+    {:else if rota.atual.tela === 'cenas'}
+      <Scenes />
+    {:else if rota.atual.tela === 'cena'}
+      {#key rota.atual.sceneId}
+        <SceneView sceneId={rota.atual.sceneId} />
+      {/key}
+    {:else if rota.atual.tela === 'novacena'}
+      <SceneEditor />
+    {:else if rota.atual.tela === 'editarcena'}
+      {#key rota.atual.sceneId}
+        <SceneEditor sceneId={rota.atual.sceneId} />
+      {/key}
+    {:else if rota.atual.tela === 'jogarcena'}
+      {#key `${rota.atual.sceneId}-${rota.atual.after}`}
+        <SceneStart sceneId={rota.atual.sceneId} after={rota.atual.after} />
+      {/key}
     {:else if rota.atual.tela === 'termos' || rota.atual.tela === 'privacidade'}
       {#key rota.atual.tela}
         <Legal pagina={rota.atual.tela} />

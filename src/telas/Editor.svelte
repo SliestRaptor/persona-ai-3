@@ -17,6 +17,7 @@
   import { NAME_STYLES, genderOf, randomName, styleForGenres, type NameStyle } from '../servicos/names';
   import { resolverNomes } from '../ai/prompt';
   import { apagarPersonagem, obterPersonagem, salvarPersonagem } from '../dados/repositorio';
+  import { groupsWith } from '../dados/groups';
   import { completarPersona, type Fase, type Personagem, type TipoDeHistoria, type TopicoDeLore } from '../dados/tipos';
   import { config, iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
   import { autocorrect } from '../servicos/autocorrectDom';
@@ -123,6 +124,13 @@
 
   let confirmarSair = $state(false);
   let confirmarApagar = $state(false);
+  /** 8.0.0: the groups this character is in, named in the delete warning. */
+  let inGroups = $state<string[]>([]);
+
+  async function askDelete() {
+    inGroups = idAtual == null ? [] : (await groupsWith(idAtual)).map((g) => g.name);
+    confirmarApagar = true;
+  }
 
   const sujo = $derived(JSON.stringify(ficha) !== baseline);
   const editando = $derived(idAtual != null);
@@ -1403,7 +1411,7 @@
               {#if SO_GITHUB}
                 <button class="ui-botao" type="button" onclick={exportar}><Icone nome="baixar" tamanho={18} />Exportar este personagem</button>
               {/if}
-              <button class="ui-botao perigo" type="button" onclick={() => (confirmarApagar = true)}><Icone nome="lixeira" tamanho={18} />Apagar personagem</button>
+              <button class="ui-botao perigo" type="button" onclick={askDelete}><Icone nome="lixeira" tamanho={18} />Apagar personagem</button>
             {/if}
           </div>
         </section>
@@ -1493,7 +1501,7 @@
 <Dialogo
   aberto={confirmarApagar}
   titulo="Apagar este personagem?"
-  texto="A conversa, as mensagens e a memória dele também somem. Isso não dá para desfazer. Se quiser guardar uma cópia, exporte antes."
+  texto={`A conversa, as mensagens e a memória dele também somem. Isso não dá para desfazer. Se quiser guardar uma cópia, exporte antes.${inGroups.length ? ` Ele também sai ${inGroups.length === 1 ? 'do grupo' : 'dos grupos'} ${inGroups.map((n) => `"${n}"`).join(', ')}; grupo que ficar com menos de dois personagens fica só para ler.` : ''}`}
   confirmar="Apagar"
   perigo
   aoConfirmar={apagar}

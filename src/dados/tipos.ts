@@ -303,6 +303,10 @@ export interface Conversa {
   /** The line this one branched from, and the message it branched after. */
   branchOf?: number;
   branchFrom?: number;
+
+  // ---- from 8.0.0 ----
+  /** A group chat line: the group it belongs to (personagemId is then 0, no character owns it). */
+  groupId?: number;
 }
 
 /**
@@ -357,6 +361,22 @@ export interface Mensagem {
   estadoAntes?: EstadoDaConversa;
   /** A "Direção" escolhida junto desta fala do usuário (vale só para a resposta a ela). */
   direcao?: string;
+
+  // ---- from 8.0.0, group chat only ----
+  /** The character who said it (papel 'personagem'). Missing on a narrator line or a person's line. */
+  speakerId?: number;
+  /** The narrator wrote it (papel 'personagem', no speakerId). */
+  narrator?: boolean;
+  /** A whisper: the one character in it. Nobody else ever reads the text, only that something was whispered. */
+  whisperTo?: number;
+  /** A discreet scene line instead of speech: someone arrived or left, or the situation changed. */
+  event?: 'arrived' | 'left' | 'situation';
+  /** Who was in the scene when it was said: only they know it. */
+  presentIds?: number[];
+  /** Said while the person only watched (watch mode). */
+  watched?: boolean;
+  /** Presence and affinity before this line, to go back on regenerate, edit or undo. */
+  sceneBefore?: GroupScene;
 }
 
 export interface Memoria {
@@ -365,4 +385,174 @@ export interface Memoria {
   texto: string;
   criadaEm: number;
   origem: 'ia' | 'usuario';
+  /** 8.0.0: learned in this group chat (cross memory), not in the character's own chat. */
+  groupId?: number;
+}
+
+// ---------- group chat (8.0.0) ----------
+
+/** How two characters of a group relate ("rivais", "irmãs", "ex" or free text). Order of a and b does not matter. */
+export interface GroupRelation {
+  a: number;
+  b: number;
+  kind: string;
+}
+
+/** What changes during a group scene and has to go back when a line is undone. */
+export interface GroupScene {
+  presentIds: number[];
+  /** Affinity of each character with the person in this group, -5 to 5, by character id. */
+  affinity: Record<string, number>;
+}
+
+export interface Group {
+  id?: number;
+  name: string;
+  /** The characters, in the order the person picked (2 to 6). */
+  characterIds: number[];
+  /** What puts everyone in the same scene, written by the person ({user} and the names allowed). */
+  situation: string;
+  where: string;
+  when: string;
+  /** Who the person is in the scene (optional). */
+  userRole: string;
+  relations: GroupRelation[];
+  /** Who is in the scene now, and each one's affinity with the person. */
+  scene: GroupScene;
+  narrator: boolean;
+  /** The persona profile used in this group; '' = the active profile. */
+  profileId: string;
+  /** Changes to the situation after it started, in order: each one entered the story as a twist. */
+  situationChanges?: string[];
+  /** Characters deleted after the group started: their old lines keep this name. */
+  departed?: Record<string, string>;
+  /** 8.1.0: this group is one play of a scene (Cenas), not a group the person made. */
+  play?: ScenePlay;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export const MIN_GROUP = 2;
+export const MAX_GROUP = 6;
+/** 8.1.0: a scene can be played with one character. */
+export const MIN_SCENE_CAST = 1;
+
+// ---------- scenes (8.1.0) ----------
+
+/** How far a scene goes. The author marks it; the word list and headsToSex only raise it. */
+export type SceneRating = 'neutral' | 'romance' | 'sensual';
+
+/** The time, weather and place a scene starts in (they go into the hidden state). */
+export interface SceneAmbient {
+  hour: string;
+  weather: string;
+  place: string;
+}
+
+/** A reusable script of what happens, written by whoever made it. */
+export interface Scene {
+  id?: number;
+  /** Default scenes (scenes/catalog.ts) have a stable key; they cannot be edited, only copied. */
+  catalogKey?: string;
+  title: string;
+  /** One or two lines for the library. */
+  summary: string;
+  /** What happens, with {user}, {char}, {char1}... and free fields like {lugar}. */
+  text: string;
+  rating: SceneRating;
+  /** Steps the scene follows in order ([] = off). */
+  stages: string[];
+  /** "termina quando {char1} confessa" ('' = off). */
+  endCondition: string;
+  /** Role of each numbered slot, by its key ("char1": "o anfitrião"). */
+  roles: Record<string, string>;
+  /** Example of each free field, by its key ("lugar": "um parque de diversões"). */
+  fieldExamples: Record<string, string>;
+  ambient: SceneAmbient;
+  /** Rules that hold for the whole scene ("ninguém pode mentir"). */
+  rules: string[];
+  /** Genre ids and free tags. */
+  tags: string[];
+  /** Data URL of the cover, shown as the background of the scene. */
+  cover: string | null;
+  favorite: boolean;
+  /** Sequence: the scene that comes after this one (it starts where this one ended). */
+  nextId?: number | null;
+  /** Characters suggested per slot ("char1", "char"), by name (the default scenes suggest the catalog's). */
+  suggested: Record<string, string[]>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Someone the scene needs who is not one of the person's characters: made up for an empty slot. */
+export interface SceneExtra {
+  slot: string;
+  name: string;
+  age: number | null;
+  role: string;
+  about: string;
+}
+
+/** One play of a scene, kept on the group that runs it. */
+export interface ScenePlay {
+  sceneId: number;
+  title: string;
+  rating: SceneRating;
+  stages: string[];
+  /** Index of the stage the scene is in now. */
+  stage: number;
+  endCondition: string;
+  rules: string[];
+  /** Role in this scene of each character, by character id. */
+  roles: Record<string, string>;
+  /** Who took each slot: a character id, or null when a made-up person took it (see extras). */
+  slots: Record<string, number | null>;
+  extras: SceneExtra[];
+  fields: Record<string, string>;
+  done: boolean;
+  /** The play of the scene before this one in a sequence, if any. */
+  previousGroupId?: number;
+  /** How many scenes of a sequence led here, this one included (1 = first). */
+  chain?: number;
+}
+
+export function completeScene(s: Partial<Scene> & Pick<Scene, 'title'>): Scene {
+  return {
+    summary: '',
+    text: '',
+    rating: 'neutral',
+    stages: [],
+    endCondition: '',
+    roles: {},
+    fieldExamples: {},
+    rules: [],
+    tags: [],
+    cover: null,
+    favorite: false,
+    suggested: {},
+    createdAt: 0,
+    updatedAt: 0,
+    ...s,
+    ambient: { hour: '', weather: '', place: '', ...(s.ambient ?? {}) },
+  };
+}
+
+/** Fills what a group saved by an older build (or a file) may lack. */
+export function completeGroup(g: Partial<Group> & Pick<Group, 'name' | 'characterIds'>): Group {
+  const ids = [...new Set(g.characterIds.filter((n) => typeof n === 'number'))];
+  const present = (g.scene?.presentIds ?? ids).filter((n) => ids.includes(n));
+  return {
+    situation: '',
+    where: '',
+    when: '',
+    userRole: '',
+    relations: [],
+    narrator: true,
+    profileId: '',
+    createdAt: 0,
+    updatedAt: 0,
+    ...g,
+    characterIds: ids,
+    scene: { presentIds: present, affinity: { ...(g.scene?.affinity ?? {}) } },
+  };
 }

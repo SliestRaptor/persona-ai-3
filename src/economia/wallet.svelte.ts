@@ -43,7 +43,32 @@ export interface WalletData {
   /** Missions already paid today. */
   missionsPaid: string[];
   ledger: { delta: number; reason: string; at: number }[];
+  /** 8.0.0: what the group achievements count. */
+  group: GroupCounters;
+  /** 8.1.0: what the scene achievements count. */
+  scenes: SceneCounters;
 }
+
+export interface SceneCounters {
+  played: number;
+  created: number;
+  finished: number;
+  sequences: number;
+  biggest: number;
+}
+
+const NO_SCENES: SceneCounters = { played: 0, created: 0, finished: 0, sequences: 0, biggest: 0 };
+
+export interface GroupCounters {
+  created: number;
+  biggest: number;
+  longestScene: number;
+  whispers: number;
+  calls: number;
+  watched: number;
+}
+
+const NO_GROUPS: GroupCounters = { created: 0, biggest: 0, longestScene: 0, whispers: 0, calls: 0, watched: 0 };
 
 /** Something just earned, for the little notice. */
 export interface Reward {
@@ -54,7 +79,7 @@ export interface Reward {
 }
 
 function emptyDay(day: string): Pick<WalletData, 'day' | 'today' | 'missionsPaid'> {
-  return { day, today: { replies: 0, characters: [], sheets: 0 }, missionsPaid: [] };
+  return { day, today: { replies: 0, characters: [], sheets: 0, groupReplies: 0, whispers: 0 }, missionsPaid: [] };
 }
 
 function fresh(now: number): WalletData {
@@ -71,6 +96,8 @@ function fresh(now: number): WalletData {
     bonusDay: null,
     ...emptyDay(dayOf(now)),
     ledger: [],
+    group: { ...NO_GROUPS },
+    scenes: { ...NO_SCENES },
   };
 }
 
@@ -80,7 +107,7 @@ function load(now: number): WalletData {
     if (raw) {
       const saved = JSON.parse(raw) as Partial<WalletData>;
       const base = fresh(now);
-      return { ...base, ...saved, equipped: normalizeEquipped(saved.equipped), today: { ...base.today, ...saved.today } };
+      return { ...base, ...saved, equipped: normalizeEquipped(saved.equipped), today: { ...base.today, ...saved.today }, group: { ...NO_GROUPS, ...(saved.group ?? {}) }, scenes: { ...NO_SCENES, ...(saved.scenes ?? {}) } };
     }
   } catch {
     // Blocked or broken storage: start from zero, nothing worse.
@@ -118,6 +145,17 @@ export function statsNow(): Stats {
     daysActive: wallet.daysActive,
     characters: Object.values(wallet.repliesByCharacter).filter((n) => n >= CHARACTER_MIN_REPLIES).length,
     items: wallet.owned.length,
+    groupsCreated: wallet.group.created,
+    biggestGroup: wallet.group.biggest,
+    longestScene: wallet.group.longestScene,
+    whispers: wallet.group.whispers,
+    groupCalls: wallet.group.calls,
+    watchedScenes: wallet.group.watched,
+    scenesPlayed: wallet.scenes.played,
+    scenesCreated: wallet.scenes.created,
+    scenesFinished: wallet.scenes.finished,
+    sequencesDone: wallet.scenes.sequences,
+    biggestSceneCast: wallet.scenes.biggest,
   };
 }
 
@@ -155,6 +193,53 @@ export function recordReply(characterId: number | undefined, now = Date.now()): 
     wallet.repliesByCharacter[key] = (wallet.repliesByCharacter[key] ?? 0) + 1;
     if (!wallet.today.characters.includes(characterId)) wallet.today.characters = [...wallet.today.characters, characterId];
   }
+  const got = grant(now);
+  save();
+  return got;
+}
+
+export type GroupEvent = 'created' | 'size' | 'reply' | 'whisper' | 'call' | 'watched' | 'scene';
+
+/**
+ * 8.0.0: something happened in a group chat. `value` is the group's size for 'created' and the scene's
+ * message count for 'scene'.
+ */
+export function recordGroupEvent(kind: GroupEvent, value = 0, now = Date.now()): Reward[] {
+  rollDay(now);
+  const g = { ...NO_GROUPS, ...wallet.group };
+  if (kind === 'created') {
+    g.created += 1;
+    g.biggest = Math.max(g.biggest, value);
+  } else if (kind === 'size') g.biggest = Math.max(g.biggest, value);
+  else if (kind === 'reply') wallet.today = { ...wallet.today, groupReplies: (wallet.today.groupReplies ?? 0) + 1 };
+  else if (kind === 'whisper') {
+    g.whispers += 1;
+    wallet.today = { ...wallet.today, whispers: (wallet.today.whispers ?? 0) + 1 };
+  } else if (kind === 'call') g.calls += 1;
+  else if (kind === 'watched') g.watched += 1;
+  else if (kind === 'scene') g.longestScene = Math.max(g.longestScene, value);
+  wallet.group = g;
+  const got = grant(now);
+  save();
+  return got;
+}
+
+export type SceneEvent = 'played' | 'created' | 'finished' | 'sequence';
+
+/** 8.1.0: something happened with a scene. `value` is the cast size for 'played'. */
+export function recordSceneEvent(kind: SceneEvent, value = 0, now = Date.now()): Reward[] {
+  rollDay(now);
+  const c = { ...NO_SCENES, ...wallet.scenes };
+  if (kind === 'played') {
+    c.played += 1;
+    c.biggest = Math.max(c.biggest, value);
+    wallet.today = { ...wallet.today, scenesStarted: (wallet.today.scenesStarted ?? 0) + 1 };
+  } else if (kind === 'created') c.created += 1;
+  else if (kind === 'finished') {
+    c.finished += 1;
+    wallet.today = { ...wallet.today, scenesFinished: (wallet.today.scenesFinished ?? 0) + 1 };
+  } else if (kind === 'sequence') c.sequences += 1;
+  wallet.scenes = c;
   const got = grant(now);
   save();
   return got;

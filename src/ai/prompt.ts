@@ -45,6 +45,11 @@ const FAIXAS: Record<Tamanho, { palavras: string; tokens: number }> = {
 /** Os blocos escondidos do fim (estado e sugestões) gastam tokens além da fala. */
 const FOLGA_DOS_BLOCOS = 100;
 
+/** 8.0.0: the word range of a reply size ("40 a 90"), for the group prompts. */
+export function palavrasDe(t: Tamanho): string {
+  return FAIXAS[t].palavras;
+}
+
 export function tetoDeTokens(t: Tamanho): number {
   return FAIXAS[t].tokens + FOLGA_DOS_BLOCOS;
 }

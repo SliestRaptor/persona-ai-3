@@ -8,6 +8,7 @@ import {
   equipItem,
   liveStreak,
   missionsView,
+  recordGroupEvent,
   recordReply,
   recordSheetSaved,
   resetWallet,
@@ -97,5 +98,25 @@ describe('carteira no aparelho (6.0.0)', () => {
     expect(dayOf(day('2026-11-27', 23))).toBe('2026-11-27');
     expect(previousDay('2026-12-01')).toBe('2026-11-30');
     expect(previousDay('2026-01-01')).toBe('2025-12-31');
+  });
+
+  it('grupos (8.0.0): conquistas e missões do grupo', () => {
+    const t = day('2026-11-27');
+    const ids = (r: { key: string }[]) => r.map((x) => x.key.split(':').at(-1)!);
+    expect(ids(recordGroupEvent('created', 3, t))).toContain('primeiro-grupo');
+    expect(ids(recordGroupEvent('size', 6, t))).toContain('casa-cheia');
+    const whisper = ids(recordGroupEvent('whisper', 0, t));
+    expect(whisper).toContain('segredinho');
+    expect(whisper).toContain('so-entre-nos');
+    expect(ids(recordGroupEvent('call', 0, t))).toContain('todo-mundo-na-linha');
+    expect(ids(recordGroupEvent('watched', 0, t))).toContain('plateia');
+    expect(ids(recordGroupEvent('scene', 99, t))).not.toContain('cena-comprida');
+    expect(ids(recordGroupEvent('scene', 100, t))).toContain('cena-comprida');
+    let got: string[] = [];
+    for (let i = 0; i < 10; i++) got = got.concat(ids(recordGroupEvent('reply', 0, t)));
+    expect(got).toContain('conversa-de-turma');
+    expect(got.filter((x) => x === 'conversa-de-turma')).toHaveLength(1);
+    // Paid once only.
+    expect(ids(recordGroupEvent('created', 2, t))).not.toContain('primeiro-grupo');
   });
 });

@@ -4,6 +4,7 @@
   // bar folds into a strip of icons, and each section folds on its own.
   import { listRecentChats, type RecentChat } from '../dados/recent';
   import { lerPersona, listarPersonagens } from '../dados/repositorio';
+  import { listGroups } from '../dados/groups';
   import type { Personagem } from '../dados/tipos';
   import { rota } from '../estado/rota.svelte';
   import { isOpen, sideNav, toggleBar, toggleSection, type NavSection } from '../estado/sideNav.svelte';
@@ -13,6 +14,8 @@
   import Icone from './Icone.svelte';
 
   let recent = $state<RecentChat[]>([]);
+  let groups = $state<{ id: number; name: string; faces: Personagem[] }[]>([]);
+  const currentGroup = $derived('groupId' in rota.atual ? rota.atual.groupId : null);
   let others = $state<Personagem[]>([]);
   let now = $state(Date.now());
 
@@ -24,6 +27,8 @@
   const MENU = [
     { href: '#/', tela: 'lista', icon: 'home', label: 'Início' },
     { href: '#/novo', tela: 'novo', icon: 'mais', label: 'Criar personagem' },
+    { href: '#/novogrupo', tela: 'novogrupo', icon: 'grupo', label: 'Criar grupo' },
+    { href: '#/cenas', tela: 'cenas', icon: 'cena', label: 'Cenas' },
     { href: '#/voce', tela: 'voce', icon: 'person', label: 'Você' },
     { href: '#/loja', tela: 'loja', icon: 'sacola', label: 'Loja' },
     { href: '#/conquistas', tela: 'conquistas', icon: 'trofeu', label: 'Missões' },
@@ -38,6 +43,7 @@
     recent = await listRecentChats(name, characters);
     const talked = new Set(recent.map((r) => r.personagem.id));
     others = characters.filter((p) => !talked.has(p.id));
+    groups = (await listGroups()).map((g) => ({ id: g.id!, name: g.name, faces: g.characterIds.map((id) => characters.find((p) => p.id === id)).filter((p): p is Personagem => !!p) }));
     now = Date.now();
   }
 
@@ -73,7 +79,7 @@
       <ul class="menu">
         {#each MENU as item (item.href)}
           <li>
-            <a href={item.href} data-tour={item.tela === 'voce' ? 'nav-voce' : undefined} class:ativo={screen === item.tela} title={folded ? item.label : undefined} aria-label={folded ? item.label : undefined}>
+            <a href={item.href} data-tour={item.tela === 'voce' ? 'nav-voce' : undefined} class:ativo={screen === item.tela || (item.tela === 'cenas' && ['cena', 'editarcena', 'jogarcena'].includes(screen))} title={folded ? item.label : undefined} aria-label={folded ? item.label : undefined}>
               <Icone nome={item.icon} />{#if !folded}<span>{item.label}</span>{#if item.tela === 'loja' && diamantes !== null}<span class="contador">{diamantes}</span>{/if}{/if}
             </a>
           </li>
@@ -93,6 +99,27 @@
                   <span class="texto">
                     <span class="linha"><strong>{r.personagem.nome}</strong><small>{quandoFoi(r.when, now)}</small></span>
                     <span class="previa">{r.preview}</span>
+                  </span>
+                {/if}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+
+    {#if groups.length}
+      {@render header('grupos', 'Grupos')}
+      {#if shows('grupos')}
+        <ul class="pessoas">
+          {#each groups as g (g.id)}
+            <li>
+              <a href={`#/grupo/${g.id}`} class:ativo={currentGroup === g.id && screen === 'grupo'} title={folded ? g.name : undefined} aria-label={folded ? g.name : undefined}>
+                <Avatar nome={g.faces[0]?.nome ?? g.name} tamanho={40} imagem={g.faces[0]?.avatar ?? null} />
+                {#if !folded}
+                  <span class="texto">
+                    <strong>{g.name.trim() || g.faces.map((p) => p.nome.split(/\s+/)[0]).join(', ')}</strong>
+                    <span class="previa">{g.faces.map((p) => p.nome.split(/\s+/)[0]).join(', ')}</span>
                   </span>
                 {/if}
               </a>

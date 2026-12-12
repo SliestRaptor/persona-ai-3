@@ -32,9 +32,25 @@ export async function salvarPersonagem(p: Personagem): Promise<number> {
   return (await db.personagens.put(p)) as number;
 }
 
-/** Apaga o personagem e tudo o que é dele: conversas, mensagens e memória. */
+/**
+ * Apaga o personagem e tudo o que é dele: conversas, mensagens e memória. 8.0.0: sai também dos grupos
+ * (elenco, presentes, relações e afinidade); as falas antigas dele lá ficam, com o nome guardado.
+ */
 export async function apagarPersonagem(id: number): Promise<void> {
-  await db.transaction('rw', [db.personagens, db.conversas, db.mensagens, db.memorias, db.ajustes, db.chapters], async () => {
+  await db.transaction('rw', [db.personagens, db.conversas, db.mensagens, db.memorias, db.ajustes, db.chapters, db.groups], async () => {
+    const name = (await db.personagens.get(id))?.nome ?? '';
+    for (const g of await db.groups.toArray()) {
+      if (!g.characterIds.includes(id) || g.id == null) continue;
+      const key = String(id);
+      const { [key]: _gone, ...affinity } = g.scene?.affinity ?? {};
+      await db.groups.update(g.id, {
+        characterIds: g.characterIds.filter((x) => x !== id),
+        relations: (g.relations ?? []).filter((r) => r.a !== id && r.b !== id),
+        scene: { presentIds: (g.scene?.presentIds ?? []).filter((x) => x !== id), affinity },
+        departed: { ...(g.departed ?? {}), [key]: name },
+        updatedAt: Date.now(),
+      });
+    }
     const conversas = await db.conversas.where('personagemId').equals(id).toArray();
     for (const c of conversas) {
       if (c.id == null) continue;
@@ -263,6 +279,7 @@ export async function branchLine(source: Conversa, lastMessageId: number, title?
     const now = Date.now();
     const conversa: Conversa = {
       personagemId: source.personagemId,
+      ...(source.groupId != null ? { groupId: source.groupId } : {}),
       criadaEm: now,
       atualizadaEm: now,
       estado: completarEstado(next?.estadoAntes ?? source.estado),
@@ -304,9 +321,16 @@ export async function branchLine(source: Conversa, lastMessageId: number, title?
 
 // ---------- memória ----------
 
+/** The memories of the one-to-one chat. A group's memories stay in that group (8.0.0) and never come here. */
 export async function listarMemorias(personagemId: number): Promise<Memoria[]> {
   const todas = await db.memorias.where('personagemId').equals(personagemId).toArray();
-  return todas.sort((a, b) => a.criadaEm - b.criadaEm);
+  return todas.filter((m) => m.groupId == null).sort((a, b) => a.criadaEm - b.criadaEm);
+}
+
+/** 8.0.0: what one character remembers from one group chat, and only from it. */
+export async function listGroupMemories(personagemId: number, groupId: number): Promise<Memoria[]> {
+  const todas = await db.memorias.where('personagemId').equals(personagemId).toArray();
+  return todas.filter((m) => m.groupId === groupId).sort((a, b) => a.criadaEm - b.criadaEm);
 }
 
 export async function adicionarMemoria(m: Omit<Memoria, 'id'>): Promise<number> {

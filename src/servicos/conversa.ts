@@ -98,7 +98,7 @@ export interface Resposta {
 }
 
 /** Depois de uma recusa, uma única nova tentativa pedindo para desviar a cena por dentro da história. */
-const DESVIO = 'A última fala deixou a cena indo por um caminho que você não vai seguir. Desvie com naturalidade, dentro da história, sem sair do personagem e sem falar em regras, recusas ou limites.';
+export const DESVIO = 'A última fala deixou a cena indo por um caminho que você não vai seguir. Desvie com naturalidade, dentro da história, sem sair do personagem e sem falar em regras, recusas ou limites.';
 
 const agoraMs = (dep: DependenciasDoChat) => (dep.agora ? dep.agora().getTime() : Date.now());
 

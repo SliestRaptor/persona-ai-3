@@ -3,6 +3,9 @@
   import Icone from '../componentes/Icone.svelte';
   import Topo from '../componentes/Topo.svelte';
   import { countUserLines, listRecentChats } from '../dados/recent';
+  import { recentGroups } from '../dados/groups';
+  import { GROUP_FORMAT, importGroup, isGroupFile, readGroupFile } from '../servicos/groupFile';
+  import { lerObjetoJson } from '../ai/json';
   import { gravarAjuste, lerAjuste, lerPersona, listarPersonagens } from '../dados/repositorio';
   import type { Personagem } from '../dados/tipos';
   import { ehRomance } from '../servicos/relacionamento';
@@ -26,12 +29,29 @@
     quando: number;
   }
 
+  /** 8.0.0: a group among the recent chats, with the portraits stacked. */
+  interface RecentGroupCard {
+    id: number;
+    name: string;
+    faces: Personagem[];
+    last: string;
+    when: number;
+  }
+
   let personagens = $state<Personagem[]>([]);
   let recentes = $state<Recente[]>([]);
+  let grupos = $state<RecentGroupCard[]>([]);
+  /** Characters and groups together, newest first. */
+  const recentAll = $derived(
+    [...recentes.map((r) => ({ kind: 'chat' as const, when: r.quando, r })), ...grupos.map((g) => ({ kind: 'group' as const, when: g.when, g }))].sort((a, b) => b.when - a.when),
+  );
   let nome = $state('');
   let carregou = $state(false);
   let aviso = $state('');
   let entrada = $state<HTMLInputElement>();
+  /** 8.0.0: the + opens a small menu (a character or a group), so the top bar keeps room for the greeting. */
+  let createOpen = $state(false);
+  let createBox = $state<HTMLElement>();
   let avisoIos = $state(false);
   let lines = $state<Map<number, number>>(new Map());
 
@@ -55,7 +75,22 @@
     if (!arquivo) return;
     aviso = '';
     try {
-      const r = importarArquivo(arquivo.name, await lerArquivoLocal(arquivo));
+      const bytes = await lerArquivoLocal(arquivo);
+      // 8.0.0: a group file brings the group and its characters.
+      const head = new TextDecoder('utf-8').decode(bytes.slice(0, 4096));
+      if (head.includes(GROUP_FORMAT)) {
+        const data = lerObjetoJson(new TextDecoder('utf-8').decode(bytes));
+        if (data && isGroupFile(data)) {
+          const read = readGroupFile(data);
+          if (read.blocked.length) {
+            aviso = `Não deu para importar: ${read.blocked.map(descreverAchado).join(' ')}`;
+            return;
+          }
+          ir({ tela: 'grupo', groupId: await importGroup(read) });
+          return;
+        }
+      }
+      const r = importarArquivo(arquivo.name, bytes);
       if (r.bloqueios.length) {
         aviso = `Não deu para importar: ${r.bloqueios.map(descreverAchado).join(' ')}`;
         return;
@@ -82,6 +117,12 @@
     personagens = await listarPersonagens();
 
     recentes = (await listRecentChats(nome, personagens)).map((r) => ({ personagem: r.personagem, ultima: r.preview, quando: r.when }));
+    grupos = (await recentGroups()).map(({ group, last, when }) => {
+      const faces = group.characterIds.map((id) => personagens.find((p) => p.id === id)).filter((p): p is Personagem => !!p);
+      const who = last?.speakerId != null ? faces.find((p) => p.id === last.speakerId)?.nome.split(/\s+/)[0] : last?.papel === 'usuario' ? 'Você' : null;
+      const text = (last?.texto ?? group.situation).replace(/\{user\}/gi, nome || 'você').replace(/\[COCHICHO\]\s*/, '').replace(/\s+/g, ' ').trim();
+      return { id: group.id!, name: group.name.trim() || faces.map((p) => p.nome.split(/\s+/)[0]).join(', '), faces, last: last?.whisperTo != null ? `${who ?? ''} cochichou` : who ? `${who}: ${text}` : text, when };
+    });
     lines = await countUserLines(personagens);
     carregou = true;
   });
@@ -235,6 +276,15 @@
   </a>
 {/snippet}
 
+<svelte:window
+  onpointerdown={(e) => {
+    if (createOpen && !createBox?.contains(e.target as Node)) createOpen = false;
+  }}
+  onkeydown={(e) => {
+    if (e.key === 'Escape') createOpen = false;
+  }}
+/>
+
 <main class="tela">
   <Topo>
     {#snippet esquerda()}
@@ -242,10 +292,20 @@
     {/snippet}
     {#snippet acoes()}
       <a class="pilula-diamantes" data-tour="diamantes" href="#/loja" aria-label={`${wallet.diamonds} diamantes, abrir a loja`}><Icone nome="diamante" tamanho={16} />{wallet.diamonds}</a>
-      <a class="botao-icone" data-tour="criar" href="#/novo" aria-label="Criar personagem"><Icone nome="mais" /></a>
+      <span class="criar" bind:this={createBox}>
+        <button class="botao-icone" data-tour="criar" type="button" aria-label="Criar personagem ou grupo" aria-haspopup="menu" aria-expanded={createOpen} onclick={() => (createOpen = !createOpen)}><Icone nome="mais" /></button>
+        {#if createOpen}
+          <span class="menu-criar" role="menu">
+            <a class="menu-item" role="menuitem" href="#/novo" onclick={() => (createOpen = false)}><Icone nome="mais" tamanho={18} /> Criar personagem</a>
+            <a class="menu-item" role="menuitem" href="#/novogrupo" onclick={() => (createOpen = false)}><Icone nome="grupo" tamanho={18} /> Criar grupo</a>
+            <a class="menu-item" role="menuitem" href="#/novacena" onclick={() => (createOpen = false)}><Icone nome="cena" tamanho={18} /> Criar cena</a>
+          </span>
+        {/if}
+      </span>
       {#if SO_GITHUB}
         <button class="botao-icone" type="button" aria-label="Importar personagem de um arquivo" onclick={() => entrada?.click()}><Icone nome="subir" /></button>
       {/if}
+      <a class="botao-icone" data-tour="cenas" href="#/cenas" aria-label="Cenas"><Icone nome="cena" /></a>
       <a class="botao-icone" href="#/tutorial" aria-label="Tutorial"><Icone nome="livro" /></a>
       <a class="botao-icone" data-tour="config" href="#/config" aria-label="Configurações"><Icone nome="ajustes" /></a>
     {/snippet}
@@ -298,10 +358,30 @@
       </a>
     {/if}
 
-    {#if recentes.length > 0}
+    {#if recentAll.length > 0}
       <h2 class="secao">Continuar conversando</h2>
       <ul class="lista">
-        {#each recentes as r (r.personagem.id)}
+        {#each recentAll as item (item.kind === 'chat' ? `c${item.r.personagem.id}` : `g${item.g.id}`)}
+          {#if item.kind === 'group'}
+            {@const g = item.g}
+            <li>
+              <a class="cartao" href={`#/grupo/${g.id}`}>
+                <span class="cartao-foto pilha-grupo" aria-hidden="true">
+                  {#each g.faces.slice(0, 3) as p, k (p.id)}
+                    <span class="rosto" style:--k={k}>{#if p.avatar}<img src={p.avatar} alt="" />{:else}{p.nome.charAt(0).toUpperCase()}{/if}</span>
+                  {/each}
+                </span>
+                <span class="texto">
+                  <span class="linha-nome">
+                    <span class="nome">{g.name}</span>
+                    <span class="quando">{quandoFoi(g.when, agora)}</span>
+                  </span>
+                  <span class="previa">{g.last}</span>
+                </span>
+              </a>
+            </li>
+          {:else}
+          {@const r = item.r}
           <li>
             <a class="cartao" href={`#/chat/${r.personagem.id}`}>
               <span class="cartao-foto">
@@ -316,6 +396,7 @@
               </span>
             </a>
           </li>
+          {/if}
         {/each}
       </ul>
     {/if}
@@ -651,6 +732,35 @@
     font-weight: 600;
     font-size: 1.8rem;
     color: var(--texto-3);
+  }
+
+  /* 8.0.0: a group's card shows up to three portraits overlapping. */
+  .pilha-grupo {
+    position: relative;
+    background: none;
+    overflow: visible;
+  }
+
+  .rosto {
+    --k: 0;
+    position: absolute;
+    top: calc(var(--k) * 14px);
+    left: calc(var(--k) * 16px);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--superficie);
+    overflow: hidden;
+    background: var(--elevado);
+    display: grid;
+    place-items: center;
+    font-size: 1.1rem;
+  }
+
+  .rosto img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .cartao-foto img {
@@ -1108,5 +1218,42 @@
     .destaque:hover .destaque-retrato {
       transform: none;
     }
+  }
+
+  .criar {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .menu-criar {
+    position: absolute;
+    top: calc(100% + var(--e-2));
+    right: 0;
+    z-index: 30;
+    display: grid;
+    min-width: 200px;
+    padding: var(--e-2);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-card);
+    background: var(--superficie);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  }
+
+  .menu-criar .menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--e-2);
+    min-height: 44px;
+    padding: 0 var(--e-3);
+    border-radius: var(--raio-card);
+    color: var(--texto-1);
+    font-size: var(--t-pequeno);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .menu-criar .menu-item:hover,
+  .menu-criar .menu-item:focus-visible {
+    background: var(--elevado);
   }
 </style>

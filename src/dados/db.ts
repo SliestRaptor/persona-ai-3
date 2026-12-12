@@ -3,7 +3,7 @@
 // estado/config.svelte.ts) e nunca entram em backup.
 
 import Dexie, { type EntityTable } from 'dexie';
-import { completarPersonagem, type Chapter, type Conversa, type Memoria, type Mensagem, type Personagem } from './tipos';
+import { completarPersonagem, type Chapter, type Conversa, type Group, type Memoria, type Mensagem, type Personagem, type Scene } from './tipos';
 
 export interface Ajuste {
   chave: string;
@@ -17,6 +17,8 @@ class BancoPai extends Dexie {
   memorias!: EntityTable<Memoria, 'id'>;
   ajustes!: EntityTable<Ajuste, 'chave'>;
   chapters!: EntityTable<Chapter, 'id'>;
+  groups!: EntityTable<Group, 'id'>;
+  scenes!: EntityTable<Scene, 'id'>;
 
   constructor() {
     super('persona-ai-3');
@@ -56,6 +58,29 @@ class BancoPai extends Dexie {
       memorias: '++id, personagemId, criadaEm',
       ajustes: '&chave',
       chapters: '++id, conversaId',
+    });
+    // v4 (8.0.0): group chats. A group's lines live in `conversas` (personagemId 0, with groupId), so
+    // messages, chapters and branching are the same; nothing that already exists changes.
+    this.version(4).stores({
+      personagens: '++id, origem, criadoEm',
+      conversas: '++id, personagemId, atualizadaEm, groupId',
+      mensagens: '++id, conversaId, criadoEm, [conversaId+id], [conversaId+papel]',
+      memorias: '++id, personagemId, criadaEm',
+      ajustes: '&chave',
+      chapters: '++id, conversaId',
+      groups: '++id, updatedAt',
+    });
+    // v5 (8.1.0): scenes, the reusable scripts. A play of a scene is a group with `play` set, so its lines,
+    // memory and summary work like a group's; nothing that already exists changes.
+    this.version(5).stores({
+      personagens: '++id, origem, criadoEm',
+      conversas: '++id, personagemId, atualizadaEm, groupId',
+      mensagens: '++id, conversaId, criadoEm, [conversaId+id], [conversaId+papel]',
+      memorias: '++id, personagemId, criadaEm',
+      ajustes: '&chave',
+      chapters: '++id, conversaId',
+      groups: '++id, updatedAt',
+      scenes: '++id, updatedAt, catalogKey',
     });
   }
 }

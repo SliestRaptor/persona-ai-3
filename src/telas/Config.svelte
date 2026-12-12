@@ -379,7 +379,7 @@
         {#if erroBackup}<p class="resultado ruim" role="alert">{erroBackup}</p>{/if}
         {#if restaurado}
           <p class="resultado">
-            Restaurado: {restaurado.personagens} personagem(ns), {restaurado.conversas} conversa(s), {restaurado.mensagens} mensagem(ns) e {restaurado.memorias} memória(s).
+            Restaurado: {restaurado.personagens} personagem(ns), {restaurado.conversas} conversa(s), {restaurado.mensagens} mensagem(ns), {restaurado.memorias} memória(s) e {restaurado.grupos} grupo(s).
           </p>
           {#if restaurado.ignorados.length}
             <p class="ajuda">Não entraram, por causa do filtro de conteúdo: {restaurado.ignorados.join(', ')}.</p>

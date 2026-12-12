@@ -83,6 +83,25 @@ export interface Stats {
   daysActive: number;
   characters: number;
   items: number;
+  // ---- 8.0.0: group chat ----
+  groupsCreated: number;
+  /** The most characters in one group. */
+  biggestGroup: number;
+  /** The most messages in one group scene. */
+  longestScene: number;
+  whispers: number;
+  groupCalls: number;
+  /** Watch mode runs that went all the way, without being stopped. */
+  watchedScenes: number;
+  // ---- 8.1.0: scenes ----
+  scenesPlayed: number;
+  scenesCreated: number;
+  /** Scenes closed by their end condition (or their last stage). */
+  scenesFinished: number;
+  /** Sequences played to the last scene. */
+  sequencesDone: number;
+  /** The most characters in one play of a scene. */
+  biggestSceneCast: number;
 }
 
 export interface Achievement {
@@ -110,6 +129,19 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'elenco', name: 'Elenco', description: 'Converse com cinco personagens diferentes.', diamonds: 80, progress: count('characters'), goal: 5 },
   { id: 'elenco-completo', name: 'Elenco completo', description: 'Converse com quinze personagens diferentes.', diamonds: 200, progress: count('characters'), goal: 15 },
   { id: 'estilo', name: 'Estilo próprio', description: 'Compre o seu primeiro item na loja.', diamonds: 30, progress: count('items'), goal: 1 },
+  // 8.0.0: group chat.
+  { id: 'primeiro-grupo', name: 'Turma reunida', description: 'Crie o seu primeiro grupo.', diamonds: 40, progress: count('groupsCreated'), goal: 1 },
+  { id: 'casa-cheia', name: 'Casa cheia', description: 'Monte um grupo com seis personagens.', diamonds: 80, progress: count('biggestGroup'), goal: 6 },
+  { id: 'cena-comprida', name: 'Cena comprida', description: 'Chegue a 100 mensagens numa cena em grupo.', diamonds: 80, progress: count('longestScene'), goal: 100 },
+  { id: 'segredinho', name: 'Segredinho', description: 'Cochiche com alguém num grupo.', diamonds: 30, progress: count('whispers'), goal: 1 },
+  { id: 'todo-mundo-na-linha', name: 'Todo mundo na linha', description: 'Faça uma ligação em grupo.', diamonds: 60, progress: count('groupCalls'), goal: 1 },
+  { id: 'plateia', name: 'Plateia', description: 'Assista a uma cena inteira, sem interromper.', diamonds: 50, progress: count('watchedScenes'), goal: 1 },
+  // 8.1.0: scenes.
+  { id: 'primeira-cena', name: 'Luz, câmera', description: 'Jogue a sua primeira cena.', diamonds: 30, progress: count('scenesPlayed'), goal: 1 },
+  { id: 'roteirista', name: 'Roteirista', description: 'Crie a sua primeira cena.', diamonds: 40, progress: count('scenesCreated'), goal: 1 },
+  { id: 'fim-de-cena', name: 'Fim de cena', description: 'Leve uma cena até o fim dela.', diamonds: 50, progress: count('scenesFinished'), goal: 1 },
+  { id: 'temporada', name: 'Temporada completa', description: 'Jogue uma sequência de cenas até a última.', diamonds: 80, progress: count('sequencesDone'), goal: 1 },
+  { id: 'elenco-de-cena', name: 'Elenco de peso', description: 'Jogue uma cena com quatro personagens ou mais.', diamonds: 60, progress: count('biggestSceneCast'), goal: 4 },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -122,6 +154,12 @@ export interface DayCounters {
   characters: number[];
   /** Characters created or edited today. */
   sheets: number;
+  /** 8.0.0: character lines in group chats today, and whispers. */
+  groupReplies?: number;
+  whispers?: number;
+  /** 8.1.0: scenes started and scenes finished today. */
+  scenesStarted?: number;
+  scenesFinished?: number;
 }
 
 export interface Mission {
@@ -138,6 +176,10 @@ export const DAILY_MISSIONS: Mission[] = [
   { id: 'papo-40', name: 'Noite longa', description: 'Converse 40 mensagens hoje.', diamonds: 45, progress: (d) => d.replies, goal: 40 },
   { id: 'duas-historias', name: 'Duas histórias', description: 'Converse com dois personagens diferentes hoje.', diamonds: 25, progress: (d) => d.characters.length, goal: 2 },
   { id: 'mao-na-massa', name: 'Mão na massa', description: 'Crie ou edite um personagem hoje.', diamonds: 20, progress: (d) => d.sheets, goal: 1 },
+  { id: 'conversa-de-turma', name: 'Conversa de turma', description: 'Ouça 10 falas num grupo hoje.', diamonds: 25, progress: (d) => d.groupReplies ?? 0, goal: 10 },
+  { id: 'so-entre-nos', name: 'Só entre nós', description: 'Cochiche com alguém num grupo hoje.', diamonds: 20, progress: (d) => d.whispers ?? 0, goal: 1 },
+  { id: 'cena-do-dia', name: 'Cena do dia', description: 'Jogue uma cena hoje.', diamonds: 20, progress: (d) => d.scenesStarted ?? 0, goal: 1 },
+  { id: 'fecha-a-cortina', name: 'Fecha a cortina', description: 'Leve uma cena até o fim hoje.', diamonds: 30, progress: (d) => d.scenesFinished ?? 0, goal: 1 },
 ];
 
 export function unlockedBy(s: Stats): Achievement[] {

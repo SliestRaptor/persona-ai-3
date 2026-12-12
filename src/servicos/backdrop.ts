@@ -181,3 +181,59 @@ export function backdropFor(
     effect: estado.sceneEffect && estado.sceneEffect !== 'nenhum' ? estado.sceneEffect : 'nenhum',
   };
 }
+
+// ---------- 8.1.0: the cover of a scene as the background ----------
+
+export type Rgb = [number, number, number];
+
+/** WCAG relative luminance of an sRGB colour (0 to 255 per channel). */
+export function luminance([r, g, b]: Rgb): number {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+export function contrast(a: Rgb, b: Rgb): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** "#1b141a" -> [27, 20, 26]; null when it is not a 6-digit hex. */
+export function hexToRgb(hex: string): Rgb | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1]!, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** What the browser shows: the overlay over the picture at this opacity (sRGB blend, as CSS does). */
+export function blend(under: Rgb, over: Rgb, alpha: number): Rgb {
+  return under.map((c, i) => Math.round(c * (1 - alpha) + over[i]! * alpha)) as Rgb;
+}
+
+/**
+ * How opaque the theme's background must lie over the cover so the text still reads: the least
+ * opacity (from `floor` up) where the cover's worst pixel (the brightest in the dark theme, the darkest
+ * in the light one), under the overlay, keeps `target` contrast with the text. Measured, not guessed.
+ */
+export function coverDim(worst: Rgb, overlay: Rgb, text: Rgb, target = 4.5, floor = 0.55): number {
+  for (let a = floor; a < 1; a += 0.01) {
+    const alpha = Math.round(a * 100) / 100;
+    if (contrast(blend(worst, overlay, alpha), text) >= target) return alpha;
+  }
+  return 1;
+}
+
+/** The pixel at the given luminance percentile (0.9 = near the brightest) of RGBA data. */
+export function percentilePixel(data: ArrayLike<number>, p: number): Rgb {
+  const px: { rgb: Rgb; l: number }[] = [];
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    const rgb: Rgb = [data[i]!, data[i + 1]!, data[i + 2]!];
+    px.push({ rgb, l: luminance(rgb) });
+  }
+  if (!px.length) return [0, 0, 0];
+  px.sort((a, b) => a.l - b.l);
+  return px[Math.min(px.length - 1, Math.max(0, Math.round(p * (px.length - 1))))]!.rgb;
+}

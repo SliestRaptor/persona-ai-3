@@ -4,7 +4,7 @@
 
 const KEY = 'pai3-menu';
 
-export type NavSection = 'menu' | 'conversas' | 'personagens';
+export type NavSection = 'menu' | 'conversas' | 'grupos' | 'personagens';
 
 interface NavState {
   collapsed: boolean;
@@ -20,7 +20,7 @@ function load(): NavState {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<NavState> | null;
     return {
       collapsed: raw?.collapsed === true,
-      closed: Array.isArray(raw?.closed) ? raw.closed.filter((s): s is NavSection => ['menu', 'conversas', 'personagens'].includes(s)) : [],
+      closed: Array.isArray(raw?.closed) ? raw.closed.filter((s): s is NavSection => ['menu', 'conversas', 'grupos', 'personagens'].includes(s)) : [],
       panelCollapsed: raw?.panelCollapsed === true,
     };
   } catch {

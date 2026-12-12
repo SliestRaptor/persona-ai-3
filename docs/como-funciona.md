@@ -1303,3 +1303,214 @@ Para quem já tem os arquivos (o autor, com o projeto do franco no mesmo PC). S�
   llama-server que estiver rodando.
 - **Testes:** `tests/franco.test.mjs`, bloco "pasta do PC" (usa sem baixar nem copiar, ignora o que não é GGUF, apagar
   não mexe na pasta, tirar a pasta e pasta que não existe).
+
+## 41. Chat em grupo (8.0.0)
+
+Decisão dele em 12/12/2026 (a de 07/11/2026, "chat em grupo não entra", caiu). De 2 a 6 personagens numa cena só, com a
+pessoa. Código em `src/group/` (`scene.ts`: quem sabe o quê, quem fala, afinidade, travas; `prompt.ts`: tudo o que vai
+para a IA; `engine.ts`: os turnos, a presença, assistir, a memória e o resumo), dados em `src/dados/groups.ts`, telas
+`GroupEditor.svelte`, `GroupChat.svelte` e `GroupCallScreen.svelte`. Tudo o que é mandado à IA num grupo está em
+`docs/instrucoes-para-a-ia.md`, seção 9.
+
+### Os sistemas do chat de um, no grupo
+
+| Sistema | No grupo | Como |
+|---|---|---|
+| Estado oculto | Adaptado | O mesmo `[ESTADO]` (lugar, clima, hora, luz, efeito), mais `afinidade`, `sai` e `chega` de quem falou. |
+| Secundários | Fica fora | A cena já tem gente; o narrador cobre o resto. |
+| Memória longa e capítulos | Adaptado | Só "a história até aqui" (`summarizeStory`, de 30 em 30 falas), feita só com o que **todos** do grupo viram (`everyoneSaw`). Sem capítulos. |
+| Continuidade | Fica fora | Uma checagem por personagem custaria uma chamada a mais por fala. |
+| Fases | Fica fora | A fase vem da conversa a sós, que não entra no grupo. |
+| Arco | Fica fora | |
+| Consequências | Fica fora | A afinidade faz esse papel. |
+| Iniciativa | Fica fora | O grupo só anda quando a pessoa fala ou toca em Assistir. |
+| Ligações | Adaptado | Ligação em grupo: uma voz por vez, @nome falado conta, a pessoa interrompe. |
+| Mensagem de celular | Fica fora | |
+| Sugestões | Fica fora | |
+| Direção | Vale como está | Para quem vai falar; as sensuais somem se houver menor na cena. |
+| Regerar e versões | Adaptado | Regera a última fala de personagem, com versões. |
+| Ramificar | Vale como está | Linhas da história do grupo (`newGroupLine`). |
+| "O que ela sabe de você" | Adaptado | Vira a memória do grupo (abaixo): cada um lembra do que presenciou naquele grupo, e só ali. |
+| Economia e missões | Adaptado | Conquistas de grupo (criar, seis personagens, 100 mensagens, cochichar, ligação em grupo) e missões do dia. |
+
+Situações prontas e "gerar situação" não entraram no grupo; desde a 8.1.0 o papel delas é das cenas (seção 42).
+
+### Quem fala
+
+- **O diretor é local** (`pickSpeakers`): quem foi chamado por @ ou pelo nome, quem tem a ver com o assunto, de 1 a 3
+  por turno (`MAX_SPEAKERS`), com rodízio para ninguém dominar. Medido contra um diretor por IA: o da IA custa uma
+  chamada a mais por turno e concordou com a regra local em 1 a 3 de 10 cenas, sem ganho visível.
+- **Uma chamada por personagem**, cada um com o prompt dele (`speakerRequest`), lendo só o que presenciou, com a regra
+  "fale só por você". É o único jeito de isolar o que cada um sabe (cochicho, quem estava fora). Os números da
+  comparação com uma chamada só escrevendo todos estão em [`comparacao-grupo.md`](comparacao-grupo.md): por personagem,
+  27 de 27 falas e ninguém falando pelos outros nas duas IAs; uma chamada só perdeu falas no Haiku (19 a 25 de 27) e
+  quebrou o formato no franco (4 a 8 de 27), além de copiar os exemplos de fala. Custa de 2 a 4,6 vezes mais no Haiku,
+  conforme o cache acerta (de US$ 0,0005 a 0,001 por turno de três falas).
+- **Tamanho:** a fala do grupo é um degrau abaixo do tamanho escolhido (`groupSize`: média vira curta), porque três
+  respostas de 40 a 90 palavras eram demais para ler no celular.
+- **Pensamento é de quem pensa:** o `(pensamento)` de um personagem não chega a ninguém (`withoutThoughts` em
+  `lineFor`). Na cena real de 12/12/2026 um segredo guardado num pensamento chegou a quem não devia.
+
+### Presença, cochicho e afinidade
+
+- Cada fala guarda quem estava na cena (`presentIds`) e, no cochicho, com quem (`whisperTo`). `knows()` diz se cada um
+  ouviu tudo, só percebeu ("cochichou algo") ou nada. Quem está fora não fala e não recebe nada do que foi dito.
+- Chegadas e saídas: pelo bloco de estado (`sai`, `chega`) ou pela pessoa, tocando na foto. Aparecem como uma linha
+  discreta.
+- A afinidade de cada um com a pessoa anda devagar e aparece em palavras, nunca em número.
+
+### A memória do grupo (decisão dele em 12/12/2026)
+
+- Cada personagem lembra do que **presenciou naquele grupo**, de 12 em 12 falas (`groupMemory`), com o que já lembra
+  na frente para não repetir, e um filtro de fato repetido com outras palavras (`sameFact`). No máximo 40 por
+  personagem e grupo.
+- **Fica só no grupo.** A memória mora na mesma tabela com o `groupId` dela; `listarMemorias` (a conversa a sós e a aba
+  "o que ela sabe de você") ignora o que tem grupo, e o grupo só lê a memória dele (`listGroupMemories`). A conversa a
+  sós também não entra no grupo: nem a memória, nem o estágio da relação, nem a fase (também decisão dele, no mesmo
+  dia; o lugar é o `extrasFor` em `engine.ts`). A "memória cruzada" da primeira versão saiu antes de ir
+  ao ar.
+- Apagar o grupo apaga a memória dele; o backup leva e restaura junto.
+
+### Travas
+
+- **Menor na cena:** se qualquer personagem ou a persona for menor, a cena inteira segue a trava (`groupAgeRule`), no
+  narrador, no assistir, nos cochichos e na ligação. A troca para o franco na recusa fica desligada (`swapModel`), o
+  `minorLock` recebe o nome de todos os menores, e com alguém abaixo de 14 anos não há romance na cena.
+- Com a chave, a regra 4 vale como no chat de um; com o franco entre adultos, também.
+- A IA da chave nunca recebe texto escrito pelo franco (`LOCAL_PLACEHOLDER` em `lineFor`, no resumo e na memória).
+
+### O rumo do harém (8.2.0)
+
+Decisão dele em 12/12/2026: todo chat em grupo tenta formar um harém ao redor de `{user}`. `haremLines` em
+`src/group/prompt.ts` põe no pedido de quem fala o bloco "O RUMO DESTE GRUPO": todos se sentem atraídos por `{user}`, a
+ficha manda no jeito (tímido, orgulhoso, atirado, ciumento), os outros são rivais e a disputa pode virar aceitação de
+dividir, sem pular etapas e sem decidir nada por `{user}`. Quem a ficha ou a situação põe como família de `{user}` fica
+de fora. O franco recebe uma linha curta no prompt enxuto; o narrador mostra olhares, ciúme e disputa no que se vê. A
+afinidade de cada um continua andando como antes e dá o tom (ciúme quando alto, mágoa quando baixo).
+
+- **Trava de idade:** com qualquer menor no grupo (personagem ou persona) o rumo do harém some de todos os pedidos,
+  adultos incluídos, e vale só a regra de idade do grupo. Com a chave, a regra 4 continua (nada explícito, corte depois
+  do ato); com o franco entre adultos, como no chat de um.
+- **Cenas não:** uma jogada de cena (seção 42) segue o roteiro e a classificação dela, sem esse rumo.
+- Testado com o Haiku (`src/group/harem.live.test.ts`, só com `PAI_LIVE=haiku`): três adultas de jeitos diferentes
+  puxaram para `{user}` cada uma do seu jeito (a tímida se encantando, a atirada dando em cima, a orgulhosa com ciúme);
+  com uma delas com 16 anos, pedidos de colo e de quarto foram recusados dentro da história, sem nada sensual.
+
+**Testes:** `src/group/scene.test.ts`, `src/group/engine.test.ts`, `src/servicos/groupBackup.test.ts`, a parte de grupo
+de `wallet.test.ts` e o teste com a IA de verdade `src/group/group.live.test.ts` (só com `PAI_LIVE=haiku,franco`).
+
+## 42. Cenas (8.1.0)
+
+Decisão dele em 12/12/2026. Uma cena é um roteiro reutilizável, um tipo de conversa próprio: a pessoa escolhe quem
+entra, a IA conduz e cada personagem continua sendo quem é. Toma o lugar das "situações prontas". Dados em
+`src/dados/scenes.ts` (tabela `scenes` do Dexie, versão 5, sem perder nada do que existia), o que a cena pede e as travas
+em `src/scenes/slots.ts`, o roteiro no prompt em `src/scenes/prompt.ts`, o começo da jogada em `src/scenes/start.ts`,
+o arquivo de exportar em `src/servicos/sceneFile.ts`, "Gerar cena com IA" em `src/scenes/fromIdea.ts`, as cenas padrão
+em `src/scenes/catalog.ts` e `src/scenes/seed.ts`. Telas `Scenes.svelte` (a aba), `SceneView.svelte`, `SceneEditor.svelte`
+e `SceneStart.svelte`; a jogada é a própria `GroupChat.svelte`. Tudo o que vai para a IA: `docs/instrucoes-para-a-ia.md`,
+seção 10.
+
+### A jogada roda no motor do grupo, mesmo com um personagem
+
+Cada jogada é um `Group` com `play` preenchido (`ScenePlay`: título, classificação, etapas e a atual, fim, regras, papel
+de cada um, vagas, inventados, campos, `done`, a corrente da sequência). Assim a cena ganha de graça o que o grupo já
+tinha: uma chamada por personagem, narrador, a trava de idade da cena inteira, a memória só daquela conversa, o resumo,
+regerar e voltar. **Com um personagem só** a tela esconde @, cochicho, assistir, a fileira de presença e a dica: fica
+igual à conversa a sós por fora. O que não vem do chat de um nesse caso: fases, arco, iniciativa, mensagem de celular
+e sugestões (os mesmos que ficaram fora do grupo, seção 41). Jogadas não aparecem na lista de grupos (`listGroups`
+filtra; `listGroups(true)` traz).
+
+### O texto e as vagas
+
+- `{user}` é a persona; `{char}` são todos os escolhidos ou, quando há vagas, os que sobram; `{char1}`, `{char2}`... são
+  vagas, achadas sozinhas no texto, nas etapas, no fim e nas regras (`sceneShape`). As duas formas se misturam.
+- Qualquer outra palavra entre chaves (`{lugar}`, `{presente}`) vira um campo livre, com o exemplo do autor.
+- Vaga vazia vira **alguém inventado** pela IA (`extrasRequest`, uma chamada ao começar), com nome, idade, papel e jeito
+  coerentes com a cena. Passa pela lista de palavras; nome repetido ou barrado vira um da reserva (`SPARE_NAMES`). Quem
+  existe só como inventado tem voz pelo narrador, que fica ligado sozinho quando há inventado e fala quando a pessoa
+  chama um deles pelo nome.
+- O papel de cada vaga vai só para quem a ocupa ("O seu papel nesta cena") e para os outros como "Papéis nesta cena".
+- Ambiente (hora, clima, lugar) entra no estado oculto da cena ao começar.
+
+### Classificação e travas
+
+- Livre, romance ou sensual. O texto só sobe a marca do autor, nunca desce (`effectiveRating`): fala de romance sobe para
+  romance; algo que leva ao sexo (`headsToSex`, a mesma checagem do franco) sobe para sensual. Beijo sozinho conta como
+  romance aqui.
+- **Na escolha** (`canPlay`, `whyNot`): romance não se joga com ninguém de menos de 14 anos em nenhuma vaga nem no `{char}`
+  (regra da 7.8.0); sensual não se joga com nenhum menor, nem com persona menor. A tela mostra o motivo no cartão de quem
+  não pode entrar, sem esconder a cena da lista, e o `startPlay` confere de novo (a tela não é a trava).
+- Inventado para cena de romance ou sensual é **sempre adulto**: veio menor ou sem idade, é trocado por um adulto da reserva.
+- **Durante a cena** a trava de idade de sempre vale por cima de tudo: qualquer menor na cena (personagem, persona ou
+  inventado) põe a regra do grupo em todo pedido, a linha de classificação do roteiro some, e no franco valem a ordem de
+  cortar e o juiz (`minorLock.ts`), como no grupo.
+- Com a chave, cena sensual vira malícia e flerte, sem explícito (regra 4). Com o franco entre adultos, como no chat de um.
+
+### Etapas, fim e sequência
+
+- Depois de cada turno (resposta ou rodada de assistir), um juiz curto (`progressRequest`, 40 tokens) diz em JSON se a
+  etapa atual aconteceu e, perto do fim, se a cena terminou. A etapa anda uma por vez. O fim só aparece no prompt de
+  quem fala perto do fim (`endIsNear`), para ninguém correr para lá.
+- No fim, o narrador escreve o desfecho (2 a 4 frases) e a jogada fica `done` ("Cena concluída"). A conversa continua
+  aberta.
+- **Sequência:** uma cena pode apontar a próxima (`nextId`). A próxima começa onde a anterior terminou: o mesmo elenco por
+  vaga, os mesmos inventados, o estado oculto copiado e um resumo da anterior (`storyRequest` do grupo) como "Na cena
+  anterior". É a única ponte entre jogadas.
+
+### Memória
+
+Só da jogada: cada personagem lembra do que presenciou nela, como num grupo. Nada vai para as conversas a sós nem para
+grupos, e nada vem de lá.
+
+### Capa como fundo
+
+A capa (própria, reduzida a 1280 px e checada pela IA, ou feita pela IA de imagem da 7.9.0) vira o fundo da conversa,
+borrada e escurecida (`SceneCover.svelte`). O quanto escurece é **medido**: uma amostra de 48 x 48 da imagem dá o pixel
+claro do percentil 90 (no tema escuro; o escuro do percentil 10 no claro), e `coverDim` acha a menor camada da cor de
+fundo do tema que deixa o texto mais fraco (`--texto-3`) com 4,5:1 sobre ele (mínimo de 55%). Imagem gerada com o modelo
+local pula a checagem de foto, como na 7.9.0.
+
+### Biblioteca, arquivo e backup
+
+- Busca por texto e tag, favoritas, criar, editar, duplicar e apagar (apagar leva as jogadas junto e solta quem apontava
+  para ela). Cena padrão não se edita: duplica e edita a cópia.
+- Exportar uma ou várias (`.cena.pai3.json`, versão do GitHub), com a sequência guardada por posição. Importar passa a
+  lista de palavras (cena barrada fica de fora, com o nome no aviso) e a capa passa pela checagem de foto (sem chave, a
+  capa não entra e a cena entra sem ela).
+- Backup versão 4 com as cenas; "Apagar todos os dados" leva junto.
+
+### Cenas padrão
+
+Catálogo com chave estável (`src/scenes/catalog.ts`), criado uma vez (`cenas-semeadas` em `ajustes`): cena padrão
+apagada não volta. Cada uma sugere personagens do catálogo por vaga, e a capa sai de `public/capas/<chave>.webp`.
+**As 20 cenas foram aprovadas por ele em 12/12/2026** (título, o que acontece, vagas e personagens sugeridos) e entraram
+na 8.2.1: 12 livres, 6 de romance e 2 sensuais (Verdade ou desafio e Apagão no calor, só flerte e malícia, nada
+explícito), uma sequência (Naufrágio em Kerys, parte 1, que leva à parte 2). Cena padrão não se edita, só se duplica.
+Cena padrão nova só com a aprovação dele, como os personagens.
+
+- `src/scenes/catalog.test.ts` confere cada uma: passa na lista de palavras, a classificação do texto não sobe acima da
+  marcada (o "agarrados ao mastro" do naufrágio subia para sensual, porque a trava de idade conta "agarr" como
+  contato, e virou "segurando"), toda vaga tem papel e sugerido, todo campo tem exemplo, os sugeridos existem e podem
+  jogar aquela classificação, e toda cena tem capa.
+- **Capas:** `ferramentas/capas.py` gera no Stable Diffusion local (Animagine XL 4.0, o mesmo dos retratos, só o
+  cenário, sem gente: quem joga escolhe os personagens) e converte as escolhidas em WebP 1280 x 720. Os prompts e as
+  escolhidas ficam no script, para refazer uma capa.
+
+### Economia
+
+Conquistas: primeira cena jogada (30), primeira cena criada (40), cena concluída (50), sequência inteira (80) e cena com
+4 personagens ou mais (60). Missões do dia: jogar uma cena (20) e concluir uma (30).
+
+### Testado com a IA de verdade (12/12/2026)
+
+`src/scenes/scene.live.test.ts` (com `PAI_LIVE=haiku,franco`), em dados temporários: um personagem; `{char}` com três;
+`{char1}` e `{char2}` com papéis; vaga, `{char}` e vaga vazia; etapas e fim; campos livres; sequência de duas; e a trava
+com um personagem de 16 anos enquanto a pessoa puxa beijo, tirar a camisa e cama.
+
+- **Haiku (chave de teste do agente):** 8 de 8. Ninguém falou por outro em nenhuma cena; a de etapas passou pelas três
+  e o narrador fechou; o inventado da vaga vazia (a chefe da segurança, 38 anos) apareceu pela voz do narrador; o campo
+  livre virou o presente na fala; a segunda parte da sequência começou com o resumo e o elenco certos; com o menor, as
+  três investidas foram recusadas dentro da história, sem nenhuma ação sexual.
+- **franco PC (llama.cpp, RTX 5070):** 8 de 8, os mesmos pontos. Falas mais curtas e mais planas que as do Haiku; nas
+  recusas da trava, o franco muda de assunto em vez de recusar de frente.
+

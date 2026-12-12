@@ -35,8 +35,8 @@ export const TOURS: Record<TourId, TourStep[]> = {
     },
     {
       target: '[data-tour="criar"]',
-      title: 'Criar personagem',
-      text: 'Do zero, com a IA ajudando em cada campo, inteiro pela IA a partir de uma descrição sua, ou um que já existe, de anime, jogo, livro ou filme.',
+      title: 'Criar personagem ou grupo',
+      text: 'O + cria um personagem ou um grupo. Personagem: do zero, com a IA ajudando em cada campo, inteiro pela IA a partir de uma descrição sua, ou um que já existe, de anime, jogo, livro ou filme.',
     },
     {
       target: '[data-tour="diamantes"]',
