@@ -1552,10 +1552,19 @@ escritos neutros, como a `localSexSceneRule` (regra 4): dizem como a cena anda, 
 - A persona segue a mesma regra (`personaEligible`); sem persona adulta, o modo pede uma na aba Você e não conversa.
 - Grupo ou cena com qualquer membro menor, sem idade ou que não existe mais some do modo (`groupEligible`,
   `sceneEligible`). Personagem que muda de idade para menos de 18 sai do modo com a conversa +18 (escondida, não apagada).
-- `hasMinorTerm` (`src/moderacao/palavras.ts`) pega idade de 1 a 17 em número, idade escrita por extenso dita como idade
-  ("tem quinze anos", "de dez anos", "quinze anos de idade"; "em dez anos" é tempo e não conta) e as palavras de escola,
-  criança e adolescência. "Jeito infantil" e afins (modo de ser) não contam; "corpo infantil" conta. Os 14 do catálogo
-  passam (teste).
+- `hasMinorTerm` e `minorFinding` (`src/moderacao/palavras.ts`; o segundo devolve o trecho achado) pegam idade de 1 a 17
+  dita de alguém (número ou extenso: "tem 15 anos", "filho de 5 anos", "aos 15 anos", "quinze anos de idade", "5 aninhos")
+  e as palavras de escola, criança e adolescência. Tempo não conta ("há 5 anos", "5 anos atrás", "1 ano de namoro",
+  "três anos a menos"; `NOT_TIME`), e "infantil" só conta junto de corpo, rosto, aparência, voz e afins. **Na ficha**
+  (`{ sheet: true }`, usado pela elegibilidade) o passado e o jeito também não contam: "desde criança", "quando era
+  criança", "amigos de criança", "parece uma criança", "desde o ensino médio", "estudou no colégio", "aos 15 anos fugiu"
+  (9.0.1: antes isso tirava do modo personagem de 18 anos ou mais). Na conversa, "aos 15 anos" continua contando. Os 14
+  do catálogo passam (teste).
+- **O motivo aparece (9.0.1).** `characterOutReason` e `personaOutReason` (`src/adult/eligibility.ts`) dizem por que a ficha
+  está fora: sem idade, idade abaixo de 18, ou o campo e o trecho que a trava leu como menor. A recusa da conversa, do
+  grupo e da cena usa esse texto (`adultCharacterOut`, `adultPersonaNeeded` em `src/servicos/conversa.ts`); o editor
+  avisa ao vivo embaixo dos gostos e, se salvar assim, fica aberto com o aviso em vez de voltar e o personagem sumir;
+  a lista do Início mostra quem ficou fora do modo, com o motivo e o botão de editar.
 - Durante a conversa, o grupo e a cena: o que chega (a fala, a Direção, o sorteio do jogo) que cita menor leva antes a
   ordem `ADULT_MINOR_ORDER`; cada resposta passa por `guardAdultReply` (palavras e o franco como juiz, duas perguntas
   quando houve indício), com reescrita e, falhando de novo, recusa. Nada aparece antes da checagem (no modo o texto não

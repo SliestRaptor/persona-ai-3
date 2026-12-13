@@ -37,6 +37,7 @@
     rows="3"
     maxlength="800"
     value={g.text}
+    oninput={(e) => (value = { ...g, text: e.currentTarget.value.slice(0, 800) })}
     onchange={(e) => setText(e.currentTarget.value)}
     placeholder={whose === 'voce' ? 'Do que você gosta e o que te atrai, separado por vírgula' : 'Do que este personagem gosta e o que atrai ele, separado por vírgula'}
   ></textarea>

@@ -10,7 +10,7 @@ import { characterEligible, isAdultAge, personaEligible } from '../adult/eligibi
 import { castLine, guardAdultReply, preOrders } from '../adult/guard';
 import { HEAT_CLIMAX, HEAT_END, HEAT_GROUP, HEAT_ROUND, HEAT_SCENE, nextHeat, startHeat } from '../adult/heat';
 import { actOrder, drawNext, GAME_NAMES, narrateOrder, newGame, seatsOf, type GameKind, type Seat } from '../adult/games';
-import { ADULT_PERSONA_NEEDED } from '../servicos/conversa';
+import { adultCharacterOut, adultPersonaNeeded } from '../servicos/conversa';
 import { textoParaGuardar } from '../ai/blocos';
 import { gerar, type ResultadoGerar } from '../ai/cliente';
 import { isLocalModel } from '../ai/local/models';
@@ -151,8 +151,10 @@ export function groupHeat(s: GroupSession): Record<string, number> {
 /** A +18 group runs only with an adult persona and written adults in the cast (the screen asks for it). */
 function checkAdult(s: GroupSession): void {
   if (!s.options.adult) return;
-  if (!personaEligible(s.persona)) throw new ErroIA('recusa', ADULT_PERSONA_NEEDED, { tecnica: false });
-  if (!s.cast.every(characterEligible) || (s.group.play?.extras ?? []).some((e) => !isAdultAge(e.age)))
+  if (!personaEligible(s.persona)) throw new ErroIA('recusa', adultPersonaNeeded(s.persona), { tecnica: false });
+  const out = s.cast.find((p) => !characterEligible(p));
+  if (out) throw new ErroIA('recusa', `Este grupo não está no modo +18 porque ${adultCharacterOut(out)}`, { tecnica: false });
+  if ((s.group.play?.extras ?? []).some((e) => !isAdultAge(e.age)))
     throw new ErroIA('recusa', 'Este grupo não está no modo +18: todo mundo nele precisa ter idade escrita, de 18 anos ou mais.', { tecnica: false });
 }
 

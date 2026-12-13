@@ -232,7 +232,7 @@ describe('grupo +18', () => {
 
   it('grupo com alguém sem idade não roda no modo', async () => {
     const s = await adultGroup([22, null]);
-    await expect(sendLine(s, { text: 'oi' })).rejects.toThrow('idade escrita');
+    await expect(sendLine(s, { text: 'oi' })).rejects.toThrow('a ficha está sem idade');
   });
 
   it('o jogo sorteia, o narrador e quem foi sorteado falam, e os limites ficam fora do sorteio', async () => {

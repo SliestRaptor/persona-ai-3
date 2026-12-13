@@ -9,7 +9,8 @@
   import { gravarAjuste, lerAjuste, lerPersona, listarPersonagens } from '../dados/repositorio';
   import type { Personagem } from '../dados/tipos';
   import { ehRomance } from '../servicos/relacionamento';
-  import { iaPronta } from '../estado/config.svelte';
+  import { adultOn, iaPronta } from '../estado/config.svelte';
+  import { characterOutReason } from '../adult/eligibility';
   import { wallet } from '../economia/wallet.svelte';
   import { guardarImportado } from '../estado/importado';
   import { SO_GITHUB } from '../estado/loja';
@@ -39,6 +40,7 @@
   }
 
   let personagens = $state<Personagem[]>([]);
+  let foraDoModo = $state<{ p: Personagem; why: string }[]>([]);
   let recentes = $state<Recente[]>([]);
   let grupos = $state<RecentGroupCard[]>([]);
   /** Characters and groups together, newest first. */
@@ -115,6 +117,14 @@
     avisoIos = precisaDoAvisoDoIos() && !(await lerAjuste<boolean>('aviso-ios', false));
     nome =(await lerPersona()).nome.trim();
     personagens = await listarPersonagens();
+    // 9.0.1: in the +18 mode the ones left out are listed with the reason, instead of just vanishing.
+    if (adultOn()) {
+      const shown = new Set(personagens.map((p) => p.id));
+      foraDoModo = (await listarPersonagens(true))
+        .filter((p) => !shown.has(p.id))
+        .map((p) => ({ p, why: characterOutReason(p) }))
+        .filter((x): x is { p: Personagem; why: string } => !!x.why);
+    }
 
     recentes = (await listRecentChats(nome, personagens)).map((r) => ({ personagem: r.personagem, ultima: r.preview, quando: r.when }));
     grupos = (await recentGroups()).map(({ group, last, when }) => {
@@ -469,10 +479,58 @@
         </li>
       </ul>
     {/if}
+
+    {#if foraDoModo.length > 0}
+      <details class="fora-do-modo">
+        <summary>{foraDoModo.length === 1 ? '1 personagem seu está' : `${foraDoModo.length} personagens seus estão`} fora do modo +18</summary>
+        <ul>
+          {#each foraDoModo as f (f.p.id)}
+            <li>
+              <a class="ui-botao" href={`#/editar/${f.p.id}`}>Editar {f.p.nome}</a>
+              <span>{f.why.charAt(0).toUpperCase() + f.why.slice(1)}</span>
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {/if}
   </section>
 </main>
 
 <style>
+  .fora-do-modo {
+    margin: var(--e-6) 0 0;
+    padding: var(--e-4);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-card);
+    background: var(--superficie);
+    color: var(--texto-2);
+    font-size: var(--t-pequeno);
+  }
+
+  .fora-do-modo summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: var(--texto-1);
+  }
+
+  .fora-do-modo ul {
+    list-style: none;
+    margin: var(--e-3) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--e-4);
+  }
+
+  .fora-do-modo li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--e-2);
+  }
+
   .pilula-diamantes {
     display: inline-flex;
     align-items: center;

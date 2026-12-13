@@ -1,5 +1,12 @@
 # Changelog
 
+## 9.0.1 (13/12/2026)
+
+### Corrigido
+- No modo +18, personagem com 18 anos ou mais era barrado como se tivesse menos por frases comuns na ficha, como "há 5 anos", "1 ano de namoro", "desde criança", "estudou no colégio", "educação infantil" ou "sorriso infantil". Agora só conta idade dita de alguém ("tem 15 anos", "filho de 5 anos") e o que descreve a pessoa como criança hoje.
+- A mensagem de quem fica fora do modo dizia "sem idade definida" mesmo com a idade escrita. Agora diz o motivo de verdade: sem idade, idade abaixo de 18 ou o campo e o trecho que a trava leu como menor, para você saber o que mudar. Vale para conversa, grupo e cena.
+- Personagem salvo com algo que tira do modo não some mais calado: o editor avisa embaixo dos gostos enquanto você escreve, e ao salvar fica aberto explicando o porquê. No Início, com o modo ligado, aparece a lista de quem ficou de fora, com o motivo e o botão de editar. Nada é apagado.
+
 ## 9.0.0 (13/12/2026)
 
 ### Novo

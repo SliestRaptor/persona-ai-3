@@ -255,16 +255,71 @@ export function minorReferents(texto: string): string[] {
 /** 9.0.0: more ways to say "under 18" that the +18 mode watches for (on top of the MENOR list). */
 const MINOR_MORE = ['adolescente*', 'aninho*', 'pre adolescencia', 'puberdade', 'ensino fundamental', 'ensino medio', 'primeiro colegial', 'segundo colegial', 'terceiro colegial', 'teen', 'teens', 'mocinha de escola', 'uniforme escolar', 'colegio', 'escolinha', 'pirralh*', 'ninfet*', 'novinho*'];
 
+// 9.0.1: the age is read with the digits kept (the moderation normalizer turns them into leet letters), and only
+// as somebody's age: "há 5 anos", "1 ano de namoro" and "faz 3 anos" are time, not an age, and used to throw an
+// adult character out of the mode.
+const AGE_NUMBER = `(?:1[0-7]|[1-9]|${AGE_WORD}|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove)`;
+const YEARS = '(?:anos?|aninhos?)';
+const NOT_TIME = '(?!\\s+(?:que|atras|depois|antes|seguidos|a menos|a mais|de diferenca|de atraso|de vantagem|de (?:experiencia|casa|carreira|empresa|namoro|casad\\w*|casamento|relacionamento|profissao|estrada|servico|trabalho|uniao|amizade|treino|estudo\\w*|pratica)))';
+const AGE_OF_SOMEONE = new RegExp(
+  [
+    `(?:tem|tenho|tinha|tera|teria|aos|com|completa\\w*|completou|fez|fara|idade de|vai fazer)\\s+${AGE_NUMBER}\\s+${YEARS}${NOT_TIME}`,
+    `${AGE_NUMBER}\\s+${YEARS}\\s+de\\s+idade`,
+    `(?:menin[ao]s?|garot[ao]s?|criancas?|filh[ao]s?|irmas?|irmaos?|sobrinh[ao]s?|net[ao]s?|entead[ao]s?|prim[ao]s?|bebes?|moc[ao]s?|alguem|pessoa|ela|ele|alun[ao]s?)\\s+(?:de|com)\\s+${AGE_NUMBER}\\s+${YEARS}`,
+    `${AGE_NUMBER}\\s+aninhos?`,
+  ]
+    .map((r) => `(?<![a-z0-9])${r}(?![a-z0-9])`)
+    .join('|'),
+);
+
+/** "infantil" counts only about the body or the look ("corpo infantil"), not "educação infantil" or "sorriso infantil". */
+const CHILDLIKE_LOOK = /(?<![a-z])(?:(?:corpo|rosto|cara|carinha|aparencia|feicoes|tracos|fisico|estatura|voz)\s+(?:[a-z]+\s+){0,2}infantil|infantil\s+(?:[a-z]+\s+)?(?:corpo|rosto|aparencia|fisico))(?![a-z])/;
+
+// A sheet tells the life of an adult: the past ("desde criança", "aos 15 anos", "estudou no colégio") and a
+// manner ("parece uma criança quando...") are not the character being under 18. Only for sheets: a chat line with
+// "aos 15 anos" still warns the guard.
+const SHEET_PAST = [
+  /(?<![a-z])(?:desde |quando (?:ainda )?(?:era|eramos|ela era|ele era|eu era) |(?:era|eram) (?:so |apenas |ainda )?(?:uma |umas )?|parece (?:uma )?|parecia (?:uma )?|como (?:uma )?|feito (?:uma )?|que nem (?:uma )?|(?:amig\w*|sonho\w*|foto\w*|medo\w*|lembranc\w*|epoca|tempo\w*|coisa\w*|brincadeira\w*|trauma\w*|paixao) de )criancas?(?![a-z])/g,
+  /(?<![a-z])(?:desde (?:o|a)|(?:na |da )?epoca d[oae]s?|(?:no |nos |do )?tempos? d[oae]s?|amig\w* d[oae]s?|colega\w* d[oae]s?|estudou n[oa]s?|estudava n[oa]s?|terminou (?:o|a)|formou\w* n[oa]s?|quando (?:estava|estudava|fazia) n?[oa]?s?|anos d[oae]s?|ex alun[ao]s? d[oae]s?)\s+(?:colegio|ensino medio|ensino fundamental|colegial|escola|escolinha)(?:\s+[a-z]+)?(?![a-z])/g,
+  new RegExp(`(?<![a-z0-9])aos\\s+${AGE_NUMBER}\\s+${YEARS}(?![a-z0-9])`, 'g'),
+  /(?<![a-z])teen\s+(?:drama|dramas|movie|movies|filme|filmes|serie|series)(?![a-z])/g,
+];
+
+const plainForAge = (texto: string): string => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+export interface MinorFindingOptions {
+  /** A character or persona sheet: the past and a manner do not count (see SHEET_PAST). */
+  sheet?: boolean;
+}
+
 /**
- * 9.0.0: the text says or suggests someone is under 18 (an age from 1 to 17, child, teen, school words).
- * Strict on purpose: in the +18 mode a false alarm only costs a rewrite.
+ * 9.0.0: the text says or suggests someone is under 18, and 9.0.1: the words that said it (to tell the person
+ * why), or null. Strict on purpose about an age, a child, a teen or school now; time spans, the past of an adult
+ * sheet and manners do not count.
  */
-export function hasMinorTerm(texto: string): boolean {
-  if (!texto.trim()) return false;
-  const n = normalizarParaModeracao(texto);
-  // "um jeito quase infantil" is a manner, not an age (a catalog sheet has it); "corpo infantil" still counts.
-  const manner = /\b(jeito|modo|birra|teimosia|ciume|ciumes|orgulho|competitivo|competitiva|manha|humor|riso|risada|alegria)\s+(?:de um jeito\s+)?(?:quase |meio |um pouco |bem |tao |muito )?infantil\b/g;
-  const separado = n.separado.replace(manner, ' ');
-  const junto = separado.replace(/ /g, '');
-  return WRITTEN_MINOR_AGE.test(separado) || temAlgum([separado, junto], [...MENOR, ...MINOR_MORE]);
+export function minorFinding(texto: string, opts: MinorFindingOptions = {}): string | null {
+  if (!texto.trim()) return null;
+  let plain = plainForAge(texto);
+  if (opts.sheet) for (const r of SHEET_PAST) plain = plain.replace(r, ' ');
+  const age = plain.match(AGE_OF_SOMEONE);
+  if (age) return age[0];
+  const look = plain.match(CHILDLIKE_LOOK);
+  if (look) return look[0];
+  // The word lists run on the moderation normalizer (leet), over what is left of the text.
+  const n = normalizarParaModeracao(plain);
+  const words = [...MENOR, ...MINOR_MORE].filter((t) => t !== IDADE_DE_MENOR && t !== 'infantil');
+  // `junto` glues letters spelled apart ("n o v i n h a").
+  for (const x of [n.separado, n.junto]) {
+    const w = x.match(WRITTEN_MINOR_AGE);
+    if (w) return w[0];
+    for (const t of words) {
+      const m = x.match(regexDoTermo(t));
+      if (m) return m[0];
+    }
+  }
+  return null;
+}
+
+export function hasMinorTerm(texto: string, opts: MinorFindingOptions = {}): boolean {
+  return minorFinding(texto, opts) !== null;
 }

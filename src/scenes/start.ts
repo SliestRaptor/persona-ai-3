@@ -3,7 +3,7 @@
 // sequence (its summary and its state; nothing else of it comes along).
 
 import { characterEligible, personaEligible } from '../adult/eligibility';
-import { ADULT_PERSONA_NEEDED } from '../servicos/conversa';
+import { adultCharacterOut, adultPersonaNeeded } from '../servicos/conversa';
 import { gerar } from '../ai/cliente';
 import { lerObjetoJson, texto } from '../ai/json';
 import { nomeDoUsuario } from '../ai/prompt';
@@ -120,9 +120,9 @@ export async function startPlay(choice: StartChoice, options: OpcoesDoChat, fetc
   // 9.0.0: a +18 scene is played only by written adults, the persona included, and only by the franco.
   if (scene.adult) {
     if (!options.adult) throw new StartError('Esta cena é do modo +18: ligue o modo nas Configurações para jogar.');
-    if (!personaEligible(persona)) throw new StartError(ADULT_PERSONA_NEEDED);
+    if (!personaEligible(persona)) throw new StartError(adultPersonaNeeded(persona));
     const out = cast.filter((p) => !characterEligible(p));
-    if (out.length) throw new StartError(`Só entra quem tem idade escrita, de 18 anos ou mais: ${out.map((p) => p.nome).join(', ')}.`);
+    if (out.length) throw new StartError(out.map(adultCharacterOut).join(' '));
   }
 
   // The scene before in a sequence: the same made-up people stay in the same slots.

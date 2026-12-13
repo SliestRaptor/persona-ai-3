@@ -45,6 +45,7 @@
   import { isLocalModel } from '../ai/local/models';
   import { desktopApp } from '../servicos/desktop';
   import GostosField from '../componentes/GostosField.svelte';
+  import { characterOutReason } from '../adult/eligibility';
 
   let { personagemId = null }: { personagemId?: number | null } = $props();
 
@@ -120,7 +121,7 @@
   const makeSpeech = $derived(speechChoice ?? speechAuto);
   let erroAoSalvar = $state('');
   let recusa = $state<FichaRecusada | null>(null);
-  let aposSalvar = $state<{ faltou: string[]; erro: string | null; nomeAjustado: boolean } | null>(null);
+  let aposSalvar = $state<{ faltou: string[]; erro: string | null; nomeAjustado: boolean; foraDoModo?: string | null } | null>(null);
   let gerandoOQueFalta = $state(false);
 
   let confirmarSair = $state(false);
@@ -171,6 +172,9 @@
   let imgBusy = $state(false);
   const ocupado = $derived(gerandoCampo !== null || gerandoParte !== null || gerandoOQueFalta || canonBusy || alterBusy || ideaBusy || imgBusy);
   const menor = $derived(ficha.idade != null && ficha.idade < 18);
+  // 9.0.1: with the +18 mode on, say right away (and after saving) why this sheet stays out of it, instead of
+  // the character just vanishing from the list. Shown once there is a name, so a blank sheet is not scolded.
+  const foraDoModo = $derived(adultOn() && ficha.nome.trim() ? characterOutReason(ficha as Personagem) : null);
   // 7.8.0: under 14 there is no romance at all; a sheet set to romance turns into friendship and adventure.
   const crianca = $derived(tooYoungForRomance(ficha));
   $effect(() => {
@@ -638,6 +642,7 @@
       // 6.8.0: a sparkle when a new character comes to life (not on every later edit).
       if (ehNovo) playSound('created');
       await apagarRascunho(idAtual);
+      rascunho = null;
       clearTimeout(relogio);
       idAtual = r.personagem.id ?? null;
       original = fichaDoPersonagem(r.personagem);
@@ -651,14 +656,15 @@
       alterDone = null;
       beforeAlter = null;
       const incompleto = r.faltou.length > 0 || r.erroDoPacote !== null;
+      const out = adultOn() ? characterOutReason(r.personagem) : null;
       const next = () => {
-        if (!incompleto && !r.nomeAjustado) {
+        if (!incompleto && !r.nomeAjustado && !out) {
           if (ehNovo && idAtual != null) ir({ tela: 'chat', personagemId: idAtual });
           else voltar();
           return;
         }
-        aposSalvar = { faltou: r.faltou, erro: r.erroDoPacote, nomeAjustado: r.nomeAjustado };
-        etapa = ULTIMA;
+        aposSalvar = { faltou: r.faltou, erro: r.erroDoPacote, nomeAjustado: r.nomeAjustado, foraDoModo: out };
+        if (!out) etapa = ULTIMA;
       };
       const summary = r.personagem.cartao.trim();
       const speech = r.personagem.exemplosDeFala.trim();
@@ -900,9 +906,17 @@
         </div>
       {/if}
 
+      {#if foraDoModo && !aposSalvar?.foraDoModo}
+        <div class="cartao-aviso ruim" role="status">
+          <strong>Fora do modo +18</strong>
+          <span>Assim, {ficha.nome.trim()} não entra no modo +18 porque {foraDoModo}</span>
+        </div>
+      {/if}
+
       {#if aposSalvar}
-        <div class="cartao-aviso" class:ruim={!!aposSalvar.erro}>
+        <div class="cartao-aviso" class:ruim={!!aposSalvar.erro || !!aposSalvar.foraDoModo}>
           <strong>Personagem salvo</strong>
+          {#if aposSalvar.foraDoModo}<span>Mas {ficha.nome.trim()} ficou fora do modo +18 e não aparece nas listas enquanto o modo estiver ligado, porque {aposSalvar.foraDoModo} Nada foi apagado: corrija aqui e salve de novo.</span>{/if}
           {#if aposSalvar.nomeAjustado}<span>Já havia alguém com esse nome, então ele ficou como "{ficha.nome}".</span>{/if}
           {#if aposSalvar.erro}<span>{aposSalvar.erro}</span>{/if}
           {#if aposSalvar.faltou.length}
@@ -912,7 +926,7 @@
             {#if aposSalvar.faltou.length && temChave}
               <button class="ui-botao principal" type="button" onclick={completar} disabled={ocupado}>{gerandoOQueFalta ? 'Gerando...' : 'Gerar o que falta'}</button>
             {/if}
-            {#if idAtual != null}<a class="ui-botao" href={`#/chat/${idAtual}`}>Ir conversar</a>{/if}
+            {#if idAtual != null && !aposSalvar.foraDoModo}<a class="ui-botao" href={`#/chat/${idAtual}`}>Ir conversar</a>{/if}
           </div>
         </div>
       {/if}
@@ -1141,7 +1155,10 @@
           <CampoComIA id="e-desc" rotulo="Descrição" linhas={5} bind:valor={ficha.descricao} maxlength={3000} ajuda={'Quem é, de onde conhece {user}, o que existe entre os dois agora.'} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'descricao'} erro={erros.descricao} aoGerar={(m) => gerarDoCampo('descricao', m)} aoAcrescentar={(p) => gerarDoCampo('descricao', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('descricao', 'alterar', p)} aoDesfazer={anteriores.descricao !== undefined ? () => desfazer('descricao') : undefined} />
           <CampoComIA id="e-pers" rotulo="Personalidade" linhas={5} bind:valor={ficha.personalidade} maxlength={3000} ajuda="Jeito de falar, contradições, o que esconde, uma mania." podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'personalidade'} erro={erros.personalidade} aoGerar={(m) => gerarDoCampo('personalidade', m)} aoAcrescentar={(p) => gerarDoCampo('personalidade', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('personalidade', 'alterar', p)} aoDesfazer={anteriores.personalidade !== undefined ? () => desfazer('personalidade') : undefined} />
           <CampoComIA id="e-apar" rotulo="Aparência" linhas={3} bind:valor={ficha.aparencia} maxlength={1500} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'aparencia'} erro={erros.aparencia} aoGerar={(m) => gerarDoCampo('aparencia', m)} aoAcrescentar={(p) => gerarDoCampo('aparencia', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('aparencia', 'alterar', p)} aoDesfazer={anteriores.aparencia !== undefined ? () => desfazer('aparencia') : undefined} />
-          {#if adultOn()}<GostosField idPrefix="e" whose="personagem" bind:value={ficha.gostos} />{/if}
+          {#if adultOn()}
+            <GostosField idPrefix="e" whose="personagem" bind:value={ficha.gostos} />
+            {#if foraDoModo}<p class="ui-erro" role="status">Assim, fica fora do modo +18: {foraDoModo}</p>{/if}
+          {/if}
         </section>
 
         <!-- ===== 3. História ===== -->

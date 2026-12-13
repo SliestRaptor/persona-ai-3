@@ -49,7 +49,7 @@ import { estagiosDe, indiceDoEstagio } from './relacionamento';
 import { gerarSecundarios } from './secundarios';
 import { simularResposta } from './simulacao';
 import { crossesLine, headsToSex, minorCutOrder } from './minorLock';
-import { characterEligible, personaEligible } from '../adult/eligibility';
+import { characterEligible, characterOutReason, personaEligible, personaOutReason } from '../adult/eligibility';
 import { castLine, guardAdultReply, preOrders } from '../adult/guard';
 import { HEAT_CLIMAX, HEAT_CONVERSATION, HEAT_END, HEAT_ROUND, nextHeat } from '../adult/heat';
 
@@ -82,6 +82,17 @@ export interface OpcoesDoChat {
 /** 9.0.0: the persona or the character cannot be in the +18 mode (the screen asks for an adult persona). */
 export const ADULT_PERSONA_NEEDED = 'O modo +18 só funciona com uma persona adulta: escolha ou ajuste, na aba Você, um perfil com idade de 18 anos ou mais.';
 export const ADULT_CHARACTER_OUT = 'Este personagem não está no modo +18: só entra quem tem idade escrita na ficha, de 18 anos ou mais.';
+
+/** 9.0.1: the refusal says why (no age, under 18, or the words in which field), not always "no age". */
+export function adultCharacterOut(p: Personagem): string {
+  const why = characterOutReason(p);
+  return why ? `${p.nome} está fora do modo +18: ${why}` : ADULT_CHARACTER_OUT;
+}
+
+export function adultPersonaNeeded(p: Persona): string {
+  const why = personaOutReason(p);
+  return why ? `O seu perfil está fora do modo +18: ${why}` : ADULT_PERSONA_NEEDED;
+}
 
 /** 9.0.0: the hidden arousal of a conversation now. */
 export const heatOf = (e: EstadoDaConversa): number => e.heat ?? HEAT_CONVERSATION;
@@ -235,8 +246,8 @@ async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: Es
     ...(p.opcoes.adult ? { adult: { limits: p.opcoes.adult.limits, heat: heatOf(estado) } } : {}),
   };
   if (p.opcoes.adult) {
-    if (!personaEligible(persona)) throw new ErroIA('recusa', ADULT_PERSONA_NEEDED, { tecnica: false });
-    if (!characterEligible(p.personagem)) throw new ErroIA('recusa', ADULT_CHARACTER_OUT, { tecnica: false });
+    if (!personaEligible(persona)) throw new ErroIA('recusa', adultPersonaNeeded(persona), { tecnica: false });
+    if (!characterEligible(p.personagem)) throw new ErroIA('recusa', adultCharacterOut(p.personagem), { tecnica: false });
   }
   return { ctx, persona, historico };
 }

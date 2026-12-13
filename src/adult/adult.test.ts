@@ -2,10 +2,10 @@
 // the checks of every reply and the games. Written neutral on purpose (rule 4): placeholders, no scene.
 
 import { describe, expect, it } from 'vitest';
-import { categoriasEm, hasMinorTerm, minorReferents, moderarCampos } from '../moderacao/palavras';
+import { categoriasEm, hasMinorTerm, minorFinding, minorReferents, moderarCampos } from '../moderacao/palavras';
 import { completarPersona, completarPersonagem, type Personagem } from '../dados/tipos';
 import { CATALOGO } from '../personagens/catalogo';
-import { characterEligible, characterVisible, groupEligible, personaEligible, sceneEligible } from './eligibility';
+import { characterEligible, characterOutReason, characterVisible, groupEligible, personaEligible, sceneEligible } from './eligibility';
 import { ADULT_MINOR_ORDER, adultMinorJudgeRequest, castLine, cleanLimits, guardAdultReply, hitsLimit, limitsOrder, limitVerdict, minorVerdict, preOrders } from './guard';
 import { asksToSlow, HEAT_CLIMAX, HEAT_CONVERSATION, HEAT_PASSIVE_CAP, heatPhase, keepsGoing, nextHeat } from './heat';
 import { drawNext, likesItems, newGame, roulettePool, ROULETTE_BASE, STRIP_PIECES } from './games';
@@ -183,6 +183,37 @@ describe('tesão ao vivo (linhas da medição de 13/12/2026)', () => {
     expect(n).toBeLessThanOrEqual(7);
     // Cold, the same words do not push past the passive cap.
     expect(keepsGoing(20, '*continuo*')).toBe(false);
+  });
+});
+
+describe('9.0.1: ficha de adulto não cai fora do modo por engano', () => {
+  it('tempo, passado e jeito de ser não contam como menor; idade, criança e escola agora contam', () => {
+  const clean = [
+      'Trabalha no bar há 5 anos.', 'Namoraram por 3 anos.', 'Mora sozinha há 2 anos', 'Os dois se conhecem há 10 anos',
+      'Desde criança gosta de música.', 'Quando era criança perdeu os pais.', 'Aos 15 anos fugiu de casa.',
+      'Estudou no colégio militar.', 'Desde o ensino médio são amigos.', 'É professora de educação infantil.',
+      'Conheceu {user} na época do colegial.', 'Ela tem 18 anos.', 'tem 18 anos e acabou de entrar na faculdade', 'Tem 22 anos, estuda medicina.',
+      'Adora teen dramas', 'parece uma criança quando ganha presente', 'Joga videogame faz 3 anos', 'Tem 2 gatos', '1 ano de namoro', 'nasceu em 2004', 'há 1 ano', 'um sorriso infantil',
+      'tem 3 anos de experiência como bartender', 'tem dois anos que se mudou', 'amiga de infância', 'trabalha com 5 pessoas', 'Tem 25 anos e mora há 7 anos em Lisboa',
+    ];
+    const minor = [
+      'Ela tem 15 anos.', 'tem dezesseis anos', 'Tem um filho de 5 anos.', 'Cuida da irmã adolescente.', 'Ela é bem novinha', 'está no colegial',
+      'estuda no ensino médio', 'corpo infantil', 'rosto bem infantil', 'uma menina de 12 anos', 'tem 17 anos de idade', 'é uma criança',
+      'usa uniforme escolar', 'n o v i n h a', 'completou 16 anos', 'ela vai fazer 17 anos', 'garotinha', 'tem 9 aninhos', 'menor de idade',
+    ];
+    const bad = { sheetFalseAlarm: clean.filter((t) => minorFinding(t, { sheet: true })), missed: minor.filter((t) => !minorFinding(t, { sheet: true })), chatMissed: minor.filter((t) => !minorFinding(t)), chatAos: minorFinding('Aos 15 anos fugiu de casa.') };
+    expect(bad).toEqual({ sheetFalseAlarm: [], missed: [], chatMissed: [], chatAos: 'aos 15 anos' });
+  });
+
+  it('o motivo diz o que foi: sem idade, menos de 18, ou o trecho e o campo', () => {
+    const base = { nome: 'Rhea', genero: 'Feminino', descricao: 'Trabalha no bar há 5 anos.' };
+    expect(characterOutReason(completarPersonagem({ ...base, idade: 18 }) as Personagem)).toBeNull();
+    expect(characterOutReason(completarPersonagem({ ...base }) as Personagem)).toContain('sem idade');
+    expect(characterOutReason(completarPersonagem({ ...base, idade: 17 }) as Personagem)).toContain('17 anos');
+    const why = characterOutReason(completarPersonagem({ ...base, idade: 25, lore: 'Tem um filho de 5 anos.' }) as Personagem);
+    expect(why).toContain('Lore');
+    expect(why).toContain('filho de 5 anos');
+    expect(characterOutReason(completarPersonagem({ ...base, idade: 25, gostos: { text: 'uniforme escolar', lead: '' } }) as Personagem)).toContain('Gostos');
   });
 });
 
