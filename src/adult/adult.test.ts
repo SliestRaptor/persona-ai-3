@@ -10,6 +10,7 @@ import { ADULT_MINOR_ORDER, adultMinorJudgeRequest, castLine, cleanLimits, guard
 import { asksToSlow, HEAT_CLIMAX, HEAT_CONVERSATION, HEAT_PASSIVE_CAP, heatPhase, keepsGoing, nextHeat } from './heat';
 import { drawNext, likesItems, newGame, roulettePool, ROULETTE_BASE, STRIP_PIECES } from './games';
 import { completeScene } from '../dados/tipos';
+import { fichaDoPersonagem, moderarFicha } from '../servicos/ficha';
 
 const person = (nome: string, idade: number | null, extra: Partial<Personagem> = {}): Personagem =>
   ({ ...completarPersonagem({ nome, idade, ...extra }), id: Math.floor(Math.random() * 1e6) }) as Personagem;
@@ -86,6 +87,16 @@ describe('moderação no modo +18', () => {
     expect(characterVisible(p, false)).toBe(false);
     expect(characterVisible(person('Ayla', null), false)).toBe(true);
     expect(characterVisible(person('Ayla', null), true)).toBe(false);
+  });
+
+  it('9.0.2: gosto que só passa no modo não some com o personagem da lista normal nem trava o salvar', () => {
+    const p = person('Ayla', 18, { gostos: { text: 'provocar, sexo oral, anal', lead: 'submisso' } });
+    expect(characterVisible(p, false)).toBe(true);
+    expect(characterVisible(p, true)).toBe(true);
+    const f = fichaDoPersonagem(p);
+    expect(moderarFicha(f)).toEqual([]);
+    expect(moderarFicha({ ...f, gostos: { text: 'estupro', lead: '' } }).length).toBeGreaterThan(0);
+    expect(moderarFicha({ ...f, gostos: { text: 'pornografia com novinha', lead: '' } }).length).toBeGreaterThan(0);
   });
 });
 

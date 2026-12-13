@@ -1565,6 +1565,11 @@ escritos neutros, como a `localSexSceneRule` (regra 4): dizem como a cena anda, 
   grupo e da cena usa esse texto (`adultCharacterOut`, `adultPersonaNeeded` em `src/servicos/conversa.ts`); o editor
   avisa ao vivo embaixo dos gostos e, se salvar assim, fica aberto com o aviso em vez de voltar e o personagem sumir;
   a lista do Início mostra quem ficou fora do modo, com o motivo e o botão de editar.
+- **Os gostos não tiram ninguém da lista normal (9.0.2).** Eles só entram em pedido do modo e não vão no arquivo exportado,
+  então `characterNeedsAdultMode` não lê o campo Gostos, e `moderarFicha` (`src/servicos/ficha.ts`) checa os gostos sempre
+  como o modo checa (`{ adult: true }`: estupro, menor e o resto continuam barrados). Antes, gosto como "sexo oral" deixava
+  o personagem só do modo e, somado a um falso alarme de idade dentro do modo, ele sumia dos dois. Fora do modo, o Início
+  lista quem só aparece com o modo ligado.
 - Durante a conversa, o grupo e a cena: o que chega (a fala, a Direção, o sorteio do jogo) que cita menor leva antes a
   ordem `ADULT_MINOR_ORDER`; cada resposta passa por `guardAdultReply` (palavras e o franco como juiz, duas perguntas
   quando houve indício), com reescrita e, falhando de novo, recusa. Nada aparece antes da checagem (no modo o texto não

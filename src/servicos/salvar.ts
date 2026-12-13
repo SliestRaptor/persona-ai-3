@@ -7,10 +7,10 @@
 
 import { completarPersonagem, type Personagem } from '../dados/tipos';
 import { listarPersonagens, salvarPersonagem } from '../dados/repositorio';
-import { moderarCampos, type Achado } from '../moderacao/palavras';
+import type { Achado } from '../moderacao/palavras';
 import type { OpcoesDeCriacao } from './campos';
 import { aplicarPacote, cartaoDesatualizado, gerarPacote, pedidosDaFicha, algumPedido, type PackageProgress, type ResultadoDoPacote } from './criacao';
-import { camposParaModerar, limparFicha, moderarFicha, nomeLivre, pendenciasDaFicha, type Ficha } from './ficha';
+import { limparFicha, moderarFicha, nomeLivre, pendenciasDaFicha, type Ficha } from './ficha';
 
 /** A ficha não pode ser salva ainda (falta algo ou a moderação barrou). */
 export class FichaRecusada extends Error {
@@ -103,7 +103,7 @@ export async function salvarFicha(e: EntradaDoSalvar): Promise<ResultadoDoSalvar
   e.onPhase?.('ai', faltasSemIA(pedidos));
   const pacote = await gerarPacote(limpa, pedidos, e.ia, { fetchImpl: e.fetchImpl, signal: e.signal, onProgress: e.onProgress });
   const aplicada = aplicarPacote(limpa, pacote);
-  if (moderarCampos(camposParaModerar(aplicada)).length > 0) {
+  if (moderarFicha(aplicada).length > 0) {
     // A IA escreveu algo que o app não aceita: descarta tudo o que veio dela.
     return { personagem, faltou: faltasSemIA(pedidos), erroDoPacote: 'A IA escreveu algo que o app não aceita, então descartei. Tente gerar de novo.', nomeAjustado: nome !== e.ficha.nome.trim() };
   }
@@ -122,7 +122,7 @@ export async function gerarOQueFalta(
   const pedidos = pedidosDaFicha(ficha);
   const pacote = await gerarPacote(ficha, pedidos, ia, dep);
   const aplicada = aplicarPacote(ficha, pacote);
-  if (moderarCampos(camposParaModerar(aplicada)).length > 0) return { personagem, pacote, descartado: true };
+  if (moderarFicha(aplicada).length > 0) return { personagem, pacote, descartado: true };
   const novo = completarPersonagem({ ...personagem, ...aplicada, id: personagem.id, origem: personagem.origem, criadoEm: personagem.criadoEm });
   await salvarPersonagem(novo);
   return { personagem: novo, pacote, descartado: false };

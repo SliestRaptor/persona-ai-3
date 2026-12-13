@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.0.2 (13/12/2026)
+
+### Corrigido
+- Personagem com gostos que só passam no modo +18 (sexo oral, anal e afins) sumia da lista normal, e se a trava de idade também o tirasse do modo, ele não aparecia em lugar nenhum. Os gostos só valem no modo, então agora não tiram mais o personagem da lista normal e não travam o salvar fora do modo. Estupro, menor e o resto do que é proibido continuam barrados nos gostos.
+- Ninguém some calado da lista em nenhum modo: fora do modo +18, o Início mostra quem só aparece com o modo ligado; dentro dele, quem ficou fora e por quê.
+
 ## 9.0.1 (13/12/2026)
 
 ### Corrigido

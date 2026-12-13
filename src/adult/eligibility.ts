@@ -66,7 +66,9 @@ export function personaEligible(p: Persona): boolean {
 
 /** A sheet written with terms that pass only in the +18 mode: the character lives only there. */
 export function characterNeedsAdultMode(p: Personagem): boolean {
-  return sheetTexts(p).some(needsAdultMode);
+  // 9.0.2: the likes live only in the mode (never in a prompt outside it, never exported), so what is written
+  // there cannot push the whole character out of the normal list (it vanished from both lists at once).
+  return sheetFields(p).some((f) => f.field !== 'Gostos' && needsAdultMode(f.text));
 }
 
 /** Who shows in the list now: in the +18 mode only eligible adults; outside it, never a mode-only sheet. */

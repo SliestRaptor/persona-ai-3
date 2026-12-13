@@ -70,7 +70,13 @@ export function camposParaModerar(f: Ficha): { campo: string; texto: string }[] 
 }
 
 export function moderarFicha(f: Ficha): Achado[] {
-  return moderarCampos(camposParaModerar(f));
+  // 9.0.2: the likes are only ever read in the +18 mode, so they are checked as the mode checks them even with
+  // it off; otherwise a sheet with mode-only likes could not be saved outside it (and the field is hidden there).
+  const campos = camposParaModerar(f);
+  return [
+    ...moderarCampos(campos.filter((c) => c.campo !== 'Gostos')),
+    ...moderarCampos(campos.filter((c) => c.campo === 'Gostos'), { adult: true }),
+  ];
 }
 
 /** Nome repetido vira "Nome (2)", "Nome (3)"... */

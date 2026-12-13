@@ -117,13 +117,14 @@
     avisoIos = precisaDoAvisoDoIos() && !(await lerAjuste<boolean>('aviso-ios', false));
     nome =(await lerPersona()).nome.trim();
     personagens = await listarPersonagens();
-    // 9.0.1: in the +18 mode the ones left out are listed with the reason, instead of just vanishing.
-    if (adultOn()) {
+    // 9.0.1/9.0.2: nobody hidden from the list vanishes in silence, in either mode: in the +18 mode the ones left
+    // out come with the reason, outside it the ones that only live in the mode come with how to see them.
+    {
       const shown = new Set(personagens.map((p) => p.id));
-      foraDoModo = (await listarPersonagens(true))
-        .filter((p) => !shown.has(p.id))
-        .map((p) => ({ p, why: characterOutReason(p) }))
-        .filter((x): x is { p: Personagem; why: string } => !!x.why);
+      const hidden = (await listarPersonagens(true)).filter((p) => !shown.has(p.id));
+      foraDoModo = adultOn()
+        ? hidden.map((p) => ({ p, why: characterOutReason(p) ?? 'a ficha não passa na trava do modo.' }))
+        : hidden.map((p) => ({ p, why: 'a ficha tem palavras que só passam no modo +18, então ele só aparece com o modo ligado (Configurações, Modo +18).' }));
     }
 
     recentes = (await listRecentChats(nome, personagens)).map((r) => ({ personagem: r.personagem, ultima: r.preview, quando: r.when }));
@@ -482,11 +483,11 @@
 
     {#if foraDoModo.length > 0}
       <details class="fora-do-modo">
-        <summary>{foraDoModo.length === 1 ? '1 personagem seu está' : `${foraDoModo.length} personagens seus estão`} fora do modo +18</summary>
+        <summary>{foraDoModo.length === 1 ? '1 personagem seu' : `${foraDoModo.length} personagens seus`} {adultOn() ? (foraDoModo.length === 1 ? 'está fora do modo +18' : 'estão fora do modo +18') : (foraDoModo.length === 1 ? 'só aparece no modo +18' : 'só aparecem no modo +18')}</summary>
         <ul>
           {#each foraDoModo as f (f.p.id)}
             <li>
-              <a class="ui-botao" href={`#/editar/${f.p.id}`}>Editar {f.p.nome}</a>
+              {#if adultOn()}<a class="ui-botao" href={`#/editar/${f.p.id}`}>Editar {f.p.nome}</a>{:else}<strong>{f.p.nome}</strong>{/if}
               <span>{f.why.charAt(0).toUpperCase() + f.why.slice(1)}</span>
             </li>
           {/each}
