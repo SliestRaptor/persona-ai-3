@@ -19,7 +19,7 @@
   import { apagarPersonagem, obterPersonagem, salvarPersonagem } from '../dados/repositorio';
   import { groupsWith } from '../dados/groups';
   import { completarPersona, type Fase, type Personagem, type TipoDeHistoria, type TopicoDeLore } from '../dados/tipos';
-  import { config, iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
+  import { adultOn, config, iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
   import { autocorrect } from '../servicos/autocorrectDom';
   import { pegarImportado } from '../estado/importado';
   import { SO_GITHUB } from '../estado/loja';
@@ -44,6 +44,7 @@
   import { createCharacterImage, MAX_IMAGE_REQUEST, SD_DEFAULT_BASE, type ImageEngine } from '../ai/image/characterImage';
   import { isLocalModel } from '../ai/local/models';
   import { desktopApp } from '../servicos/desktop';
+  import GostosField from '../componentes/GostosField.svelte';
 
   let { personagemId = null }: { personagemId?: number | null } = $props();
 
@@ -328,7 +329,8 @@
   let imgErro = $state('');
   let imgCtrl: AbortController | null = null;
   const sdBridge = desktopApp()?.sd ?? null;
-  const gptOk = $derived(!!config.openai.trim());
+  // 9.0.0: in the +18 mode nothing goes to the key's AI, the picture included (only the local SD).
+  const gptOk = $derived(!adultOn() && !!config.openai.trim());
   const sdOk = $derived(!!sdBridge && temChave);
   const motor = $derived<ImageEngine | null>(
     config.imagemMotor === 'sd' && sdOk ? 'sd' : config.imagemMotor === 'gpt' && gptOk ? 'gpt' : sdOk ? 'sd' : gptOk ? 'gpt' : null,
@@ -441,7 +443,7 @@
     ideaError = '';
     controle = new AbortController();
     try {
-      const sheet = await createFromDescription({ description: ideaText, relationship: ideaRelationship }, opcoes(), { signal: controle.signal });
+      const sheet = await createFromDescription({ description: ideaText, relationship: ideaRelationship, adult: adultOn() }, opcoes(), { signal: controle.signal });
       const before = $state.snapshot(ficha) as Ficha;
       const next = applyDescription(before, sheet);
       if (moderarFicha(next).length) {
@@ -1139,6 +1141,7 @@
           <CampoComIA id="e-desc" rotulo="Descrição" linhas={5} bind:valor={ficha.descricao} maxlength={3000} ajuda={'Quem é, de onde conhece {user}, o que existe entre os dois agora.'} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'descricao'} erro={erros.descricao} aoGerar={(m) => gerarDoCampo('descricao', m)} aoAcrescentar={(p) => gerarDoCampo('descricao', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('descricao', 'alterar', p)} aoDesfazer={anteriores.descricao !== undefined ? () => desfazer('descricao') : undefined} />
           <CampoComIA id="e-pers" rotulo="Personalidade" linhas={5} bind:valor={ficha.personalidade} maxlength={3000} ajuda="Jeito de falar, contradições, o que esconde, uma mania." podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'personalidade'} erro={erros.personalidade} aoGerar={(m) => gerarDoCampo('personalidade', m)} aoAcrescentar={(p) => gerarDoCampo('personalidade', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('personalidade', 'alterar', p)} aoDesfazer={anteriores.personalidade !== undefined ? () => desfazer('personalidade') : undefined} />
           <CampoComIA id="e-apar" rotulo="Aparência" linhas={3} bind:valor={ficha.aparencia} maxlength={1500} podeGerar={temChave} {ocupado} gerando={gerandoCampo === 'aparencia'} erro={erros.aparencia} aoGerar={(m) => gerarDoCampo('aparencia', m)} aoAcrescentar={(p) => gerarDoCampo('aparencia', 'acrescentar', p)} aoAlterar={(p) => gerarDoCampo('aparencia', 'alterar', p)} aoDesfazer={anteriores.aparencia !== undefined ? () => desfazer('aparencia') : undefined} />
+          {#if adultOn()}<GostosField idPrefix="e" whose="personagem" bind:value={ficha.gostos} />{/if}
         </section>
 
         <!-- ===== 3. História ===== -->

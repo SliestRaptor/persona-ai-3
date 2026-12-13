@@ -85,6 +85,26 @@ export interface Personagem {
   // ---- from 7.0.0 ----
   /** The voice picked for this character in each engine. Missing or empty = chosen by gender. */
   voice?: CharacterVoice;
+
+  // ---- from 9.0.0 ----
+  /** What attracts this character and how they like it, used only by the +18 mode (never sent to the key's AI). */
+  gostos?: Gostos;
+}
+
+/** 9.0.0: who leads, in the +18 mode. '' = not told. */
+export type Lead = '' | 'dominante' | 'submisso' | 'reveza';
+
+/** 9.0.0: likes and attraction for the +18 mode (free text) and who leads. Lives only on the device. */
+export interface Gostos {
+  text: string;
+  lead: Lead;
+}
+
+export const LEADS: Lead[] = ['', 'dominante', 'submisso', 'reveza'];
+
+export function completeGostos(g: Partial<Gostos> | undefined): Gostos {
+  const lead = LEADS.includes(g?.lead as Lead) ? (g!.lead as Lead) : '';
+  return { text: typeof g?.text === 'string' ? g.text : '', lead };
 }
 
 /** 7.0.0: the voice of one character, per engine (ai/voice). Every field is optional. */
@@ -146,6 +166,8 @@ export interface Persona {
   tracos: string[];
   /** Apelidos por estágio de relacionamento (a partir da 1.0.0): chave = nome do estágio. */
   apelidos: Record<string, string[]>;
+  /** 9.0.0: the person's likes for the +18 mode. Missing = none. */
+  gostos?: Gostos;
 }
 
 /** Um perfil de persona guardado; o ativo é o que vale no chat (a partir da 1.0.0). */
@@ -244,6 +266,10 @@ export interface EstadoDaConversa {
   sceneLight: Light | '';
   sceneMood: Mood | '';
   sceneEffect: Effect | '';
+  /** 9.0.0, +18 conversations only: hidden arousal 0 to 100 (see adult/heat.ts). */
+  heat?: number;
+  /** 9.0.0: the last reply was the climax; the screen offers "mais uma rodada" or "encerrar". */
+  climax?: boolean;
 }
 
 export const ESTADO_VAZIO: EstadoDaConversa = {
@@ -307,6 +333,8 @@ export interface Conversa {
   // ---- from 8.0.0 ----
   /** A group chat line: the group it belongs to (personagemId is then 0, no character owns it). */
   groupId?: number;
+  /** 9.0.0: a +18 conversation (only seen with the mode on; nothing of it crosses to the normal one). */
+  adult?: boolean;
 }
 
 /**
@@ -387,6 +415,8 @@ export interface Memoria {
   origem: 'ia' | 'usuario';
   /** 8.0.0: learned in this group chat (cross memory), not in the character's own chat. */
   groupId?: number;
+  /** 9.0.0: learned in the +18 conversation; only shown and used there. */
+  adult?: boolean;
 }
 
 // ---------- group chat (8.0.0) ----------
@@ -403,6 +433,30 @@ export interface GroupScene {
   presentIds: number[];
   /** Affinity of each character with the person in this group, -5 to 5, by character id. */
   affinity: Record<string, number>;
+  /** 9.0.0, +18 groups: each character's hidden arousal (0 to 100), by character id. */
+  heat?: Record<string, number>;
+  /** 9.0.0: the character whose climax was the last line (the buttons show), if any. */
+  climaxBy?: number;
+  /** 9.0.0: the game running in a +18 group, if any. */
+  game?: GroupGame;
+}
+
+/** 9.0.0: a game of a +18 group, drawn and run by the app; the franco narrates. */
+export interface GroupGame {
+  kind: 'verdade' | 'strip' | 'roleta';
+  round: number;
+  /** The last draw, shown on screen and given to the franco. */
+  draw: GameDraw | null;
+  /** strip: pieces left per participant, by id ('user' for the person). */
+  pieces?: Record<string, number>;
+}
+
+export interface GameDraw {
+  /** Who acts and who receives: a character id or 'user'. */
+  from: number | 'user';
+  to: number | 'user';
+  /** verdade: 'verdade' or 'desafio'; roleta: the action drawn; strip: 'perdeu'. */
+  what: string;
 }
 
 export interface Group {
@@ -428,6 +482,8 @@ export interface Group {
   departed?: Record<string, string>;
   /** 8.1.0: this group is one play of a scene (Cenas), not a group the person made. */
   play?: ScenePlay;
+  /** 9.0.0: a +18 group or a play of a +18 scene (only seen with the mode on). */
+  adult?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -480,6 +536,10 @@ export interface Scene {
   nextId?: number | null;
   /** Characters suggested per slot ("char1", "char"), by name (the default scenes suggest the catalog's). */
   suggested: Record<string, string[]>;
+  /** 9.0.0: a +18 scene: only in the +18 library, played only by the franco. */
+  adult?: boolean;
+  /** 9.0.0, +18 scenes: where the hidden arousal starts (0 to 100); missing = the default start. */
+  heatStart?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -514,6 +574,8 @@ export interface ScenePlay {
   previousGroupId?: number;
   /** How many scenes of a sequence led here, this one included (1 = first). */
   chain?: number;
+  /** 9.0.0, +18 scenes: where the hidden arousal starts. */
+  heatStart?: number;
 }
 
 export function completeScene(s: Partial<Scene> & Pick<Scene, 'title'>): Scene {

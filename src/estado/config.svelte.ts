@@ -8,6 +8,11 @@ import { preloadSounds, setRecordedSwitch, setSoundSwitch } from '../servicos/so
 import type { OpcoesDeCriacao } from '../servicos/campos';
 import type { OpcoesDoChat } from '../servicos/conversa';
 import type { Tamanho } from '../ai/prompt';
+import { engineKind } from '../ai/local/engine';
+import { setAdultSwitch } from '../adult/flag';
+import { setModerationAdultSwitch } from '../moderacao/palavras';
+import { adultConfirmed } from './idade';
+import { cleanLimits } from '../adult/guard';
 
 const ARMAZEM = 'pai3_config';
 
@@ -59,9 +64,13 @@ export interface Config {
   imagemMotor: 'gpt' | 'sd';
   /** 7.9.0: the ComfyUI address for Stable Diffusion; empty = http://127.0.0.1:8188. */
   sdUrl: string;
+  /** 9.0.0: the +18 mode (only the franco writes, only written adults). Off by default. */
+  adultMode: boolean;
+  /** 9.0.0: what the person does not want in the +18 mode ("não quero"), valid for the whole mode. */
+  adultLimits: string[];
 }
 
-const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true, ouvir: 'auto', localTroca: false, localModeloTroca: '', iaModo: 'api', localTier: '', francoUrl: '', imagemMotor: 'sd', sdUrl: '' };
+const PADRAO: Config = { anthropic: '', openai: '', elevenlabs: '', modelo: MODELO_PADRAO, reserva: '', tamanho: 'normal', sugestoes: true, dev: false, simularIA: false, background: 'dynamic', effects: false, sons: true, sonsGravados: true, localBaixados: [], autocorrect: true, voz: 'local', vozAuto: false, vozEfeitos: true, ouvir: 'auto', localTroca: false, localModeloTroca: '', iaModo: 'api', localTier: '', francoUrl: '', imagemMotor: 'sd', sdUrl: '', adultMode: false, adultLimits: [] };
 
 const isTier = (x: unknown): x is LocalTier => x === 'pc' || x === 'celular';
 
@@ -82,6 +91,8 @@ function migrate(c: Config): Config {
   c.localBaixados = (c.localBaixados as unknown[]).filter(isTier);
   if (!isTier(c.localTier)) c.localTier = '';
   if (c.localModeloTroca && !isTier(c.localModeloTroca)) c.localModeloTroca = '';
+  c.adultMode = c.adultMode === true;
+  c.adultLimits = Array.isArray(c.adultLimits) ? cleanLimits(c.adultLimits.filter((x): x is string => typeof x === 'string')) : [];
   return c;
 }
 
@@ -129,6 +140,8 @@ export function localPronto(): boolean {
 
 /** There is an AI that can answer now, in the mode the person picked (7.7.0). */
 export function iaPronta(): boolean {
+  // 9.0.0: in the +18 mode the franco is the one that answers, and it is there (or the mode is off).
+  if (adultOn()) return true;
   return config.iaModo === 'local' ? localPronto() : temAlgumaChave();
 }
 
@@ -152,6 +165,8 @@ export function localTrocaModelo(): string | null {
 }
 
 export function opcoesDeIA(): OpcoesDoChat {
+  // 9.0.0: while the +18 mode is on, every request of every screen goes only to the franco.
+  if (adultOn()) return adultOptions();
   return {
     modelo: modeloEmUso(),
     reserva: config.reserva === 'nenhuma' ? null : config.reserva,
@@ -166,4 +181,55 @@ export function opcoesDeIA(): OpcoesDoChat {
     // 7.5.0: refusals and sex scenes go to the AI on the device (the conversation keeps the age lock).
     localTroca: config.localTroca ? localTrocaModelo() : null,
   };
+}
+
+// ---------- 9.0.0: the +18 mode ----------
+
+/**
+ * The franco the +18 mode uses here: in the window app the franco PC (llama.cpp), else the franco celular;
+ * in the browser and on the phone only the franco celular (WebLLM). Null when none is downloaded.
+ */
+export function adultTier(): LocalTier | null {
+  const has = (t: LocalTier) => config.localBaixados.includes(t);
+  if (engineKind() === 'llama') return has('pc') ? 'pc' : has('celular') ? 'celular' : null;
+  return has('celular') ? 'celular' : null;
+}
+
+/** The +18 mode can be turned on: the 18+ confirmation was given and a franco is ready on this device. */
+export function adultCanTurnOn(): boolean {
+  return adultConfirmed() && adultTier() != null;
+}
+
+/** The +18 mode is on now (the switch, the confirmation and the franco all there). */
+export function adultOn(): boolean {
+  return config.adultMode && adultCanTurnOn();
+}
+
+setAdultSwitch(adultOn);
+setModerationAdultSwitch(adultOn);
+
+/**
+ * What the +18 mode sends: always the franco, no reserve, no swap and no keys (the key's AI never gets
+ * anything of the mode, not even as a reserve).
+ */
+export function adultOptions(): OpcoesDoChat {
+  const tier = adultTier();
+  if (!tier) throw new Error('O modo +18 precisa do franco baixado neste aparelho.');
+  return {
+    modelo: localIdOf(tier),
+    reserva: null,
+    chaves: { anthropic: '', openai: '' },
+    tamanho: config.tamanho,
+    sugestoes: config.sugestoes,
+    simular: config.dev && config.simularIA,
+    audioTags: false,
+    soundEffects: false,
+    localTroca: null,
+    adult: { limits: [...config.adultLimits] },
+  };
+}
+
+/** The options for the screen now: the +18 ones while the mode is on, else the normal ones. */
+export function chatOptions(): OpcoesDoChat {
+  return adultOn() ? adultOptions() : opcoesDeIA();
 }

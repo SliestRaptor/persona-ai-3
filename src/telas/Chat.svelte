@@ -41,6 +41,7 @@
   import { ir } from '../estado/rota.svelte';
   import { sideNav, togglePanel } from '../estado/sideNav.svelte';
   import {
+    afterClimax,
     editarFalaDoUsuario,
     escolherVersao,
     garantirSecundarios,
@@ -264,6 +265,8 @@
     await rolar();
     void carregarLinhas();
     await talvezVolta();
+    // 9.0.0: a +18 conversation starts empty and the character writes first.
+    if (conversa.adult && !mensagens.length && podeResponder()) await executar((p) => tomarIniciativa(p, 'abertura'));
     // As pessoas ao redor da história nascem uma vez por conversa, em segundo plano.
     if (podeResponder() && conversa.secundarios === undefined) void garantirSecundarios({ personagem: p, conversa, opcoes: opcoesDeIA() });
     // Old or imported stories get their chapters written in the background (3.0.0).
@@ -289,6 +292,13 @@
     }, 10_000);
     return () => clearInterval(relogio);
   });
+
+  async function climaxChoice(choice: 'round' | 'end') {
+    if (!conversa) return;
+    await afterClimax(conversa, choice);
+    conversa = { ...conversa };
+    avisarNota(choice === 'round' ? 'Mais uma rodada.' : 'Encerrado. A conversa continua quando você quiser.');
+  }
 
   async function talvezVolta() {
     if (!personagem || !conversa || !podeResponder()) return;
@@ -501,6 +511,7 @@
     await recarregar();
     await rolar();
     void carregarLinhas();
+    if (conversa.adult && !mensagens.length && podeResponder()) await executar((p) => tomarIniciativa(p, 'abertura'));
     if (podeResponder()) void garantirSecundarios({ personagem, conversa, opcoes: opcoesDeIA() });
   }
 
@@ -785,6 +796,10 @@
                   <div class="balao celular">
                     <span class="rotulo">Mensagem de celular</span>{parte.texto}
                   </div>
+                {:else if parte.tipo === 'foto'}
+                  <div class="balao foto">
+                    <span class="rotulo"><Icone nome="camera" tamanho={14} /> Foto</span>{parte.texto}
+                  </div>
                 {:else}
                   <div class="balao bot">
                     {@render falaDesenhada(parte.texto)}
@@ -877,6 +892,10 @@
               <div class="balao celular">
                 <span class="rotulo">Mensagem de celular</span>{nomeNaTela(parte.texto)}
               </div>
+            {:else if parte.tipo === 'foto'}
+              <div class="balao foto">
+                <span class="rotulo"><Icone nome="camera" tamanho={14} /> Foto</span>{nomeNaTela(parte.texto)}
+              </div>
             {:else}
               <div class="balao bot">
                 {@render falaDesenhada(nomeNaTela(parte.texto))}
@@ -916,6 +935,14 @@
 
   {#if nota}
     <p class="nota" role="status">{nota}</p>
+  {/if}
+
+  {#if conversa?.adult && estado?.climax && !gerando}
+    <!-- 9.0.0: after the climax and the aftermath, the person picks what comes next -->
+    <div class="depois" role="group" aria-label="Depois do clímax">
+      <button class="ui-botao principal" type="button" onclick={() => climaxChoice('round')}>Mais uma rodada</button>
+      <button class="ui-botao" type="button" onclick={() => climaxChoice('end')}>Encerrar</button>
+    </div>
   {/if}
 
   {#if sugestoes.length}
@@ -1381,6 +1408,21 @@
     background: transparent;
   }
 
+  /* 9.0.0: a photo described in text: a print-like card, the description where the picture would be. */
+  .balao.foto {
+    border: 1px solid var(--borda);
+    border-top: 3px solid var(--acento);
+    background: var(--elevado);
+    font-style: italic;
+  }
+
+  .balao.foto .rotulo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-style: normal;
+  }
+
   .balao em {
     color: var(--texto-2);
   }
@@ -1566,6 +1608,17 @@
     font-size: var(--t-pequeno);
     color: var(--texto-2);
     text-align: center;
+  }
+
+  .depois {
+    display: flex;
+    gap: var(--e-2);
+    padding: 0 var(--e-4) var(--e-2);
+  }
+
+  .depois .ui-botao {
+    flex: 1;
+    min-height: 44px;
   }
 
   .sugestoes {

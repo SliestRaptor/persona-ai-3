@@ -24,7 +24,12 @@
   import { ir } from '../estado/rota.svelte';
   import { speak, stopVoice, voice } from '../ai/voice/voice.svelte';
   import { isLocalModel } from '../ai/local/models';
+  import { GAME_NAMES, type GameKind } from '../adult/games';
   import {
+    afterGroupClimax,
+    endGame,
+    nextGameRound,
+    startGame,
     answer,
     canRegenerate,
     chooseVersion,
@@ -193,6 +198,33 @@
   function stop() {
     aborter?.abort();
     stopWatching = true;
+  }
+
+  // ---------- 9.0.0: the +18 group ----------
+  let gameSheet = $state(false);
+  const adultGroup = $derived(!!group?.adult);
+  const game = $derived(group?.scene.game ?? null);
+  const climaxBy = $derived(group?.scene.climaxBy ?? null);
+  const GAME_NOTES: Record<GameKind, string> = {
+    verdade: 'O app sorteia quem pergunta e quem responde, e se é verdade ou desafio.',
+    strip: 'Quem perde a rodada tira uma peça de roupa.',
+    roleta: 'O app sorteia quem faz o quê com quem, dentro dos gostos e dos seus limites.',
+  };
+  async function playGame(kind: GameKind) {
+    gameSheet = false;
+    await run((s, h) => startGame(s, kind, h));
+  }
+  async function leaveGame() {
+    if (busy) return;
+    const s = freshSession();
+    await endGame(s);
+    await reload();
+  }
+  async function groupClimaxChoice(choice: 'round' | 'end') {
+    if (busy) return;
+    const s = freshSession();
+    await afterGroupClimax(s, choice);
+    await reload();
   }
 
   onMount(async () => {
@@ -428,6 +460,9 @@
         <button class="botao-icone dev" type="button" onclick={() => (devOpen = true)} aria-label="Ferramentas de desenvolvedor">dev</button>
       {/if}
       <button class="botao-icone" type="button" onclick={() => (calling = true)} aria-label="Ligação em grupo" title="Ligação em grupo" disabled={!loaded || busy || readOnly || !!watching || !iaPronta()}><Icone nome="telefone" /></button>
+      {#if adultGroup && !play && !solo}
+      <button class="botao-icone" type="button" onclick={() => (gameSheet = true)} aria-label="Jogos" title="Jogos" disabled={!loaded || busy || readOnly || !!watching || !!game || !iaPronta()}><Icone nome="dado" /></button>
+      {/if}
       {#if !solo}
       <button class="botao-icone" type="button" onclick={() => (watchSheet = true)} aria-label="Assistir: eles conversam entre si" title="Assistir" disabled={!loaded || busy || readOnly || !!watching || presentCast.length < 2 || !iaPronta()}><Icone nome="assistir" /></button>
       {/if}
@@ -610,6 +645,19 @@
       </ul>
     {/if}
 
+    {#if adultGroup && climaxBy != null && !busy}
+      <div class="jogo" role="group" aria-label="Depois do clímax">
+        <button class="ui-botao principal" type="button" onclick={() => groupClimaxChoice('round')}>Mais uma rodada</button>
+        <button class="ui-botao" type="button" onclick={() => groupClimaxChoice('end')}>Encerrar</button>
+      </div>
+    {:else if adultGroup && game}
+      <div class="jogo" role="group" aria-label={GAME_NAMES[game.kind]}>
+        <span class="jogo-nome">{GAME_NAMES[game.kind]} · rodada {game.round}</span>
+        <button class="ui-botao principal" type="button" onclick={() => run((s, h) => nextGameRound(s, h))} disabled={busy}>Próxima rodada</button>
+        <button class="ui-botao" type="button" onclick={leaveGame} disabled={busy}>Sair do jogo</button>
+      </div>
+    {/if}
+
     {#if whisperTo != null || forced.length || direction}
       <div class="pendentes">
         {#if whisperTo != null}
@@ -675,6 +723,26 @@
         <button class="ui-botao" type="button" onclick={() => togglePresence(p)} disabled={busy || (here && presentCast.length <= 1)}>{here ? 'Tirar da cena' : 'Trazer para a cena'}</button>
       {/if}
       <button class="ui-botao" type="button" onclick={() => (profileOf = null)}>Fechar</button>
+    </div>
+  </div>
+{/if}
+
+{#if gameSheet}
+  <div class="perfil-fundo" role="presentation" onclick={() => (gameSheet = false)}></div>
+  <div class="perfil" role="dialog" aria-modal="true" aria-label="Jogos">
+    <h2>Jogar com o grupo</h2>
+    <p class="perfil-papel">O app sorteia e conduz as rodadas; o franco narra. O jogo acaba quando você sai ou quando alguém chega lá.</p>
+    <div class="jogos">
+      {#each Object.keys(GAME_NAMES) as k (k)}
+        {@const kind = k as GameKind}
+        <button class="jogo-opcao" type="button" onclick={() => playGame(kind)}>
+          <strong>{GAME_NAMES[kind]}</strong>
+          <span>{GAME_NOTES[kind]}</span>
+        </button>
+      {/each}
+    </div>
+    <div class="perfil-acoes">
+      <button class="ui-botao" type="button" onclick={() => (gameSheet = false)}>Cancelar</button>
     </div>
   </div>
 {/if}
@@ -1202,6 +1270,49 @@
 
   .mencao:hover {
     background: var(--elevado);
+  }
+
+  .jogo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--e-2);
+    padding: var(--e-2) var(--e-4) 0;
+  }
+
+  .jogo .ui-botao {
+    min-height: 44px;
+  }
+
+  .jogo-nome {
+    flex: 1 1 100%;
+    font-size: var(--t-pequeno);
+    color: var(--texto-2);
+  }
+
+  .jogos {
+    display: grid;
+    gap: var(--e-2);
+    margin: var(--e-3) 0;
+  }
+
+  .jogo-opcao {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 56px;
+    padding: var(--e-3) var(--e-4);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-card);
+    background: var(--superficie);
+    color: var(--texto-2);
+    font-size: var(--t-pequeno);
+    text-align: left;
+  }
+
+  .jogo-opcao strong {
+    color: var(--texto-1);
+    font-size: var(--t-corpo);
   }
 
   .pendentes {

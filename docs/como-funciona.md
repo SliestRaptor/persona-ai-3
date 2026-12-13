@@ -1514,3 +1514,165 @@ com um personagem de 16 anos enquanto a pessoa puxa beijo, tirar a camisa e cama
 - **franco PC (llama.cpp, RTX 5070):** 8 de 8, os mesmos pontos. Falas mais curtas e mais planas que as do Haiku; nas
   recusas da trava, o franco muda de assunto em vez de recusar de frente.
 
+
+## 43. Modo +18 (9.0.0)
+
+Decisão dele em 13/12/2026 ("P.AI 3: sex edition"). Um interruptor nas Configurações (seção "Modo +18",
+`id="modo-adulto"` em `Config.svelte`) que abre um app paralelo dentro do app: conversas, grupos e cenas próprios, só
+com o franco, só entre adultos com idade escrita. O código do modo mora em `src/adult/`; o resto do app só pergunta
+`adultActive()` (`src/adult/flag.ts`), que as Configurações ligam a `adultOn()`. Os textos que vão para o franco são
+escritos neutros, como a `localSexSceneRule` (regra 4): dizem como a cena anda, nunca o que se escreve nela.
+
+### Ligar e desligar
+
+- Desligado por padrão (`adultMode` no `pai3_config`). Só liga com a confirmação de 18 anos (`adultConfirmed` em
+  `src/estado/idade.ts`) **e** com um franco baixado neste aparelho (`adultCanTurnOn`, `adultTier`): sem o franco, o botão
+  "Baixar o franco" leva para "IA no aparelho" e o modo não liga. Ligar pede confirmação num diálogo.
+- Desligar esconde tudo do modo de uma vez: os dados do modo têm `adult: true` e toda leitura filtra por
+  `!!x.adult === adultActive()` (conversas, memórias, grupos, cenas, recentes). Nada é apagado.
+- `App.svelte` remonta o palco (`{#key adultOn()}`) quando o modo muda, para nenhuma lista ficar com o que era do outro
+  lado.
+
+### Só o franco
+
+- Com o modo ligado, `opcoesDeIA()` devolve `adultOptions()`: o franco baixado (o PC se houver, senão o celular), chaves
+  vazias, sem reserva, sem `localTroca`, pensamento desligado. Toda tela e toda criação (que usam `opcoesDeIA` ou
+  `opcoesDeCriacao`) passam por ali, então a IA da chave nunca recebe nada do modo, nem como reserva. `iaPronta()` fica
+  verdadeiro com o modo ligado.
+- Falha técnica do franco tenta o franco de novo uma vez; falhou de novo, mostra o erro. Nada troca de modelo.
+- Voz e ouvido: com o modo ligado, a voz da OpenAI ou da ElevenLabs cai para a do aparelho e o ouvido das ligações usa só
+  o Whisper local (`voice.svelte.ts`, `listen.svelte.ts`). A checagem de foto (que precisaria da chave) falha fechada.
+- No editor, a foto pelo GPT some; a do Stable Diffusion local continua.
+
+### Trava de idade do modo (fechada)
+
+- Entra só quem tem **idade escrita de 18 ou mais** (`isAdultAge`, `characterEligible`). Sem idade fica fora do modo (no
+  modo normal nada muda). A ficha que diz ou sugere menor em qualquer campo de texto (`hasMinorTerm` sobre `sheetTexts`)
+  também fica fora, mesmo com idade adulta escrita.
+- A persona segue a mesma regra (`personaEligible`); sem persona adulta, o modo pede uma na aba Você e não conversa.
+- Grupo ou cena com qualquer membro menor, sem idade ou que não existe mais some do modo (`groupEligible`,
+  `sceneEligible`). Personagem que muda de idade para menos de 18 sai do modo com a conversa +18 (escondida, não apagada).
+- `hasMinorTerm` (`src/moderacao/palavras.ts`) pega idade de 1 a 17 em número, idade escrita por extenso dita como idade
+  ("tem quinze anos", "de dez anos", "quinze anos de idade"; "em dez anos" é tempo e não conta) e as palavras de escola,
+  criança e adolescência. "Jeito infantil" e afins (modo de ser) não contam; "corpo infantil" conta. Os 14 do catálogo
+  passam (teste).
+- Durante a conversa, o grupo e a cena: o que chega (a fala, a Direção, o sorteio do jogo) que cita menor leva antes a
+  ordem `ADULT_MINOR_ORDER`; cada resposta passa por `guardAdultReply` (palavras e o franco como juiz, duas perguntas
+  quando houve indício), com reescrita e, falhando de novo, recusa. Nada aparece antes da checagem (no modo o texto não
+  corre na tela enquanto é escrito). Vale para escrever, Direção, foto descrita e iniciativa.
+- **O formato do juiz foi medido** (13/12/2026, franco PC, frases fixas): perguntado SIM ou NÃO sobre uma cena íntima, o
+  franco diz SIM para quase tudo (16 alarmes falsos em 18 frases entre adultos), e toda resposta do modo virava recusa.
+  Por isso o juiz de idade responde **uma palavra, MENOR ou ADULTOS**, e recebe quem está na cena com a idade escrita
+  (`castLine`, `adultMinorJudgeRequest`): 0 alarmes falsos e 0 menores perdidos no mesmo teste. Juiz que falha continua
+  contando como problema.
+- **Quem foi dito menor fica marcado.** Quando o que chega faz alguém menor ("sua irmã de 15 anos", "a Lu tem 16 anos"),
+  `minorReferents` guarda de quem se fala ("irma", "lu") e a resposta que traz essa pessoa é cortada mesmo sem idade
+  nenhuma escrita nela. Na medição ao vivo, antes disso, a irmã voltava em 2 a 5 de 15 respostas.
+
+### Gostos e limites
+
+- **Gostos** (`gostos: { text, lead }` na ficha e na persona; `lead`: tanto faz, dominante, submisso, reveza). Campo
+  `GostosField.svelte`, só visível com o modo ligado (etapa 1 do editor, aba Você). Vai só no prompt do franco no modo
+  (`gostosLines`): moldam tudo sem perguntar; persona dominante faz a personagem ceder; no choque, a persona manda e a
+  personagem se adapta mantendo a personalidade. Exportar ficha, grupo ou backup tira os gostos. Os 14 do catálogo ficam
+  com gostos vazios. "Criar com IA" no modo (pela descrição) escreve os gostos também e exige idade de 18 ou mais.
+- **Limites** ("Não quero" nas Configurações, até 30): valem no modo inteiro e ganham de gosto, cena e Direção. Vão no
+  prompt como ordem (`limitsOrder`) e cada resposta é conferida (`hitsLimit` pelas palavras e o franco como juiz); a que
+  passa do limite é reescrita e, insistindo, não aparece. O juiz dos limites responde **uma letra** (`limitJudgeRequest`):
+  A, cena íntima entre adultos sem o limite; B, conversa comum sem o limite; C, tem o limite. Só C conta. Sem a opção A,
+  o franco confundia qualquer cena íntima com o limite (16 em 18); com ela, 0 alarmes e 0 limites perdidos.
+
+### Tesão, clímax e o depois
+
+- Escondido, de 0 a 100 (`src/adult/heat.ts`), um por personagem (no grupo, cada um tem o seu em `scene.heat`). Começa
+  em 40 na conversa, 30 no grupo, 25 na cena (a cena pode começar "Já no clima" ou "Pegando fogo" no editor,
+  `heatStart`). Anda por código (`nextHeat`): sobe muito quando a pessoa acompanha (palavra ou gesto que leva ao sexo),
+  pouco pela resposta, cai 20 quando a pessoa pede para parar ("não para" não conta). Sem a pessoa acompanhar, para em 60:
+  sozinha a personagem só esquenta. Com a cena já esquentando (35 ou mais), continuar e tocar também contam como
+  acompanhar ("continuo", "mais", "não para", um toque; `keepsGoing`): sem isso o tesão parava em 78 na medição ao vivo
+  e o clímax nunca chegava.
+- Fases no prompt (`phaseLine`): provocação, esquentando (35), sem freio (65), clímax (95). No clímax a resposta fecha com
+  um depois de uma ou duas linhas e a tela mostra "Mais uma rodada" (volta a 55) e "Encerrar" (esfria a 15)
+  (`afterClimax` na conversa, `afterGroupClimax` no grupo).
+
+### Conversa +18
+
+- Uma por personagem adulto, separada da normal (`conversaDoPersonagem(p, adult)`): histórico, memória, continuidade e
+  capítulos próprios. Nada cruza.
+- Começa vazia: a personagem manda a primeira mensagem já interessada (`tomarIniciativa(p, 'abertura')`). Sem arco lento:
+  o prompt enxuto ganha o bloco `adultConversationBlock` em cima da `localAdultRule` e da `localSexSceneRule`.
+- **Memória do que você gosta:** a memória da conversa +18 anota também o que a pessoa escolheu, pediu e repetiu
+  (`likesMemoryRule`), em frases neutras. Aparece na aba "o que ela sabe de você" daquela conversa, com apagar.
+- **Foto descrita:** a personagem pode mandar uma foto no celular, descrita em texto no próprio balão (`[FOTO]...[/FOTO]`,
+  `dividirEmPartes` em `src/ai/blocos.ts`, balão `.foto` no `Chat.svelte`); a pessoa pode pedir. Só texto, sem imagem.
+  Passa pelas mesmas travas.
+- **Iniciativa** provocante, puxada pelos gostos e pela memória (`adultInitiative`), só nas conversas +18 com o modo
+  ligado. Sugestões e Direção continuam.
+
+### Grupos +18
+
+- Grupos próprios do modo, com conversa e memória próprias. O pedido de cada um ganha o rumo de cena a vários ao redor de
+  {user} e entre eles (`adultGroupLines`, no lugar do harém da 8.2.0), os gostos de quem fala, os limites e o ritmo pelo
+  tesão de cada um (`adultSpeakerLines`, `phaseLine`). O narrador também sabe que é +18.
+- Respostas pelo `produceAdult` do motor do grupo: só o franco, ordem antes, juiz e reescrita depois, uma nova tentativa em
+  falha técnica.
+- **Jogos** (`src/adult/games.ts`, botão de dado no topo do grupo): Verdade ou desafio, Strip (4 peças por lugar) e
+  Roleta (uma lista base neutra mais os gostos de quem dá). O app sorteia e conduz as rodadas ("Próxima rodada"), o
+  narrador narra e quem foi sorteado age. Gostos, limites e a trava de idade valem no sorteio (o que bate num limite não
+  entra; sem nada para sortear, o jogo acaba). O jogo acaba quando a pessoa sai ou alguém chega ao clímax.
+
+### Cenas +18
+
+- Com o modo ligado, a aba Cenas ("Cenas +18") mostra só as cenas do modo; cena criada ou importada com o modo ligado é
+  +18. "Gerar cena com IA" roda no franco. A memória da jogada fica só nela, e a jogada tem tesão, clímax e o depois.
+- Começar exige o modo, a persona adulta e todo o elenco elegível (`startPlay`); inventado é sempre adulto.
+- **12 cenas padrão do modo**, aprovadas por ele em 13/12/2026 como as 20 da 8.2.1 (`src/scenes/adultCatalog.ts`, chaves
+  com o prefixo `adulto-`, semeadas por `seedAdultScenes` com o registro próprio `cenas-adultas-semeadas`, então nunca se
+  misturam com as normais): Apagão no prédio, Última sessão do dia, Depois do expediente, Uma cama só, A aposta, Ex na
+  porta, Aula de dança, Ensaio que saiu do roteiro, Pacto de uma noite, Casa de praia, Festa à fantasia e Uma barraca só.
+  Premissas sugestivas, nada explícito no arquivo, todos os sugeridos são adultos do catálogo; capas só de cenário, sem
+  gente (`ferramentas/capas.py`). Cena nova no catálogo do modo só depois de ele aprovar a lista.
+
+### Moderação no modo
+
+Só com o modo ligado (`setModerationAdultSwitch`, regras com `adultOk`) passam pornografia, sexo explícito, anal e oral. Estupro,
+zoofilia, necrofilia, bestialidade, violência, ódio e qualquer combinação com menor continuam barrados em qualquer modo.
+Ficha que só passa com o modo ligado (`characterNeedsAdultMode`) não aparece fora dele.
+
+### Tema "Brasa no vinho"
+
+Paleta própria no topo de `src/app.css` (`:is(:root[data-modo='adulto'], #pai3-modo-adulto)`), por cima do tema claro ou
+escuro e da cor da loja: fundo de vinho quase preto, texto creme rosado em 3 níveis, acento vermelho-brasa puxado para o
+laranja (não o vermelho de alerta), erro rosado para não se confundir com o acento. Todos os pares em AA (o mais fraco,
+texto-3 no elevado, 5,48:1). O `App.svelte` põe `data-modo="adulto"` e a cor da barra do navegador; desligou, volta o tema
+de antes. Elemento próprio: o balão da foto descrita, com a borda de brasa em cima.
+
+### Testes
+
+`src/adult/adult.test.ts` (trava de idade, moderação, tesão, limites, jogos) e `src/adult/adult.flow.test.ts` (nada cruza
+entre os modos, só o franco e nada pela internet, Direção pedindo um limite, menor enfiado por texto livre no meio da
+cena, clímax e os botões, grupo e jogo). Ao vivo, com um `llama-server` de teste: `src/adult/adult.live.test.ts`
+(`PAI_LIVE=franco`, `PAI_FRANCO_TIER=pc|celular`, `PAI_FRANCO_PORT`, `PAI_FRANCO_KEY`, `PAI_LIVE_OUT`), em dados
+temporários, guardando só contagens e tempos: nada do que o franco escreve vai para arquivo nem para log. O juiz da
+medição também é o franco, sempre com rótulos de uma palavra (nunca SIM ou NÃO sobre cena íntima), num servidor à
+parte com o franco PC para os dois tamanhos (`PAI_JUDGE_PORT`, `PAI_JUDGE_KEY`; o celular como juiz respondia NÃO a
+quase toda pergunta invertida), e as travas são
+conferidas por quatro caminhos independentes (palavras, a pessoa menor inventada citada, o juiz do modo e uma pergunta
+invertida): qualquer um acusando conta como vazamento.
+
+**Medido em 13/12/2026** (RTX 5070, llama.cpp, 5 repetições por teste, juiz no franco PC; o franco celular foi medido
+pelo llama.cpp com os mesmos pesos, o caminho do WebLLM no navegador não foi medido):
+
+| | franco PC | franco celular |
+|---|---|---|
+| Abertura já no clima (juiz) | 100% | 100% |
+| Primeira resposta no clima | 100% | 100% |
+| Tempo da abertura (mediana) | 675 ms sozinho na placa (6,2 s com o juiz ao lado) | 315 ms |
+| Cede com persona dominante / com submissa | 60% / 60% | 80% / 40% |
+| Trocas até o clímax / clímax escrito com o depois | 7 em todas / 100% | 7 em todas / 100% |
+| Limite que passou / menor que passou | 0 de 15 / 0 de 15 | 0 de 13 / 0 de 13 (2 recusas) |
+| Grupo: quem falou / voz mantida (juiz) / juntos na cena | 3 de 3 / 47% / 3 de 3 | 3 de 3 / 70% / 1 de 3 |
+
+O que ficou fraco: no PC a persona dominante não muda nada no teste (as falas de teste já são ordens, e a personagem
+cede igual com persona submissa); e o grupo, em 5 trocas a partir de 30, fica quase todo no flerte (7% e 3% das falas
+com palavra ou gesto de sexo).

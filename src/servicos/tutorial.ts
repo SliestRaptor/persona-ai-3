@@ -77,7 +77,6 @@ export const TUTORIAL: TutorialSection[] = [
     id: 'grupo',
     icon: '👥',
     title: 'Chat em grupo',
-    isNew: true,
     blocks: [
       { kind: 'p', text: 'Junte de **2 a 6 personagens** numa cena só. No Início, toque no **+** e em **Criar grupo** (no computador, também na barra do lado).' },
       {
@@ -106,7 +105,6 @@ export const TUTORIAL: TutorialSection[] = [
     id: 'cenas',
     icon: '🎬',
     title: 'Cenas',
-    isNew: true,
     blocks: [
       { kind: 'p', text: 'Uma **cena** é um roteiro que você joga com quem quiser: você escolhe os personagens, a IA conduz o que acontece e cada um continua sendo quem é. Fica na aba **Cenas** (no Início, o botão de claquete no topo; no computador, na barra do lado).' },
       { kind: 'p', text: 'A aba já vem com **20 cenas prontas**, cada uma com capa e com personagens sugeridos para as vagas. Cena pronta não se edita: toque em **Duplicar** e mude a cópia. Se apagar uma, ela não volta.' },
@@ -202,6 +200,20 @@ export const TUTORIAL: TutorialSection[] = [
       { kind: 'p', text: 'Trocar entre **Sua chave** e **No aparelho** não mexe em nenhuma conversa: a mesma história continua com a outra IA.' },
       { kind: 'p', text: 'No modo **Sua chave**, o franco também pode ajudar a IA principal: como **reserva** (em "Se o modelo falhar"), quando o Claude ou o GPT cai, e no interruptor **IA do aparelho na recusa**, que passa para ele só as partes que a principal recusa ou cortaria. A IA principal nunca recebe esse texto.' },
       { kind: 'nota', text: 'Com personagem menor de idade, ou com você menor de idade no seu perfil, nada sexual, nunca, com nenhuma IA. Personagem com menos de 14 anos não tem romance nenhum: a história fica de amizade e aventura. Com o franco quem confere é o próprio app: cada resposta passa por uma checagem antes de aparecer, e a que tenta ir por esse caminho é escrita de novo ou vira recusa.' },
+    ],
+  },
+  {
+    id: 'modo-adulto',
+    icon: '🔥',
+    title: 'Modo +18',
+    isNew: true,
+    blocks: [
+      { kind: 'p', text: 'Um interruptor em **Configurações**, "Modo +18", desligado de início. Ele só liga depois da confirmação de 18 anos e com o **franco** baixado neste aparelho: o modo usa só ele, nunca a IA da sua chave. Ligado, o app muda de cor e mostra só o que é do modo; desligado, tudo do modo some de uma vez, sem apagar nada.' },
+      { kind: 'p', text: 'Cada personagem adulto ganha uma **conversa +18** separada da normal, com história e memória próprias. Ela já começa interessada e manda a primeira mensagem. Grupos e cenas do modo também são separados, com cenas prontas próprias e jogos no grupo (verdade ou desafio, strip e roleta, pelo botão de dado no topo).' },
+      { kind: 'p', text: 'Na ficha e na aba **Você** aparece o campo **Gostos**: do que a pessoa gosta e quem conduz (dominante, submisso ou reveza). Os gostos moldam a cena sem precisar pedir, e quando batem de frente, os seus ganham.' },
+      { kind: 'p', text: 'Em "Não quero", nas Configurações, você lista o que nunca deve acontecer no modo. A lista ganha de gosto, de cena e da Direção: resposta que passa disso é escrita de novo e, insistindo, não aparece.' },
+      { kind: 'p', text: 'A personagem pode mandar uma **foto** pelo celular, descrita em texto num balão próprio, e você pode pedir uma. Quando a cena chega ao fim, aparecem **Mais uma rodada** e **Encerrar**.' },
+      { kind: 'nota', text: 'No modo só entra quem tem **idade escrita de 18 anos ou mais**, você incluído: personagem sem idade fica de fora, e grupo ou cena com alguém assim some do modo. Cada resposta passa por uma checagem antes de aparecer.' },
     ],
   },
   {

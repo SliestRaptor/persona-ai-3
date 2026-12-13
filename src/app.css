@@ -48,6 +48,39 @@
   color-scheme: light;
 }
 
+/* --------------------------------------------------------------------------
+   MODO +18: paleta "Brasa no vinho" (9.0.0)
+   Só com o modo ligado (atributo data-modo="adulto" no <html>), por cima do
+   tema claro ou escuro e da cor comprada na loja; desligou, volta o de antes.
+   Fundo quase preto com fundo de vinho (nunca preto puro), texto creme
+   rosado nos mesmos 3 níveis, um acento só: vermelho-brasa, puxado para o
+   laranja, nunca o vermelho saturado de alerta. Todo par de texto passa em
+   AA (medido em 13/12/2026: o mais fraco, texto-3 no elevado, dá 5,48:1).
+   O #pai3-modo-adulto não existe: ele só dá peso ao seletor para vencer o
+   tema claro e as cores da loja.
+   -------------------------------------------------------------------------- */
+:is(:root[data-modo='adulto'], #pai3-modo-adulto) {
+  /* Cores: fundo, superfícies e bordas */
+  --fundo: #140a0c;
+  --superficie: #1e1013;
+  --elevado: #2b161a;
+  --borda: #432329;
+
+  /* Cores: texto em 3 níveis (forte, médio, fraco) */
+  --texto-1: #f7e7de;
+  --texto-2: #c9aaa1;
+  --texto-3: #ab8b84;
+
+  /* Cores: ação e estados (o erro fica rosado para não se confundir com o acento) */
+  --acento: #ec5f52;
+  --sobre-acento: #1c0708;
+  --sucesso: #8fd4ae;
+  --erro: #ffa3a3;
+  --aviso: #f2c14e;
+
+  color-scheme: dark;
+}
+
 :root {
   /* Espaçamento (escala de 4 em 4, nunca valor solto) */
   --e-1: 4px;

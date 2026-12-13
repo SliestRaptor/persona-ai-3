@@ -5,7 +5,8 @@
   import Topo from '../componentes/Topo.svelte';
   import { apagarPerfil, criarPerfil, escolherPerfil, gravarPersona, lerPerfis, lerPersona, renomearPerfil, type ArmazemDePerfis } from '../dados/repositorio';
   import { completarPersona, MAX_TRACOS, TRACOS_SUGERIDOS, type Persona, type GeneroDaPersona } from '../dados/tipos';
-  import { iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
+  import { adultOn, iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
+  import GostosField from '../componentes/GostosField.svelte';
   import { gerarApelidos, MAX_APELIDOS_POR_ESTAGIO } from '../servicos/apelidos';
   import { CONJUNTOS_DE_ESTAGIOS, type IdDoConjunto } from '../servicos/relacionamento';
 
@@ -192,6 +193,10 @@
             {/each}
           </div>
           <p class="ui-ajuda">É o que os personagens usam para falar com você ("cansado" ou "cansada"). Sem escolher, eles evitam palavras com gênero.</p>
+          {#if adultOn()}
+            {#if persona.idade == null || persona.idade < 18}<p class="ui-ajuda">No modo +18 o seu perfil precisa ter idade escrita, de 18 anos ou mais.</p>{/if}
+            <GostosField idPrefix="v" whose="voce" bind:value={persona.gostos} onchange={guardar} />
+          {/if}
           {#if guardado}<p class="ui-ok">Guardado.</p>{/if}
         </section>
 

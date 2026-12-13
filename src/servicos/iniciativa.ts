@@ -19,7 +19,8 @@ export const ESPERA_DA_CUTUCADA = 10 * 60_000;
 /** At most one nudge in this span, however the conversation goes. */
 export const NUDGE_COOLDOWN = 30 * 60_000;
 
-export type TipoDeIniciativa = 'volta' | 'cutucada' | 'ligacao';
+/** 9.0.0: 'abertura' is the first message of a +18 conversation, written by the character. */
+export type TipoDeIniciativa = 'volta' | 'cutucada' | 'ligacao' | 'abertura';
 
 export interface UltimaFala {
   id?: number;

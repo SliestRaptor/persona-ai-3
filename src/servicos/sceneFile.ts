@@ -3,6 +3,7 @@
 // the photo check, which needs the AI of the key (the franco cannot see images): with no check, the
 // scene comes in without its cover. A sequence inside the file keeps its links.
 
+import { adultActive } from '../adult/flag';
 import { db } from '../dados/db';
 import { completeScene, type Scene, type SceneRating } from '../dados/tipos';
 import { checarFoto, type OpcoesDaFoto } from '../moderacao/foto';
@@ -170,7 +171,8 @@ export async function importScenes(read: ReadScenes, photo: OpcoesDaFoto | null)
         coversOut.push(s.title);
       }
     }
-    ready.push({ ...s, cover, createdAt: now, updatedAt: now });
+    // 9.0.0: a scene imported in the +18 mode belongs to the mode, like one made there.
+    ready.push({ ...s, cover, createdAt: now, updatedAt: now, adult: adultActive() || undefined });
   }
   const ids = (await db.scenes.bulkAdd(ready, { allKeys: true })) as number[];
   for (let i = 0; i < ids.length; i++) {

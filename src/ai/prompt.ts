@@ -16,6 +16,7 @@
 // What changes every turn (time, place, scene focus, lore, recalled chapters) travels in the
 // reminder glued to the last user line, after the last cache point, so it never breaks the cache.
 
+import { adultConversationBlock, adultInitiative, phaseLine, photoRule, type AdultContext } from '../adult/prompt';
 import { withoutDashes } from './dashes';
 import { ESTADO_VAZIO, type EstadoDaConversa, type Memoria, type Persona, type Personagem, type Secundario, type TopicoDeLore } from '../dados/tipos';
 import { arcoCompleto, ofertaDeArco } from '../servicos/arco';
@@ -93,6 +94,8 @@ export interface ContextoDoChat {
   soundEffects?: boolean;
   /** 7.5.0: a sex scene goes to the AI on the device: the key's AI answers only with LOCAL_SCENE_MARK. */
   intimacyToLocal?: boolean;
+  /** 9.0.0: a +18 conversation (franco only): limits and the hidden arousal of this turn. */
+  adult?: AdultContext;
 }
 
 /** 7.5.0: the mark the key's AI writes when the scene reaches sex and the device AI takes over. */
@@ -345,7 +348,8 @@ export function montarSistemaCompacto(c: ContextoDoChat): string {
     `Você é ${eu}, numa história de ficção, conversando por mensagem com ${user}. Responda sempre como ${eu}, em primeira pessoa, em português do Brasil. Nunca saia do personagem e nunca fale como assistente ou IA.`,
     bloco(`QUEM VOCÊ É`, p.cartao.trim() ? [r(p.cartao)] : [r(p.descricao), p.personalidade && `Personalidade: ${r(p.personalidade)}`, p.aparencia && `Aparência: ${r(p.aparencia)}`]),
     p.exemplosDeFala.trim() && bloco(`COMO VOCÊ FALA (imite o jeito, não copie; o quanto ${eu} gosta de ${user} vem da história, não dos exemplos)`, [r(p.exemplosDeFala)]),
-    bloco(`ONDE A HISTÓRIA ESTÁ`, storyPoint(p, c.estado ?? ESTADO_VAZIO, eu, user)),
+    // 9.0.0: the +18 conversation has no slow arc: the character starts interested.
+    c.adult ? bloco(`ESTA CONVERSA`, adultConversationBlock(eu, user, p.gostos, persona.gostos, c.adult).map(r)) : bloco(`ONDE A HISTÓRIA ESTÁ`, storyPoint(p, c.estado ?? ESTADO_VAZIO, eu, user)),
     bloco(`QUEM É ${user.toUpperCase()}`, [persona.sobre.trim() ? r(persona.sobre) : `Você ainda sabe pouco sobre ${user}.`, regraDeGenero(persona, user)]),
     c.memorias.length > 0 && bloco(`O QUE VOCÊ SABE DE ${user.toUpperCase()}`, c.memorias.slice(0, 8).map((m) => `- ${r(m.texto)}`)),
     c.openingNarration && bloco(`A CENA`, [r(c.openingNarration)]),
@@ -360,6 +364,7 @@ export function montarSistemaCompacto(c: ContextoDoChat): string {
       // 7.3.0: on the device there is no cut between adults; a minor in the story keeps the age lock.
       idade ? `- ${idade} ${MINORS_LOCK}` : `- ${localAdultRule(eu)}`,
       !idade && `- ${localSexSceneRule(eu, user)}`,
+      c.adult && `- ${photoRule(eu, user)}`,
     ]),
   ]
     .filter(Boolean)
@@ -368,7 +373,9 @@ export function montarSistemaCompacto(c: ContextoDoChat): string {
 
 /** The one-line reminder at the end, for a model on the device. */
 function ancoraCompacta(c: ContextoDoChat): string {
-  return `(Agora responda só como ${c.personagem.nome}, em primeira pessoa, curto e casual.)`;
+  const end = `(Agora responda só como ${c.personagem.nome}, em primeira pessoa, curto e casual.)`;
+  // 9.0.0: the rhythm of the +18 conversation changes every turn, so it rides next to the reply.
+  return c.adult ? `(${phaseLine(c.personagem.nome, nomeDoUsuario(c.persona), c.adult.heat)})\n${end}` : end;
 }
 
 export function montarSistema(c: ContextoDoChat): string {
@@ -701,6 +708,8 @@ export function callRule(eu: string, user: string): string {
 function instrucaoDeIniciativa(c: ContextoDoChat, tipo: TipoDeIniciativa, ausenciaMs: number): string {
   const eu = c.personagem.nome;
   const user = nomeDoUsuario(c.persona);
+  // 9.0.0: in a +18 conversation the initiative is a provocation.
+  if (c.adult && tipo !== 'ligacao') return `[SITUAÇÃO DO SISTEMA, nunca a mencione] ${adultInitiative(eu, user, tipo)}`;
   if (tipo === 'ligacao') {
     return `[SITUAÇÃO DO SISTEMA, nunca a mencione] ${user} está ligando para ${eu} agora, e ${eu} atende. Escreva só o que ${eu} diz ao atender, do jeito dela e conforme o que está acontecendo entre os dois (surpresa, alegria, desconfiança, sono), em uma ou duas frases curtas. ${callRule(eu, user)}`;
   }

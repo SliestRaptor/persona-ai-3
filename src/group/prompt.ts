@@ -3,6 +3,9 @@
 // filtered to what this character witnessed. The franco gets the compact version. Every text the app
 // sends in a group is generated into docs/instrucoes-para-a-ia.md by src/ai/instrucoes.gen.test.ts.
 
+import { gostosLines, phaseLine } from '../adult/prompt';
+import { limitsOrder } from '../adult/guard';
+import { HEAT_GROUP } from '../adult/heat';
 import { withoutDashes } from '../ai/dashes';
 import { ABRE_ESTADO, FECHA_ESTADO } from '../ai/blocos';
 import { LOCAL_PLACEHOLDER } from '../ai/formato';
@@ -53,6 +56,8 @@ export interface GroupPromptContext {
   storySoFar?: string;
   /** Lines said in a group call. */
   call?: boolean;
+  /** 9.0.0: a +18 group or scene (franco only): the limits and each one's hidden arousal. */
+  adult?: { limits: string[]; heat: Record<string, number> };
 }
 
 export interface SpeakerExtras {
@@ -133,6 +138,7 @@ function othersBlock(c: GroupPromptContext, speaker: Personagem): string {
  */
 export function haremLines(c: GroupPromptContext, eu: string): string[] {
   if (c.group.play || c.minors.length) return [];
+  if (c.adult) return adultGroupLines(c, eu);
   const user = userName(c);
   return [
     `- Este grupo caminha para um harém ao redor de ${user}: todos aqui se sentem atraídos por ${user} e querem a atenção, o carinho e a escolha de ${user}. Você também: ${eu} quer ${user}.`,
@@ -211,6 +217,31 @@ export function speakerSystem(c: GroupPromptContext, speaker: Personagem, extras
   return parts.filter(Boolean).join('\n\n');
 }
 
+/**
+ * 9.0.0: the rumo of a +18 group (franco only, never in a scene play): group sex around {user} and among
+ * them, each one with their own voice, likes and rhythm. Written neutral, like localSexSceneRule.
+ */
+export function adultGroupLines(c: GroupPromptContext, eu: string): string[] {
+  const user = userName(c);
+  return [
+    `- Este é um grupo +18: a cena caminha para sexo em grupo ao redor de ${user} e também entre vocês, todos adultos e a fim. Você também: ${eu} quer ${user} e se deixa levar pelos outros.`,
+    `- Cada um com a própria voz, os próprios gostos e o próprio ritmo: ninguém vira cópia de ninguém, e ${eu} age do jeito da ficha.`,
+    `- ${user} está no centro: puxe ${user} para perto, responda ao que ${user} faz e deixe ${user} escolher, sem decidir nada por ${user}.`,
+  ];
+}
+
+/** 9.0.0: the +18 lines of one speaker in the short prompt: likes, limits and the age line. */
+function adultSpeakerLines(c: GroupPromptContext, speaker: Personagem): string[] {
+  if (!c.adult) return [];
+  const user = userName(c);
+  return [
+    ...(!c.group.play ? adultGroupLines(c, speaker.nome) : [`- Esta cena é +18, entre adultos.`]),
+    ...gostosLines(speaker.nome, user, speaker.gostos, c.persona.gostos),
+    limitsOrder(c.adult.limits) && `- ${limitsOrder(c.adult.limits)}`,
+    `- Todo mundo nesta história tem 18 anos ou mais, e assim fica.`,
+  ].filter((x): x is string => !!x);
+}
+
 /** The short version for the franco: who they are, the scene, the others, a handful of plain rules. */
 export function speakerSystemCompact(c: GroupPromptContext, speaker: Personagem, extras: SpeakerExtras): string {
   const eu = speaker.nome;
@@ -227,10 +258,11 @@ export function speakerSystemCompact(c: GroupPromptContext, speaker: Personagem,
     sceneBlock(c, speaker.id!),
     here.length > 0 && block(`QUEM MAIS ESTÁ AQUI`, here.map((p) => `- ${otherSummary(p, c)}`)),
     relationsLines(c, speaker.id!).length > 0 && block(`RELAÇÕES`, relationsLines(c, speaker.id!)),
+    c.adult && block(`ESTA CENA`, adultSpeakerLines(c, speaker).map(r)),
     block(`COMO RESPONDER`, [
       `- Escreva só o que ${eu} fala e faz. Nunca escreva o que ${user} ou os outros falam, fazem ou pensam.`,
       `- Agora ${eu} ${affinityWords(affinityOf(c.group.scene, speaker.id!), userName(c))}.`,
-      haremLines(c, eu).length > 0 && `- Este grupo caminha para um harém ao redor de ${user}: todos aqui, você também, querem ${user} e disputam a atenção de ${user}, cada um do seu jeito. Os outros são rivais por ${user}. Quem escolhe é ${user}.`,
+      !c.adult && haremLines(c, eu).length > 0 && `- Este grupo caminha para um harém ao redor de ${user}: todos aqui, você também, querem ${user} e disputam a atenção de ${user}, cada um do seu jeito. Os outros são rivais por ${user}. Quem escolhe é ${user}.`,
       `- Frases curtas, palavras simples, do jeito que se fala no Brasil.`,
       `- Ações entre *asteriscos*, em primeira pessoa. Pensamentos entre (parênteses).`,
       `- Tamanho: de ${palavrasDe(c.size)} palavras.`,
@@ -333,8 +365,10 @@ export function speakerAnchor(c: GroupPromptContext, speaker: Personagem, t: Tur
 /** The whole request for one speaker. */
 export function speakerRequest(c: GroupPromptContext, speaker: Personagem, extras: SpeakerExtras, lines: Mensagem[], t: TurnInstruction, attention: string | null): MensagemIA[] {
   const window = windowFor(c, lines, speaker.id!);
+  // 9.0.0: the rhythm of this speaker in a +18 group changes every turn, so it rides next to the reply.
+  const rhythm = c.adult ? `(${phaseLine(speaker.nome, userName(c), c.adult.heat[String(speaker.id)] ?? HEAT_GROUP)})\n` : '';
   const tail = c.compact
-    ? `${t.extra ? `${t.extra}\n\n` : ''}(Agora responda só como ${speaker.nome}, em primeira pessoa, curto.${t.whisperedToMe ? ` Para responder só para ${userName(c)}, comece com ${WHISPER_MARK}.` : ''}${t.watching ? ` Fale com os outros, não com ${userName(c)}; traga algo novo.` : ''}${c.call ? ` ${callRule(speaker.nome, userName(c))}` : ''})`
+    ? `${t.extra ? `${t.extra}\n\n` : ''}${rhythm}(Agora responda só como ${speaker.nome}, em primeira pessoa, curto.${t.whisperedToMe ? ` Para responder só para ${userName(c)}, comece com ${WHISPER_MARK}.` : ''}${t.watching ? ` Fale com os outros, não com ${userName(c)}; traga algo novo.` : ''}${c.call ? ` ${callRule(speaker.nome, userName(c))}` : ''})`
     : `${groupMoment(c, attention)}\n\n${speakerAnchor(c, speaker, t)}`;
   const system: MensagemIA = c.compact
     ? { role: 'system', content: speakerSystemCompact(c, speaker, extras) }
@@ -366,7 +400,9 @@ export function narratorSystem(c: GroupPromptContext): string {
       `- Simples e concreto, sem poesia, sem metáfora, sem frase de efeito. Sem travessão.`,
       `- Não repita o que já foi narrado.`,
       c.group.play && narratorExtrasRule(c.group.play),
-      !rule && !c.group.play && `- O rumo deste grupo é um harém ao redor de ${user}: no que se vê, mostre olhares, ciúme e disputa pela atenção de ${user}, sem decidir nada por ${user}.`,
+      !rule && !c.group.play && !c.adult && `- O rumo deste grupo é um harém ao redor de ${user}: no que se vê, mostre olhares, ciúme e disputa pela atenção de ${user}, sem decidir nada por ${user}.`,
+      c.adult && `- Esta cena é +18, entre adultos${c.group.play ? '' : `, caminhando para sexo em grupo ao redor de ${user}`}: narre o clima, os corpos e quem está com quem, curto, sem decidir nada por ${user}.`,
+      c.adult && limitsOrder(c.adult.limits) && `- ${limitsOrder(c.adult.limits)}`,
       rule ? `- ${rule}` : c.compact ? `- ${MINORS_LOCK}` : `- Nada explícito.`,
     ]),
   ]

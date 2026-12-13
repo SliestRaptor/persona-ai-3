@@ -1,14 +1,19 @@
 // Scenes (8.1.0): the library of reusable scripts. Each play of a scene is a group with `play` set
 // (dados/groups.ts), so deleting a scene also deletes its plays, with their lines and memory.
 
+import { adultActive } from '../adult/flag';
+import { sceneEligible } from '../adult/eligibility';
 import { db } from './db';
 import { deleteGroup, listGroups } from './groups';
 import { completeScene, type Group, type Scene } from './tipos';
 
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-export async function listScenes(): Promise<Scene[]> {
-  return (await db.scenes.orderBy('updatedAt').reverse().toArray()).map(completeScene);
+/** 9.0.0: only the scenes of the mode on now (the +18 library or the normal one); `mode` 'all' skips that. */
+export async function listScenes(mode: boolean | 'all' = adultActive()): Promise<Scene[]> {
+  const list = (await db.scenes.orderBy('updatedAt').reverse().toArray()).map(completeScene);
+  if (mode === 'all') return list;
+  return list.filter((s) => !!s.adult === mode && (!mode || sceneEligible(s)));
 }
 
 export async function getScene(id: number): Promise<Scene | undefined> {
@@ -18,7 +23,9 @@ export async function getScene(id: number): Promise<Scene | undefined> {
 
 export async function saveScene(s: Scene): Promise<number> {
   const now = Date.now();
-  return (await db.scenes.put(completeScene(plain({ ...s, createdAt: s.createdAt || now, updatedAt: now })))) as number;
+  // 9.0.0: a scene made while the +18 mode is on is a +18 scene.
+  const adult = s.adult ?? (s.id == null && adultActive());
+  return (await db.scenes.put(completeScene(plain({ ...s, ...(adult ? { adult: true } : {}), createdAt: s.createdAt || now, updatedAt: now })))) as number;
 }
 
 /** A copy the person can edit (a default scene is never edited, only copied). */
@@ -35,7 +42,7 @@ export async function setFavorite(id: number, favorite: boolean): Promise<void> 
 
 /** Every play of this scene, newest first. */
 export async function playsOf(sceneId: number): Promise<Group[]> {
-  return (await listGroups(true)).filter((g) => g.play?.sceneId === sceneId);
+  return (await listGroups(true, 'all')).filter((g) => g.play?.sceneId === sceneId);
 }
 
 /** Deletes the scene and every play of it. Scenes that pointed to it as the next one lose the link. */

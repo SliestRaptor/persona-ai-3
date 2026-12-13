@@ -1,6 +1,7 @@
 // The conversations the person actually took part in, newest first. Shared by the home feed
 // and the desktop side navigation.
 
+import { adultActive } from '../adult/flag';
 import { stripAudioTags } from '../ai/formato';
 import { dividirEmPartes } from '../ai/blocos';
 import { db } from './db';
@@ -30,7 +31,8 @@ export async function countUserLines(characters: Personagem[]): Promise<Map<numb
   for (const p of characters) {
     if (p.id == null) continue;
     let total = 0;
-    for (const c of await db.conversas.where('personagemId').equals(p.id).toArray()) {
+    // 9.0.0: only the conversations of the mode that is on count.
+    for (const c of (await db.conversas.where('personagemId').equals(p.id).toArray()).filter((x) => !!x.adult === adultActive())) {
       // Counted by the index: a long story has thousands of messages, and reading them all froze the home screen.
       if (c.id != null) total += await db.mensagens.where('[conversaId+papel]').equals([c.id, 'usuario']).count();
     }

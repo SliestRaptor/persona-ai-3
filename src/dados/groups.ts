@@ -2,16 +2,27 @@
 // A group's line is a normal conversation (personagemId 0, groupId set), so messages, chapters,
 // branching and the spending meter work the same as in a chat with one character.
 
+import { adultActive } from '../adult/flag';
+import { groupEligible, isAdultAge } from '../adult/eligibility';
 import { db } from './db';
 import { lastMessageOf, hasUserLine, lerPerfis } from './repositorio';
-import { completarPersona, completeGroup, MIN_GROUP, MIN_SCENE_CAST, type Conversa, type Group, type Mensagem, type Persona } from './tipos';
+import { completarPersona, completarPersonagem, completeGroup, MIN_GROUP, MIN_SCENE_CAST, type Conversa, type Group, type Mensagem, type Persona } from './tipos';
 
 /** A plain copy: IndexedDB refuses Svelte's reactive proxies (DataCloneError). */
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-/** The groups the person made. 8.1.0: plays of a scene are groups too, and only come with `withScenes`. */
-export async function listGroups(withScenes = false): Promise<Group[]> {
-  return (await db.groups.orderBy('updatedAt').reverse().toArray()).map(completeGroup).filter((g) => withScenes || !g.play);
+/**
+ * The groups the person made. 8.1.0: plays of a scene are groups too, and only come with `withScenes`.
+ * 9.0.0: only the groups of the mode on now; a +18 group shows only while every member is a written adult.
+ * `mode` 'all' skips that (deleting a character, for one).
+ */
+export async function listGroups(withScenes = false, mode: boolean | 'all' = adultActive()): Promise<Group[]> {
+  const list = (await db.groups.orderBy('updatedAt').reverse().toArray()).map(completeGroup).filter((g) => withScenes || !g.play);
+  if (mode === 'all') return list;
+  const same = list.filter((g) => !!g.adult === mode);
+  if (!mode) return same;
+  const cast = (await db.personagens.toArray()).map(completarPersonagem);
+  return same.filter((g) => groupEligible(g, cast) && (!g.play || (g.play.extras ?? []).every((e) => isAdultAge(e.age))));
 }
 
 export async function getGroup(id: number): Promise<Group | undefined> {
@@ -21,7 +32,9 @@ export async function getGroup(id: number): Promise<Group | undefined> {
 
 export async function saveGroup(g: Group): Promise<number> {
   const now = Date.now();
-  const clean = completeGroup(plain({ ...g, createdAt: g.createdAt || now, updatedAt: now }));
+  // 9.0.0: a group made while the +18 mode is on is a +18 group.
+  const adult = g.adult ?? (g.id == null && adultActive());
+  const clean = completeGroup(plain({ ...g, ...(adult ? { adult: true } : {}), createdAt: g.createdAt || now, updatedAt: now }));
   return (await db.groups.put(clean)) as number;
 }
 
@@ -47,7 +60,7 @@ export async function deleteGroup(id: number): Promise<void> {
 
 /** The groups a character is in (to warn before deleting the character). */
 export async function groupsWith(characterId: number): Promise<Group[]> {
-  return (await listGroups(true)).filter((g) => g.characterIds.includes(characterId));
+  return (await listGroups(true, 'all')).filter((g) => g.characterIds.includes(characterId));
 }
 
 /** The line in use: the most recently touched one, or a new empty one. */
@@ -72,7 +85,7 @@ export async function groupLines(groupId: number): Promise<Conversa[]> {
 export async function personaForGroup(g: Group): Promise<Persona> {
   const a = await lerPerfis();
   const p = a.lista.find((x) => x.id === (g.profileId || a.ativo)) ?? a.lista.find((x) => x.id === a.ativo) ?? a.lista[0]!;
-  return completarPersona({ nome: p.nome, sobre: p.sobre, idade: p.idade, genero: p.genero, tracos: p.tracos, apelidos: p.apelidos });
+  return completarPersona({ nome: p.nome, sobre: p.sobre, idade: p.idade, genero: p.genero, tracos: p.tracos, apelidos: p.apelidos, ...(p.gostos ? { gostos: p.gostos } : {}) });
 }
 
 export interface RecentGroup {

@@ -15,7 +15,7 @@
 import { gerar } from '../ai/cliente';
 import { lerObjetoJson, texto } from '../ai/json';
 import type { MensagemIA } from '../ai/tipos';
-import type { ComecoDoRelacionamento, Fase, TipoDeHistoria } from '../dados/tipos';
+import { completeGostos, type ComecoDoRelacionamento, type Fase, type Lead, type TipoDeHistoria } from '../dados/tipos';
 import { GUIA_DE_CAMPO, LIMITE_DE_CAMPO, lerFases, REGRAS, type OpcoesDeCriacao } from './campos';
 import { withoutUniverseNotes } from './canon';
 import type { Ficha } from './ficha';
@@ -27,6 +27,8 @@ export interface DescriptionRequest {
   /** The character in the person's words. */
   description: string;
   relationship: TipoDeHistoria;
+  /** 9.0.0: made in the +18 mode (the franco): always a written adult, and the likes come too. */
+  adult?: boolean;
 }
 
 export interface DescriptionSheet {
@@ -39,7 +41,8 @@ export interface DescriptionSheet {
   fields: Pick<
     Ficha,
     'nome' | 'papel' | 'idade' | 'genero' | 'genres' | 'descricao' | 'personalidade' | 'aparencia' | 'exemplosDeFala' | 'primeiraMensagem' | 'lore' | 'objetivo' | 'tipoDeHistoria' | 'fases'
-  >;
+  > &
+    Partial<Pick<Ficha, 'gostos'>>;
 }
 
 export class DescriptionError extends Error {}
@@ -97,6 +100,8 @@ export function buildDescriptionRequest(r: DescriptionRequest): MensagemIA[] {
     `"objetivo": ${g.objetivo.instrucao}`,
     '"fases": 3 fases de personalidade, da primeira (como {char} está no começo da história) até a última, mostrando como ele muda conforme a relação com {user} evolui: ' +
       'uma lista de objetos {"nome": "...", "texto": "como ele é nesta fase, 2 frases", "expressao": "como se expressa nesta fase, 1 frase", "exemplos": "2 falas curtas, separadas por uma linha em branco", "gatilho": "o acontecimento concreto, numa frase, que faz ele passar para a PRÓXIMA fase (vazio na última fase)"}',
+    r.adult ? '"gostos": do que {char} gosta e o que atrai {char} numa relação adulta, pela descrição, como uma lista curta separada por vírgulas' : '',
+    r.adult ? '"conduz": quem conduz, pela descrição: "dominante", "submisso", "reveza" ou "" se não importa' : '',
     '"aviso": vazio, ou uma frase dizendo o que da descrição não foi seguido por causa das regras',
   ].filter(Boolean);
   return [
@@ -106,6 +111,7 @@ export function buildDescriptionRequest(r: DescriptionRequest): MensagemIA[] {
       content:
         `<descricao>\n${description}\n</descricao>\n\n` +
         `A história é ${RELATIONSHIP_TEXT[r.relationship]}; {user} é a pessoa que conversa, alguém que cabe no mundo da história.\n\n` +
+        (r.adult ? 'Este personagem é do modo +18 do app: ele é adulto, com a idade sempre escrita como um número de 18 ou mais. Se a descrição faz dele menor de idade, mantenha a idade menor (o app não aceita) e diga isso em "aviso".\n\n' : '') +
         `Responda com um objeto JSON com estes campos, nesta ordem:\n${fields.map((f) => `- ${f}`).join('\n')}` +
         (description.length <= ECHO
           ? `\n\nLembre: o personagem é o desta descrição ("${description}"); siga cada detalhe dela.`
@@ -142,7 +148,14 @@ export function readDescriptionSheet(answer: string, r: DescriptionRequest): Des
     idade = idade ?? statedAge;
   }
   const minor = idade != null && idade < 18;
+  if (r.adult && (idade == null || minor))
+    throw new DescriptionError(
+      minor
+        ? `Pela sua descrição, ${nome} tem ${idade} anos, e o modo +18 só tem adultos. Mude a descrição e tente de novo.`
+        : 'No modo +18 o personagem precisa ter idade escrita, de 18 anos ou mais. Diga a idade na descrição e tente de novo.',
+    );
   const romance = r.relationship === 'romance' && !minor;
+  const leadRaw = typeof data.conduz === 'string' ? data.conduz.trim().toLowerCase() : '';
 
   const known = new Set(GENRES.map((g) => g.id));
   const genres = (Array.isArray(data.generos) ? data.generos : [])
@@ -176,6 +189,7 @@ export function readDescriptionSheet(answer: string, r: DescriptionRequest): Des
       objetivo: minor && r.relationship === 'romance' ? '' : clean(data.objetivo, LIMITE_DE_CAMPO.objetivo),
       tipoDeHistoria: minor && r.relationship === 'romance' ? 'ficcao' : r.relationship,
       fases,
+      ...(r.adult ? { gostos: completeGostos({ text: texto(data.gostos, 800), lead: leadRaw as Lead }) } : {}),
     },
   };
 }

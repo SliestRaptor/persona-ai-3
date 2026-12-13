@@ -4,6 +4,7 @@
 // speech (no download; robotic on the PC, often good on phones). Since 6.9.0, "elevenlabs" is Eleven v4
 // with the person's own ElevenLabs key (elevenlabs.ts). Only what the character SAYS is read:
 // *actions*, (thoughts), {notes} and phone messages are left out.
+import { adultActive } from '../../adult/flag';
 import type { CharacterVoice } from '../../dados/tipos';
 import { genderOf } from '../../servicos/names';
 import { voiceFor } from './catalog';
@@ -276,6 +277,8 @@ export async function speak(key: string, displayText: string, c: VoiceCharacter,
   stopVoice();
   voice.error = '';
   if (engine === 'off') return;
+  // 9.0.0: in the +18 mode the text never goes to an outside voice: the one on the device reads it.
+  if (adultActive() && (engine === 'openai' || engine === 'elevenlabs')) engine = 'local';
   const eleven = engine === 'elevenlabs';
   const steps = voiceTimeline(displayText, { keepTags: eleven, sfx: eleven && !!options.soundEffects && !!keys.elevenlabs });
   if (!steps.some((s) => s.kind === 'speech')) return;

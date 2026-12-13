@@ -129,7 +129,7 @@ const DISCREET = 'Cena íntima ou sexual: diga só que aconteceu, sem nenhum det
 function asLine(m: Pick<Mensagem, 'papel' | 'texto' | 'viaLocal'>): string {
   // 7.5.0: a line written on the device never goes to the key's AI that writes the chapters.
   const flat = dividirEmPartes(textForKeyModel(m))
-    .map((p) => (p.tipo === 'celular' ? `(pelo celular) ${p.texto}` : p.texto))
+    .map((p) => (p.tipo === 'celular' ? `(pelo celular) ${p.texto}` : p.tipo === 'foto' ? `(uma foto) ${p.texto}` : p.texto))
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();

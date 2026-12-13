@@ -1,5 +1,7 @@
 // Operações sobre os dados. Toda leitura e gravação do app passa por aqui.
 
+import { adultActive } from '../adult/flag';
+import { characterVisible } from '../adult/eligibility';
 import { db } from './db';
 import {
   completarEstado,
@@ -19,8 +21,15 @@ import {
 
 // ---------- personagens ----------
 
-export async function listarPersonagens(): Promise<Personagem[]> {
-  return (await db.personagens.orderBy('criadoEm').toArray()).map(completarPersonagem);
+/**
+ * The characters, in the order they were made. 9.0.0: only the ones of the mode on now (in the +18 mode
+ * only written adults; outside it never a sheet that exists only for the mode). `all` skips that.
+ */
+export async function listarPersonagens(all = false): Promise<Personagem[]> {
+  const list = (await db.personagens.orderBy('criadoEm').toArray()).map(completarPersonagem);
+  if (all) return list;
+  const adult = adultActive();
+  return list.filter((p) => characterVisible(p, adult));
 }
 
 export async function obterPersonagem(id: number): Promise<Personagem | undefined> {
@@ -71,25 +80,31 @@ export async function apagarPersonagem(id: number): Promise<void> {
  * Os nomes {char} e {user} ficam como estão: quem mostra resolve na hora, para
  * trocar o nome da persona não deixar o histórico velho.
  */
-export async function conversaDoPersonagem(personagem: Personagem): Promise<Conversa> {
+export async function conversaDoPersonagem(personagem: Personagem, adult = adultActive()): Promise<Conversa> {
   const id = personagem.id;
   if (id == null) throw new Error('Personagem sem id: salve antes de conversar.');
-  const existente = await db.conversas.where('personagemId').equals(id).reverse().sortBy('atualizadaEm');
+  const existente = await conversasDe(id, adult);
   if (existente.length) return existente[0]!;
-  return novaConversa(personagem);
+  return novaConversa(personagem, adult);
 }
 
-export async function ultimaConversaDe(personagemId: number): Promise<Conversa | undefined> {
-  return (await db.conversas.where('personagemId').equals(personagemId).reverse().sortBy('atualizadaEm'))[0];
+/** 9.0.0: a character's conversations of one mode (the +18 ones or the normal ones), newest first. */
+async function conversasDe(personagemId: number, adult: boolean): Promise<Conversa[]> {
+  return (await db.conversas.where('personagemId').equals(personagemId).reverse().sortBy('atualizadaEm')).filter((c) => !!c.adult === adult);
 }
 
-export async function novaConversa(personagem: Personagem): Promise<Conversa> {
+export async function ultimaConversaDe(personagemId: number, adult = adultActive()): Promise<Conversa | undefined> {
+  return (await conversasDe(personagemId, adult))[0];
+}
+
+/** A new conversation. 9.0.0: a +18 one starts empty (the character writes the first message, already interested). */
+export async function novaConversa(personagem: Personagem, adult = adultActive()): Promise<Conversa> {
   const id = personagem.id;
   if (id == null) throw new Error('Personagem sem id: salve antes de conversar.');
   const agora = Date.now();
-  const conversa: Conversa = { personagemId: id, criadaEm: agora, atualizadaEm: agora, estado: completarEstado(undefined) };
+  const conversa: Conversa = { personagemId: id, criadaEm: agora, atualizadaEm: agora, estado: completarEstado(undefined), ...(adult ? { adult: true } : {}) };
   conversa.id = (await db.conversas.add(conversa)) as number;
-  if (personagem.primeiraMensagem.trim()) {
+  if (!adult && personagem.primeiraMensagem.trim()) {
     await db.mensagens.add({ conversaId: conversa.id, papel: 'personagem', texto: personagem.primeiraMensagem.trim(), criadoEm: agora });
   }
   return conversa;
@@ -100,20 +115,22 @@ export async function novaConversa(personagem: Personagem): Promise<Conversa> {
  * learned about the person (it belonged to the old story). The sheet stays. Returns the new
  * conversation, already holding the opening.
  */
-export async function restartStory(personagem: Personagem): Promise<Conversa> {
+export async function restartStory(personagem: Personagem, adult = adultActive()): Promise<Conversa> {
   const id = personagem.id;
   if (id == null) throw new Error('Personagem sem id: salve antes de conversar.');
+  // 9.0.0: only the story of the mode on now starts over; the other one stays as it is.
   await db.transaction('rw', [db.conversas, db.mensagens, db.memorias, db.ajustes, db.chapters], async () => {
-    for (const c of await db.conversas.where('personagemId').equals(id).toArray()) {
+    const mine = (await db.conversas.where('personagemId').equals(id).toArray()).filter((c) => !!c.adult === adult);
+    for (const c of mine) {
       if (c.id == null) continue;
       await db.mensagens.where('conversaId').equals(c.id).delete();
       await db.chapters.where('conversaId').equals(c.id).delete();
+      await db.conversas.delete(c.id);
     }
-    await db.conversas.where('personagemId').equals(id).delete();
-    await db.memorias.where('personagemId').equals(id).delete();
-    await db.ajustes.delete(`memoria_marco_${id}`);
+    await db.memorias.where('personagemId').equals(id).filter((m) => m.groupId == null && !!m.adult === adult).delete();
+    await db.ajustes.delete(adult ? `memoria_marco_adulto_${id}` : `memoria_marco_${id}`);
   });
-  return novaConversa(personagem);
+  return novaConversa(personagem, adult);
 }
 
 export async function obterConversa(id: number): Promise<Conversa | undefined> {
@@ -233,8 +250,8 @@ export interface StoryLine {
 }
 
 /** Every line of the story with the character, the one in use first. */
-export async function listLines(personagemId: number): Promise<StoryLine[]> {
-  const conversas = await db.conversas.where('personagemId').equals(personagemId).reverse().sortBy('atualizadaEm');
+export async function listLines(personagemId: number, adult = adultActive()): Promise<StoryLine[]> {
+  const conversas = await conversasDe(personagemId, adult);
   const out: StoryLine[] = [];
   for (const c of conversas) {
     if (c.id == null) continue;
@@ -280,6 +297,7 @@ export async function branchLine(source: Conversa, lastMessageId: number, title?
     const conversa: Conversa = {
       personagemId: source.personagemId,
       ...(source.groupId != null ? { groupId: source.groupId } : {}),
+      ...(source.adult ? { adult: true } : {}),
       criadaEm: now,
       atualizadaEm: now,
       estado: completarEstado(next?.estadoAntes ?? source.estado),
@@ -321,10 +339,13 @@ export async function branchLine(source: Conversa, lastMessageId: number, title?
 
 // ---------- memória ----------
 
-/** The memories of the one-to-one chat. A group's memories stay in that group (8.0.0) and never come here. */
-export async function listarMemorias(personagemId: number): Promise<Memoria[]> {
+/**
+ * The memories of the one-to-one chat. A group's memories stay in that group (8.0.0) and never come here.
+ * 9.0.0: the +18 conversation has its own (`adult`), and the two never mix.
+ */
+export async function listarMemorias(personagemId: number, adult = adultActive()): Promise<Memoria[]> {
   const todas = await db.memorias.where('personagemId').equals(personagemId).toArray();
-  return todas.filter((m) => m.groupId == null).sort((a, b) => a.criadaEm - b.criadaEm);
+  return todas.filter((m) => m.groupId == null && !!m.adult === adult).sort((a, b) => a.criadaEm - b.criadaEm);
 }
 
 /** 8.0.0: what one character remembers from one group chat, and only from it. */
@@ -401,7 +422,7 @@ export async function gravarPerfis(a: ArmazemDePerfis): Promise<void> {
 export async function lerPersona(): Promise<Persona> {
   const a = await lerPerfis();
   const p = a.lista.find((x) => x.id === a.ativo) ?? a.lista[0]!;
-  return completarPersona({ nome: p.nome, sobre: p.sobre, idade: p.idade, tracos: p.tracos, apelidos: p.apelidos });
+  return completarPersona({ nome: p.nome, sobre: p.sobre, idade: p.idade, tracos: p.tracos, apelidos: p.apelidos, ...(p.gostos ? { gostos: p.gostos } : {}) });
 }
 
 /**

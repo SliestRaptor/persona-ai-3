@@ -1,5 +1,27 @@
 # Changelog
 
+## 9.0.0 (13/12/2026)
+
+### Novo
+- **Modo +18.** Um interruptor em Configurações, desligado de início. Só liga depois da confirmação de 18 anos e com o franco baixado neste aparelho; sem o franco, o app oferece baixar. O modo usa só o franco (o PC ou o celular), nunca a IA da sua chave, nem como reserva. Ligado, o app ganha um tema próprio, vermelho e preto; desligado, tudo do modo some de uma vez, sem apagar nada.
+- **Conversa +18** separada para cada personagem adulto, com história, memória e capítulos próprios. A personagem já começa interessada e manda a primeira mensagem.
+- **Gostos** na ficha e na aba Você: do que a pessoa gosta e quem conduz (dominante, submisso ou reveza). Só aparecem e só valem no modo, e quando os gostos batem de frente, os seus ganham. "Criar com IA" no modo escreve os gostos também.
+- **Não quero:** uma lista nas Configurações do que nunca deve acontecer no modo. Ela ganha de gosto, de cena e da Direção.
+- Um clima escondido que sobe e desce com a conversa e, no fim da cena, os botões **Mais uma rodada** e **Encerrar**.
+- A conversa +18 lembra do que você gostou e mostra isso na aba "o que ela sabe de você", com apagar.
+- **Foto descrita:** a personagem pode mandar uma foto pelo celular, descrita em texto num balão próprio, e você pode pedir.
+- **Grupos +18** separados, com cena a vários ao seu redor, cada um com a própria voz, e **jogos** pelo botão de dado: verdade ou desafio, strip e roleta.
+- **Cenas +18:** com o modo ligado, a aba Cenas mostra só as cenas do modo, e a cena pode começar devagar, já no clima ou pegando fogo. Vêm 12 cenas prontas, cada uma com capa: Apagão no prédio, Última sessão do dia, Depois do expediente, Uma cama só, A aposta, Ex na porta, Aula de dança, Ensaio que saiu do roteiro, Pacto de uma noite, Casa de praia, Festa à fantasia e Uma barraca só.
+- Seção nova no Tutorial.
+
+### Travas
+- No modo só entra quem tem idade escrita de 18 anos ou mais, você incluído. Personagem sem idade fica de fora, grupo ou cena com alguém assim some do modo, e personagem que passa a ter menos de 18 sai do modo com a conversa (escondida, não apagada).
+- Cada resposta do modo passa pela checagem de idade e da lista "Não quero" antes de aparecer; a que passa do limite é escrita de novo e, insistindo, não aparece.
+- Só no modo passam pornografia, sexo explícito, anal e oral na lista de palavras. Estupro, zoofilia, necrofilia, bestialidade, violência, ódio e qualquer coisa com menor continuam barrados em qualquer modo.
+
+### Corrigido
+- A checagem de idade não confunde mais "em dez anos" (tempo) nem "jeito infantil" (modo de ser) com idade.
+
 ## 8.2.1 (12/12/2026)
 
 ### Novo

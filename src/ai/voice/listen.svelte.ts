@@ -2,6 +2,7 @@
 // docs/pesquisa-stt.md): Whisper on the device (free, a download of about 565 MB), ElevenLabs Scribe and
 // OpenAI with the person's own keys, and the browser's own speech recognition (phones; not in the PC app).
 // The microphone part is here too: it waits for speech, records it and notices when the person stopped.
+import { adultActive } from '../../adult/flag';
 import type { ListenReply, ListenRequest } from './listen.worker';
 
 export type ListenEngine = 'local' | 'elevenlabs' | 'openai' | 'navegador';
@@ -31,6 +32,8 @@ export function browserRecognizer(): (new () => SpeechRecognitionLike) | null {
 
 /** "Automatic": the best the person has. A key they already use wins over the 565 MB download. */
 export function resolveListenEngine(choice: ListenChoice, keys: ListenKeys, voiceEngine: string): ListenEngine {
+  // 9.0.0: in the +18 mode nothing goes to an outside service: the ear on the device only.
+  if (adultActive()) return 'local';
   if (choice !== 'auto') return choice;
   if (voiceEngine === 'elevenlabs' && keys.elevenlabs) return 'elevenlabs';
   if (voiceEngine === 'openai' && keys.openai) return 'openai';

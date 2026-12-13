@@ -39,7 +39,8 @@ export interface Importado {
 // ---------- exportar ----------
 
 export function exportarPersonagem(p: Personagem): string {
-  const ficha = fichaDoPersonagem(completarPersonagem(p));
+  // 9.0.0: the likes of the +18 mode stay on the device; they never leave in a shared file.
+  const { gostos: _likes, ...ficha } = fichaDoPersonagem(completarPersonagem(p));
   return JSON.stringify({ formato: FORMATO, versao: VERSAO_DO_FORMATO, personagem: ficha }, null, 2);
 }
 

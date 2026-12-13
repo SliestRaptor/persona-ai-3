@@ -12,7 +12,8 @@
   import { chainBefore, getScene, listScenes, saveScene } from '../dados/scenes';
   import { completeScene, type Scene, type SceneRating } from '../dados/tipos';
   import { recordSceneEvent } from '../economia/wallet.svelte';
-  import { config, iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
+  import { adultOn, config, iaPronta, opcoesDeCriacao } from '../estado/config.svelte';
+  import { HEAT_SCENE } from '../adult/heat';
   import { ir, voltar } from '../estado/rota.svelte';
   import { checarFoto, reduzirImagem } from '../moderacao/foto';
   import { descreverAchado, moderarCampos } from '../moderacao/palavras';
@@ -120,7 +121,7 @@
 
   const sdBridge = desktopApp()?.sd ?? null;
   const engine = $derived<ImageEngine | null>(
-    config.imagemMotor === 'sd' && sdBridge ? 'sd' : config.imagemMotor === 'gpt' && config.openai.trim() ? 'gpt' : sdBridge ? 'sd' : config.openai.trim() ? 'gpt' : null,
+    config.imagemMotor === 'sd' && sdBridge ? 'sd' : !adultOn() && config.imagemMotor === 'gpt' && config.openai.trim() ? 'gpt' : sdBridge ? 'sd' : !adultOn() && config.openai.trim() ? 'gpt' : null,
   );
   let coverAsk = $state('');
   let coverBusy = $state(false);
@@ -225,6 +226,11 @@
     }
   }
 
+  const HEAT_STARTS = [
+    { value: HEAT_SCENE, name: 'Devagar', help: 'a cena esquenta aos poucos' },
+    { value: 45, name: 'Já no clima', help: 'começa com a tensão no ar' },
+    { value: 70, name: 'Pegando fogo', help: 'começa sem freio' },
+  ];
   const RATINGS: { id: SceneRating; help: string }[] = [
     { id: 'neutral', help: 'Aventura, mistério, comédia, drama.' },
     { id: 'romance', help: 'Clima de romance. Ninguém com menos de 14 anos joga.' },
@@ -323,6 +329,21 @@
           <p class="ui-ajuda" role="status">Pelo texto, esta cena fica como <strong>{RATING_LABEL[detected]}</strong>. A classificação só sobe, nunca desce.</p>
         {/if}
       </section>
+
+      {#if adultOn()}
+        <!-- 9.0.0: where the hidden arousal of a +18 scene starts -->
+        <section>
+          <h2 class="secao">Como a cena começa</h2>
+          <div class="opcoes" role="radiogroup" aria-label="Como a cena começa">
+            {#each HEAT_STARTS as h (h.value)}
+              <label class="opcao" class:marcada={(scene.heatStart ?? HEAT_SCENE) === h.value}>
+                <input type="radio" name="comeco" value={h.value} checked={(scene.heatStart ?? HEAT_SCENE) === h.value} onchange={() => (scene.heatStart = h.value)} />
+                <span><strong>{h.name}</strong><small>{h.help}</small></span>
+              </label>
+            {/each}
+          </div>
+        </section>
+      {/if}
 
       <section>
         <h2 class="secao">Etapas e fim (opcional)</h2>

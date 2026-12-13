@@ -49,6 +49,9 @@ import { estagiosDe, indiceDoEstagio } from './relacionamento';
 import { gerarSecundarios } from './secundarios';
 import { simularResposta } from './simulacao';
 import { crossesLine, headsToSex, minorCutOrder } from './minorLock';
+import { characterEligible, personaEligible } from '../adult/eligibility';
+import { castLine, guardAdultReply, preOrders } from '../adult/guard';
+import { HEAT_CLIMAX, HEAT_CONVERSATION, HEAT_END, HEAT_ROUND, nextHeat } from '../adult/heat';
 
 export interface OpcoesDoChat {
   modelo: string;
@@ -69,7 +72,19 @@ export interface OpcoesDoChat {
    * (its model id), or null when that switch is off. Never used with a minor in the story.
    */
   localTroca?: string | null;
+  /**
+   * 9.0.0: a +18 conversation. Only the franco writes (modelo is the franco, no reserve, no keys), only
+   * written adults take part, and every reply goes through adult/guard.ts.
+   */
+  adult?: { limits: string[] };
 }
+
+/** 9.0.0: the persona or the character cannot be in the +18 mode (the screen asks for an adult persona). */
+export const ADULT_PERSONA_NEEDED = 'O modo +18 só funciona com uma persona adulta: escolha ou ajuste, na aba Você, um perfil com idade de 18 anos ou mais.';
+export const ADULT_CHARACTER_OUT = 'Este personagem não está no modo +18: só entra quem tem idade escrita na ficha, de 18 anos ou mais.';
+
+/** 9.0.0: the hidden arousal of a conversation now. */
+export const heatOf = (e: EstadoDaConversa): number => e.heat ?? HEAT_CONVERSATION;
 
 export interface DependenciasDoChat {
   fetchImpl?: typeof fetch;
@@ -177,7 +192,8 @@ function recall(mensagens: Mensagem[], chapters: Chapter[], query: string): Reca
 async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: EstadoDaConversa, mensagens: Mensagem[]): Promise<Preparo> {
   const conversaId = p.conversa.id!;
   const persona = await lerPersona();
-  const memorias = await listarMemorias(p.personagem.id!);
+  // 9.0.0: the +18 conversation has its own memory; nothing crosses either way.
+  const memorias = await listarMemorias(p.personagem.id!, !!p.opcoes.adult);
   const agora = dep.agora ? dep.agora() : new Date();
   const historico = falas(mensagens, isLocalModel(p.opcoes.modelo));
 
@@ -216,7 +232,12 @@ async function preparar(p: PedidoDeResposta, dep: DependenciasDoChat, estado: Es
     audioTags: !!p.opcoes.audioTags && !isLocalModel(p.opcoes.modelo),
     soundEffects: !!p.opcoes.soundEffects && !isLocalModel(p.opcoes.modelo),
     intimacyToLocal: !!localTrocaFor(p, persona),
+    ...(p.opcoes.adult ? { adult: { limits: p.opcoes.adult.limits, heat: heatOf(estado) } } : {}),
   };
+  if (p.opcoes.adult) {
+    if (!personaEligible(persona)) throw new ErroIA('recusa', ADULT_PERSONA_NEEDED, { tecnica: false });
+    if (!characterEligible(p.personagem)) throw new ErroIA('recusa', ADULT_CHARACTER_OUT, { tecnica: false });
+  }
   return { ctx, persona, historico };
 }
 
@@ -281,7 +302,7 @@ interface FalaPronta {
  */
 export function localTrocaFor(p: Pick<PedidoDeResposta, 'opcoes' | 'personagem'>, persona: Persona): string | null {
   const id = p.opcoes.localTroca;
-  if (!id || !isLocalModel(id) || isLocalModel(p.opcoes.modelo) || p.opcoes.simular) return null;
+  if (!id || !isLocalModel(id) || isLocalModel(p.opcoes.modelo) || p.opcoes.simular || p.opcoes.adult) return null;
   if (regraDeIdade(p.personagem, persona)) return null;
   return id;
 }
@@ -290,6 +311,7 @@ export function localTrocaFor(p: Pick<PedidoDeResposta, 'opcoes' | 'personagem'>
 async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, preparo: Preparo, roteiro: Roteiro): Promise<FalaPronta> {
   const { opcoes, personagem } = p;
   const extra = [p.extra, roteiro.extra].filter(Boolean).join(' ') || undefined;
+  if (opcoes.adult) return produzirFalaAdulta(p, dep, preparo, roteiro, extra);
 
   // 7.7.0: who in the scene is under 18. With the franco writing, the app decides the age lock (minorLock.ts):
   // nothing streams before the check, and a line heading to sex gets the order to cut it.
@@ -388,6 +410,63 @@ async function produzirFala(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
   return { texto, sugestoes, estadoBruto, r, ...(viaLocal ? { viaLocal } : {}) };
 }
 
+/**
+ * 9.0.0: a reply of a +18 conversation. Only the franco, never streamed before the check; a technical
+ * failure tries the franco once more and then shows the error (no other model, ever).
+ */
+async function produzirFalaAdulta(p: PedidoDeResposta, dep: DependenciasDoChat, preparo: Preparo, roteiro: Roteiro, extra: string | undefined): Promise<FalaPronta> {
+  const { opcoes, personagem } = p;
+  if (!isLocalModel(opcoes.modelo)) throw new ErroIA('modelo', 'O modo +18 só usa o franco.', { tecnica: false });
+  const lastUserLine = [...roteiro.historico].reverse().find((f) => f.papel === 'usuario')?.texto ?? '';
+  const recent = roteiro.historico.slice(-8).map((f) => f.texto).join('\n');
+  const input = `${lastUserLine}\n${extra ?? ''}`;
+  const pre = preOrders(`${input}\n${recent}`);
+  const once = (order?: string) =>
+    gerar({
+      mensagens: montar(preparo.ctx, roteiro, [extra, pre, order].filter(Boolean).join(' ') || undefined),
+      modelo: opcoes.modelo,
+      reserva: null,
+      chaves: { anthropic: '', openai: '' },
+      maxTokens: tetoDeTokens(opcoes.tamanho),
+      signal: p.signal,
+      fetchImpl: dep.fetchImpl,
+    });
+  const write = async (order?: string): Promise<ResultadoGerar> => {
+    if (opcoes.simular) {
+      const texto = simularResposta(personagem, roteiro.estadoBase, roteiro.modo, opcoes.sugestoes);
+      return { texto, modelo: 'simulado', trocou: false, motivoDaTroca: null, uso: null };
+    }
+    try {
+      return await once(order);
+    } catch (e) {
+      if (e instanceof ErroIA && e.tecnica && !p.signal?.aborted) return once(order);
+      throw e;
+    }
+  };
+  let r = await write();
+  if (!opcoes.simular) {
+    const judge = async (mensagens: MensagemIA[]) =>
+      (await gerar({ mensagens, modelo: opcoes.modelo, reserva: null, chaves: { anthropic: '', openai: '' }, maxTokens: 8, signal: p.signal, fetchImpl: dep.fetchImpl })).texto;
+    const checked = await guardAdultReply({
+      reply: r.texto,
+      input: `${input}\n${recent}`,
+      limits: opcoes.adult?.limits ?? [],
+      judge,
+      who: personagem.nome,
+      cast: castLine([personagem, { nome: nomeDoUsuario(preparo.persona), idade: preparo.persona.idade }]),
+      rewrite: async (order) => {
+        r = await write(order);
+        return r.texto;
+      },
+    });
+    r = { ...r, texto: checked.text };
+  }
+  p.onTexto?.(r.texto);
+  const { texto, sugestoes, estadoBruto } = textoParaGuardar(r.texto.split(LOCAL_SCENE_MARK).join('').trim());
+  if (!texto.trim()) throw new ErroIA('vazio', 'A resposta veio sem texto.', { tecnica: false });
+  return { texto, sugestoes, estadoBruto, r };
+}
+
 /** Aplica o estado que a IA devolveu e guarda. Bloco esquecido ou ilegível: o estado só não muda. */
 async function guardarEstadoNovo(p: PedidoDeResposta, base: EstadoDaConversa, pronta: FalaPronta, preparo: Preparo, historico: FalaGuardada[], iniciativaEm?: number) {
   const lido = lerEstadoDaIA(pronta.estadoBruto);
@@ -406,6 +485,14 @@ async function guardarEstadoNovo(p: PedidoDeResposta, base: EstadoDaConversa, pr
     historico.filter((f) => f.papel === 'personagem').map((f) => f.texto),
   );
   if (iniciativaEm != null) estado.iniciativaEm = iniciativaEm;
+  // 9.0.0: the hidden arousal moves by code; a reply written at the top was the climax.
+  if (p.opcoes.adult) {
+    // Going on after a climax without the buttons is "mais uma rodada".
+    const before = base.climax ? HEAT_ROUND : heatOf(base);
+    const lastUser = [...historico].reverse().find((f) => f.papel === 'usuario')?.texto ?? '';
+    estado.climax = before >= HEAT_CLIMAX;
+    estado.heat = estado.climax ? before : nextHeat(before, iniciativaEm != null ? '' : lastUser, pronta.texto);
+  }
 
   await gravarEstado(p.conversa.id!, estado);
   p.conversa.estado = estado;
@@ -428,7 +515,8 @@ function checarContinuidade(p: PedidoDeResposta, dep: DependenciasDoChat, prepar
  */
 export async function garantirSecundarios(p: PedidoDeResposta, dep: DependenciasDoChat = {}): Promise<boolean> {
   const { conversaId } = exigirIds(p);
-  if (p.conversa.secundarios !== undefined || p.opcoes.simular) return false;
+  // 9.0.0: no made-up people around a +18 conversation.
+  if (p.conversa.secundarios !== undefined || p.opcoes.simular || p.opcoes.adult) return false;
   try {
     const persona = await lerPersona();
     const lista = await gerarSecundarios(p.personagem, persona, p.opcoes, { fetchImpl: dep.fetchImpl, signal: p.signal });
@@ -660,13 +748,15 @@ export async function tomarIniciativa(p: PedidoDeResposta, tipo: TipoDeIniciativ
   const { conversaId } = exigirIds(p);
   const mensagens = await listarMensagens(conversaId);
   const ultima = mensagens.at(-1);
-  if (!ultima || ultima.papel !== 'personagem') throw new Error('A personagem só toma iniciativa depois de uma fala dela.');
+  // 9.0.0: a +18 conversation starts empty and the character opens it.
+  const opening = tipo === 'abertura';
+  if (opening ? !p.opcoes.adult || mensagens.length > 0 : !ultima || ultima.papel !== 'personagem') throw new Error('A personagem só toma iniciativa depois de uma fala dela.');
 
   const agora = agoraMs(dep);
   const base = estadoDe(p.conversa);
   const preparo = await preparar(p, dep, base, mensagens);
   const historico = preparo.historico;
-  const pronta = await produzirFala(p, dep, preparo, { modo: tipo, historico, estadoBase: base, ausenciaMs: agora - ultima.criadoEm });
+  const pronta = await produzirFala(p, dep, preparo, { modo: tipo, historico, estadoBase: base, ausenciaMs: ultima ? agora - ultima.criadoEm : 0 });
 
   // A call she picks up is not her speaking on her own: the initiative clock stays where it was.
   const { passo } = await guardarEstadoNovo(p, base, pronta, preparo, historico, tipo === 'ligacao' ? undefined : agora);
@@ -677,11 +767,22 @@ export async function tomarIniciativa(p: PedidoDeResposta, tipo: TipoDeIniciativ
     criadoEm: agora,
     ...(p.opcoes.sugestoes && pronta.sugestoes.length ? { sugestoes: pronta.sugestoes } : {}),
     modelo: pronta.r.modelo,
-    ...(tipo === 'ligacao' ? { ligacao: true } : { iniciativa: true }),
+    ...(tipo === 'ligacao' ? { ligacao: true } : opening ? {} : { iniciativa: true }),
     estadoAntes: base,
     ...(pronta.viaLocal ? { viaLocal: pronta.viaLocal } : {}),
   });
   await registrarGasto(conversaId, pronta.r.modelo, pronta.r.uso);
   void organizarMemoriaLonga(p, dep);
   return { mensagem, modelo: pronta.r.modelo, trocou: pronta.r.trocou, motivoDaTroca: pronta.r.motivoDaTroca, passo };
+}
+
+/**
+ * 9.0.0: the buttons after a climax. "Mais uma rodada" brings the heat back to the middle; "encerrar"
+ * cools the scene down. Either way the buttons go away.
+ */
+export async function afterClimax(conversa: Conversa, choice: 'round' | 'end'): Promise<void> {
+  if (conversa.id == null) return;
+  const estado = { ...estadoDe(conversa), climax: false, heat: choice === 'round' ? HEAT_ROUND : HEAT_END };
+  await gravarEstado(conversa.id, estado);
+  conversa.estado = estado;
 }

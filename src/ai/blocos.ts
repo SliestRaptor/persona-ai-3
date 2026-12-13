@@ -20,7 +20,11 @@ const BLOCOS_DO_FIM = [ABRE_SUGESTOES, ABRE_ESTADO];
 export const ABRE_CELULAR = '[CELULAR]';
 export const FECHA_CELULAR = '[/CELULAR]';
 
-export type Parte = { tipo: 'fala' | 'celular'; texto: string };
+/** 9.0.0: a photo described in text, sent by phone in the +18 mode (no image is made). */
+export const ABRE_FOTO = '[FOTO]';
+export const FECHA_FOTO = '[/FOTO]';
+
+export type Parte = { tipo: 'fala' | 'celular' | 'foto'; texto: string };
 
 /** O fim do texto é o começo de `marcador`? Devolve quantos caracteres do fim escondem. */
 function caudaDeMarcador(texto: string, marcador: string): number {
@@ -54,7 +58,7 @@ export const semSugestoes = semBlocosEscondidos;
  */
 export function dividirEmPartes(textoBruto: string): Parte[] {
   let texto = semSugestoes(textoBruto);
-  const cauda = Math.max(caudaDeMarcador(texto, ABRE_CELULAR), caudaDeMarcador(texto, FECHA_CELULAR));
+  const cauda = Math.max(...[ABRE_CELULAR, FECHA_CELULAR, ABRE_FOTO, FECHA_FOTO].map((m) => caudaDeMarcador(texto, m)));
   if (cauda) texto = texto.slice(0, -cauda);
 
   const partes: Parte[] = [];
@@ -63,25 +67,35 @@ export function dividirEmPartes(textoBruto: string): Parte[] {
     const limpo = withoutDashes(t.trim());
     if (limpo) partes.push({ tipo, texto: limpo });
   };
+  // A photo can come inside a phone message or on its own; either way it gets its own bubble.
+  const comFotos = (tipo: 'fala' | 'celular', t: string) => {
+    for (const [dentro, pedaco] of cortarEntre(t, ABRE_FOTO, FECHA_FOTO)) acrescentar(dentro ? 'foto' : tipo, pedaco);
+  };
+  for (const [dentro, pedaco] of cortarEntre(texto, ABRE_CELULAR, FECHA_CELULAR)) comFotos(dentro ? 'celular' : 'fala', pedaco);
+  return partes;
+}
 
+/** The text cut by one pair of markers: [inside?, piece]. A marker still open counts as inside. */
+function cortarEntre(texto: string, abre: string, fecha: string): [boolean, string][] {
+  const out: [boolean, string][] = [];
   let resto = texto;
   while (resto.length) {
-    const i = resto.toUpperCase().indexOf(ABRE_CELULAR);
+    const i = resto.toUpperCase().indexOf(abre);
     if (i < 0) {
-      acrescentar('fala', resto);
+      out.push([false, resto]);
       break;
     }
-    acrescentar('fala', resto.slice(0, i));
-    const depois = resto.slice(i + ABRE_CELULAR.length);
-    const f = depois.toUpperCase().indexOf(FECHA_CELULAR);
+    out.push([false, resto.slice(0, i)]);
+    const depois = resto.slice(i + abre.length);
+    const f = depois.toUpperCase().indexOf(fecha);
     if (f < 0) {
-      acrescentar('celular', depois);
+      out.push([true, depois]);
       break;
     }
-    acrescentar('celular', depois.slice(0, f));
-    resto = depois.slice(f + FECHA_CELULAR.length);
+    out.push([true, depois.slice(0, f)]);
+    resto = depois.slice(f + fecha.length);
   }
-  return partes;
+  return out;
 }
 
 const MAX_SUGESTOES = 3;

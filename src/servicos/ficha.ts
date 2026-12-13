@@ -65,6 +65,7 @@ export function camposParaModerar(f: Ficha): { campo: string; texto: string }[] 
     { campo: 'Rituais', texto: f.rituais.join('\n') },
     { campo: 'Arco', texto: f.arco.join('\n') },
     { campo: 'Fases', texto: f.fases.map((x) => `${x.nome} ${x.texto} ${x.expressao} ${x.exemplos} ${x.gatilho ?? ''}`).join('\n') },
+    { campo: 'Gostos', texto: f.gostos?.text ?? '' },
   ];
 }
 

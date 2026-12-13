@@ -12,6 +12,7 @@
 // outdated facts instead of dropping the oldest ones, and the prompt gets the facts the person
 // wrote, the most recent ones and the ones that have to do with the moment (recall.ts).
 
+import { likesMemoryRule } from '../adult/prompt';
 import { gerar, type OpcoesGerar } from '../ai/cliente';
 import type { MensagemIA } from '../ai/tipos';
 import { adicionarMemoria, apagarMemoria, lerAjuste, gravarAjuste, listarMemorias } from '../dados/repositorio';
@@ -67,14 +68,18 @@ export function soOsNovos(existentes: string[], candidatos: string[]): string[] 
   return novos;
 }
 
-function pedido(personagem: Personagem, persona: Persona, existentes: string[], falas: { papel: string; texto: string }[]) {
+function pedido(personagem: Personagem, persona: Persona, existentes: string[], falas: { papel: string; texto: string }[], adult = false) {
   // Sem nome na persona, os fatos saem como "o usuário ..." (e não "você ..."), que lê bem em qualquer lugar.
   const user = persona.nome.trim() || 'o usuário';
   const sistema = [
     `Você organiza a memória de uma personagem de chat. Leia a conversa entre ${personagem.nome} e ${user} e liste FATOS NOVOS e duráveis sobre ${user}: gostos, rotina, família, medos, planos, nomes de pessoas e bichos, o que ${user} contou da vida, e momentos marcantes entre os dois.`,
     `Cada item: uma frase curta (até 15 palavras), em terceira pessoa, concreta ("${user} tem um gato chamado Pipoca"). Ignore o que já está na lista abaixo, conversa trivial e o que é só cena de roleplay sem importância.`,
+    // 9.0.0: the memory of a +18 conversation also keeps what the person liked.
+    adult ? likesMemoryRule(user) : '',
     `Responda SOMENTE com um array JSON de strings, e [] se não houver nada novo.`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
   const jaSabe = existentes.length ? existentes.map((e) => `- ${e}`).join('\n') : '(nada ainda)';
   const conversa = falas.map((f) => `${f.papel === 'usuario' ? user : personagem.nome}: ${f.texto}`).join('\n');
   return [
@@ -100,8 +105,9 @@ export async function atualizarMemoriaSeForHora(
 ): Promise<number> {
   const id = personagem.id;
   if (id == null) return 0;
+  const adult = !!opcoes.adult;
   const doUsuario = falas.filter((f) => f.papel === 'usuario').length;
-  const marcoChave = `memoria_marco_${id}`;
+  const marcoChave = adult ? `memoria_marco_adulto_${id}` : `memoria_marco_${id}`;
   const marco = await lerAjuste<number>(marcoChave, 0);
   // Another line of the story can be shorter than the one that set the mark: start counting from it.
   if (doUsuario < marco) {
@@ -112,7 +118,7 @@ export async function atualizarMemoriaSeForHora(
 
   await gravarAjuste(marcoChave, doUsuario);
   try {
-    const existentes = (await listarMemorias(id)).map((m) => m.texto);
+    const existentes = (await listarMemorias(id, adult)).map((m) => m.texto);
     const base: Omit<OpcoesGerar, 'mensagens'> = {
       modelo: opcoes.modelo,
       reserva: opcoes.reserva,
@@ -120,10 +126,10 @@ export async function atualizarMemoriaSeForHora(
       maxTokens: 500,
       fetchImpl: dep.fetchImpl,
     };
-    const r = await gerar({ ...base, mensagens: pedido(personagem, persona, existentes, falas.slice(-FALAS_LIDAS)) });
+    const r = await gerar({ ...base, mensagens: pedido(personagem, persona, existentes, falas.slice(-FALAS_LIDAS), adult) });
     const novos = soOsNovos(existentes, lerListaJson(r.texto));
-    for (const texto of novos) await adicionarMemoria({ personagemId: id, texto, criadaEm: Date.now(), origem: 'ia' });
-    await limitar(id, base, personagem, persona);
+    for (const texto of novos) await adicionarMemoria({ personagemId: id, texto, criadaEm: Date.now(), origem: 'ia', ...(adult ? { adult: true } : {}) });
+    await limitar(id, base, personagem, persona, adult);
     return novos.length;
   } catch (e) {
     console.warn('[memoria] não consegui atualizar agora:', e instanceof Error ? e.message : e);
@@ -152,8 +158,8 @@ export function mergeRequest(personagem: Personagem, persona: Persona, facts: st
  * intacto). Se a junção falhar ou vier curta demais, nada muda; só acima do teto duro o mais
  * antigo sai, como antes.
  */
-async function limitar(personagemId: number, base: Omit<OpcoesGerar, 'mensagens'>, personagem?: Personagem, persona?: Persona): Promise<void> {
-  const todas = await listarMemorias(personagemId);
+async function limitar(personagemId: number, base: Omit<OpcoesGerar, 'mensagens'>, personagem?: Personagem, persona?: Persona, adult = false): Promise<void> {
+  const todas = await listarMemorias(personagemId, adult);
   if (todas.length <= MAX_MEMORIAS) return;
   const daIa = todas.filter((m) => m.origem === 'ia' && m.id != null);
   if (personagem && persona && daIa.length > 10) {
@@ -165,7 +171,7 @@ async function limitar(personagemId: number, base: Omit<OpcoesGerar, 'mensagens'
       if (juntos.length >= Math.min(alvo, daIa.length) * 0.4) {
         const agora = Date.now();
         for (const m of daIa) await apagarMemoria(m.id!);
-        for (const [i, texto] of juntos.slice(0, alvo).entries()) await adicionarMemoria({ personagemId, texto, criadaEm: agora + i, origem: 'ia' });
+        for (const [i, texto] of juntos.slice(0, alvo).entries()) await adicionarMemoria({ personagemId, texto, criadaEm: agora + i, origem: 'ia', ...(adult ? { adult: true } : {}) });
         return;
       }
     } catch (e) {

@@ -4,8 +4,11 @@
 import { db } from '../dados/db';
 import { completeScene } from '../dados/tipos';
 import { SCENE_CATALOG, type CatalogScene } from './catalog';
+import { ADULT_SCENE_CATALOG } from './adultCatalog';
 
 const LEDGER = 'cenas-semeadas';
+/** 9.0.0: the +18 default scenes have their own ledger (seeded only once the mode is turned on). */
+const ADULT_LEDGER = 'cenas-adultas-semeadas';
 
 export async function loadCoverFromApp(key: string): Promise<string | null> {
   try {
@@ -24,7 +27,13 @@ export async function loadCoverFromApp(key: string): Promise<string | null> {
   }
 }
 
-export async function seedScenes(catalog: CatalogScene[] = SCENE_CATALOG, loadCover: (key: string) => Promise<string | null> = loadCoverFromApp): Promise<number> {
+/** 9.0.0: the +18 default scenes, marked +18. */
+export function seedAdultScenes(catalog: CatalogScene[] = ADULT_SCENE_CATALOG, loadCover: (key: string) => Promise<string | null> = loadCoverFromApp): Promise<number> {
+  return seedScenes(catalog, loadCover, ADULT_LEDGER, true);
+}
+
+export async function seedScenes(catalog: CatalogScene[] = SCENE_CATALOG, loadCover: (key: string) => Promise<string | null> = loadCoverFromApp, LEDGER_KEY = LEDGER, adult = false): Promise<number> {
+  const LEDGER = LEDGER_KEY;
   const done = ((await db.ajustes.get(LEDGER))?.valor as string[] | undefined) ?? [];
   const fresh = catalog.filter((c) => !done.includes(c.key));
   if (!fresh.length) return 0;
@@ -40,7 +49,7 @@ export async function seedScenes(catalog: CatalogScene[] = SCENE_CATALOG, loadCo
     for (const c of todo) {
       if (ids.has(c.key)) continue;
       // Older first, so the newest default sits at the top of the list in catalog order.
-      const id = (await db.scenes.add(completeScene({ ...c.scene, catalogKey: c.key, cover: covers.get(c.key) ?? null, createdAt: t - made, updatedAt: t - made }))) as number;
+      const id = (await db.scenes.add(completeScene({ ...c.scene, catalogKey: c.key, cover: covers.get(c.key) ?? null, createdAt: t - made, updatedAt: t - made, ...(adult ? { adult: true } : {}) }))) as number;
       ids.set(c.key, id);
       made++;
     }

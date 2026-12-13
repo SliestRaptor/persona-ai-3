@@ -42,7 +42,11 @@ export function exportGroup(group: Group, cast: Personagem[]): string {
     narrator: group.narrator,
     relations: group.relations.filter((r) => index.has(r.a) && index.has(r.b)).map((r) => ({ a: index.get(r.a)!, b: index.get(r.b)!, kind: r.kind })),
   };
-  const file: GroupFile = { formato: GROUP_FORMAT, versao: GROUP_FILE_VERSION, grupo: body, personagens: cast.map((p) => fichaDoPersonagem(completarPersonagem(p))) };
+  const file: GroupFile = { formato: GROUP_FORMAT, versao: GROUP_FILE_VERSION, grupo: body, personagens: cast.map((p) => {
+    // 9.0.0: the likes of the +18 mode stay on the device.
+    const { gostos: _likes, ...f } = fichaDoPersonagem(completarPersonagem(p));
+    return f;
+  }) };
   return JSON.stringify(file, null, 2);
 }
 
@@ -115,7 +119,7 @@ export function readGroupFile(data: Record<string, unknown>): ReadGroup {
  */
 export async function importGroup(read: ReadGroup): Promise<number> {
   if (read.blocked.length) throw new ErroDeArquivo(`Não deu para importar: ${read.blocked.map(descreverAchado).join(' ')}`);
-  const existing = await listarPersonagens();
+  const existing = await listarPersonagens(true);
   const ids: number[] = [];
   for (const f of read.sheets) {
     const same = existing.find((p) => p.nome.trim() === f.nome.trim() && p.descricao.trim() === f.descricao.trim());

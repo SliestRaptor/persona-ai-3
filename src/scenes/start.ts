@@ -2,6 +2,8 @@
 // slots, the filled-in script, the starting place and time, and the bridge from the scene before in a
 // sequence (its summary and its state; nothing else of it comes along).
 
+import { characterEligible, personaEligible } from '../adult/eligibility';
+import { ADULT_PERSONA_NEEDED } from '../servicos/conversa';
 import { gerar } from '../ai/cliente';
 import { lerObjetoJson, texto } from '../ai/json';
 import { nomeDoUsuario } from '../ai/prompt';
@@ -115,12 +117,19 @@ export async function startPlay(choice: StartChoice, options: OpcoesDoChat, fetc
   const persona = await personaForGroup(draft);
   const check = canPlay(rating, cast, persona);
   if (!check.ok) throw new StartError(check.reason);
+  // 9.0.0: a +18 scene is played only by written adults, the persona included, and only by the franco.
+  if (scene.adult) {
+    if (!options.adult) throw new StartError('Esta cena é do modo +18: ligue o modo nas Configurações para jogar.');
+    if (!personaEligible(persona)) throw new StartError(ADULT_PERSONA_NEEDED);
+    const out = cast.filter((p) => !characterEligible(p));
+    if (out.length) throw new StartError(`Só entra quem tem idade escrita, de 18 anos ou mais: ${out.map((p) => p.nome).join(', ')}.`);
+  }
 
   // The scene before in a sequence: the same made-up people stay in the same slots.
   const previous = choice.previousGroupId != null ? await getGroup(choice.previousGroupId) : undefined;
   const carried = (previous?.play?.extras ?? []).filter((e) => shape.slots.includes(e.slot) && choice.slots[e.slot] == null);
   const empty: EmptySlot[] = shape.slots.filter((k) => choice.slots[k] == null && !carried.some((e) => e.slot === k)).map((k) => ({ slot: k, role: scene.roles[k] ?? '' }));
-  const made = await makeExtras(scene, empty, rating !== 'neutral', cast.map((p) => p.nome), options, fetchImpl);
+  const made = await makeExtras(scene, empty, rating !== 'neutral' || !!scene.adult, cast.map((p) => p.nome), options, fetchImpl);
   const extras = [...carried, ...made];
 
   const nameOfSlot: Record<string, string> = {};
@@ -152,6 +161,7 @@ export async function startPlay(choice: StartChoice, options: OpcoesDoChat, fetc
     fields: { ...choice.fields },
     done: false,
     ...(previous?.id != null ? { previousGroupId: previous.id, chain: (previous.play?.chain ?? 1) + 1 } : { chain: 1 }),
+    ...(scene.adult && scene.heatStart != null ? { heatStart: scene.heatStart } : {}),
   };
 
   const group: Group = completeGroup({
@@ -164,6 +174,7 @@ export async function startPlay(choice: StartChoice, options: OpcoesDoChat, fetc
     narrator: choice.narrator || extras.length > 0,
     relations: [],
     play,
+    adult: !!scene.adult,
   });
   const gid = await saveGroup(group);
   const conversa = await newGroupLine(gid);

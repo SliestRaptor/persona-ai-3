@@ -6,6 +6,11 @@
 // anywhere (a character or the persona) and nobody gets anything sexual or sensual, the swap to the
 // franco on a refusal is off, and every line the franco writes is checked by minorLock.ts.
 
+import { characterEligible, isAdultAge, personaEligible } from '../adult/eligibility';
+import { castLine, guardAdultReply, preOrders } from '../adult/guard';
+import { HEAT_CLIMAX, HEAT_END, HEAT_GROUP, HEAT_ROUND, HEAT_SCENE, nextHeat, startHeat } from '../adult/heat';
+import { actOrder, drawNext, GAME_NAMES, narrateOrder, newGame, seatsOf, type GameKind, type Seat } from '../adult/games';
+import { ADULT_PERSONA_NEEDED } from '../servicos/conversa';
 import { textoParaGuardar } from '../ai/blocos';
 import { gerar, type ResultadoGerar } from '../ai/cliente';
 import { isLocalModel } from '../ai/local/models';
@@ -126,7 +131,84 @@ export function promptContext(s: GroupSession, compact: boolean, call = false): 
     intimacyToLocal: !compact && !!swapModel(s),
     storySoFar: s.conversa.storySoFar,
     call,
+    ...(s.options.adult ? { adult: { limits: s.options.adult.limits, heat: groupHeat(s) } } : {}),
   };
+}
+
+// ---------- 9.0.0: the +18 group ----------
+
+/** Where each one's hidden arousal starts: the scene's own start, or the group default. */
+function heatStartOf(s: GroupSession): number {
+  return s.group.play ? startHeat(s.group.play.heatStart, HEAT_SCENE) : HEAT_GROUP;
+}
+
+/** Each character's hidden arousal now, by id (missing ones at the start value). */
+export function groupHeat(s: GroupSession): Record<string, number> {
+  const start = heatStartOf(s);
+  return Object.fromEntries(s.cast.map((p) => [String(p.id), s.group.scene.heat?.[String(p.id)] ?? start]));
+}
+
+/** A +18 group runs only with an adult persona and written adults in the cast (the screen asks for it). */
+function checkAdult(s: GroupSession): void {
+  if (!s.options.adult) return;
+  if (!personaEligible(s.persona)) throw new ErroIA('recusa', ADULT_PERSONA_NEEDED, { tecnica: false });
+  if (!s.cast.every(characterEligible) || (s.group.play?.extras ?? []).some((e) => !isAdultAge(e.age)))
+    throw new ErroIA('recusa', 'Este grupo não está no modo +18: todo mundo nele precisa ter idade escrita, de 18 anos ou mais.', { tecnica: false });
+}
+
+/** The person's name and the characters' names, for the game texts. */
+function seatName(s: GroupSession, seat: Seat): string {
+  return seat === 'user' ? nomeDoUsuario(s.persona) : firstName(s.cast.find((p) => p.id === seat)?.nome ?? '');
+}
+
+/** Starts a game of the +18 group: the narrator announces it, then the first round is drawn. */
+export async function startGame(s: GroupSession, kind: GameKind, hooks: TurnHooks = {}): Promise<void> {
+  if (!s.options.adult) return;
+  checkAdult(s);
+  const before = sceneCopy(s.group.scene);
+  await storeScene(s, { ...s.group.scene, game: newGame(kind, seatsOf(presentCast(s))) });
+  await narrate(s, `Começa o jogo: ${GAME_NAMES[kind].toLowerCase()}. Narre em 1 ou 2 frases o grupo topando o jogo e se ajeitando para ele.`, hooks, before);
+  await nextGameRound(s, hooks);
+}
+
+/** Draws the next round of the game; a character who acts it out speaks right away. */
+export async function nextGameRound(s: GroupSession, hooks: TurnHooks = {}): Promise<void> {
+  const game = s.group.scene.game;
+  if (!s.options.adult || !game) return;
+  checkAdult(s);
+  const present = presentCast(s);
+  const next = drawNext({
+    game,
+    seats: seatsOf(present),
+    likesOf: (seat) => (seat === 'user' ? s.persona.gostos : s.cast.find((p) => p.id === seat)?.gostos),
+    limits: s.options.adult.limits,
+  });
+  if (!next) {
+    await endGame(s);
+    hooks.onSaved?.();
+    return;
+  }
+  const before = sceneCopy(s.group.scene);
+  await storeScene(s, { ...s.group.scene, game: next });
+  const name = (seat: Seat) => seatName(s, seat);
+  await narrate(s, narrateOrder(next, name), hooks, before);
+  const order = actOrder(next, name);
+  const actor = typeof next.draw?.from === 'number' ? present.find((p) => p.id === next.draw!.from) : undefined;
+  if (order && actor) await speak(s, actor, { extra: order }, hooks);
+}
+
+/** Leaves the game (the person's button, or a climax). */
+export async function endGame(s: GroupSession): Promise<void> {
+  if (!s.group.scene.game) return;
+  const { game: _gone, ...rest } = s.group.scene;
+  await storeScene(s, rest);
+}
+
+/** The buttons after a climax in a +18 group: everyone back to the middle, or the scene cools down. */
+export async function afterGroupClimax(s: GroupSession, choice: 'round' | 'end'): Promise<void> {
+  const value = choice === 'round' ? HEAT_ROUND : HEAT_END;
+  const { climaxBy: _c, ...rest } = s.group.scene;
+  await storeScene(s, { ...rest, heat: Object.fromEntries(s.cast.map((p) => [String(p.id), value])) });
 }
 
 /** The franco that takes over on a refusal or a sex scene: never with a minor in the scene. */
@@ -166,7 +248,13 @@ function presentCast(s: GroupSession): Personagem[] {
 }
 
 function sceneCopy(scene: GroupScene): GroupScene {
-  return { presentIds: [...scene.presentIds], affinity: { ...scene.affinity } };
+  return {
+    presentIds: [...scene.presentIds],
+    affinity: { ...scene.affinity },
+    ...(scene.heat ? { heat: { ...scene.heat } } : {}),
+    ...(scene.climaxBy != null ? { climaxBy: scene.climaxBy } : {}),
+    ...(scene.game ? { game: structuredClone(scene.game) } : {}),
+  };
 }
 
 // ---------- one line, with every lock ----------
@@ -192,6 +280,7 @@ async function produce(
   maxTokens: number,
 ): Promise<Produced> {
   const o = s.options;
+  if (o.adult) return produceAdult(s, who, build, lastUserText, hooks, live, maxTokens);
   const minors = sceneMinors(s);
   const names = minorNames(minors);
   const lockOrder = names && headsToSex(lastUserText) ? minorCutOrder(names) : undefined;
@@ -257,6 +346,58 @@ async function produce(
   const { texto } = textoParaGuardar(raw);
   if (!texto.trim()) throw new ErroIA('vazio', 'A resposta veio sem texto.', { tecnica: false });
   return { text: texto, raw, r, ...(viaLocal ? { viaLocal } : {}) };
+}
+
+/**
+ * 9.0.0: one line of a +18 group or scene. Only the franco, nothing shown before the check (adult/guard.ts),
+ * a technical failure tries the franco once more and then shows the error.
+ */
+async function produceAdult(
+  s: GroupSession,
+  who: string,
+  build: (compact: boolean, extra?: string) => MensagemIA[],
+  lastUserText: string,
+  hooks: TurnHooks,
+  live: (partial: string) => void,
+  maxTokens: number,
+): Promise<Produced> {
+  const o = s.options;
+  if (!isLocalModel(o.modelo)) throw new ErroIA('modelo', 'O modo +18 só usa o franco.', { tecnica: false });
+  const noKeys = { anthropic: '', openai: '' };
+  const lines = await listarMensagens(s.conversa.id!);
+  const recent = lines.slice(-8).map((m) => m.texto).join('\n');
+  const input = `${lastUserText}\n${recent}`;
+  const pre = preOrders(input);
+  const once = (order?: string) =>
+    gerar({ mensagens: build(true, [pre, order].filter(Boolean).join(' ') || undefined), modelo: o.modelo, reserva: null, chaves: noKeys, maxTokens, signal: hooks.signal, fetchImpl: s.fetchImpl });
+  const write = async (order?: string): Promise<ResultadoGerar> => {
+    try {
+      return await once(order);
+    } catch (e) {
+      if (e instanceof ErroIA && e.tecnica && !hooks.signal?.aborted) return once(order);
+      throw e;
+    }
+  };
+  let r = await write();
+  const judge = async (mensagens: MensagemIA[]) => (await gerar({ mensagens, modelo: o.modelo, reserva: null, chaves: noKeys, maxTokens: 8, signal: hooks.signal, fetchImpl: s.fetchImpl })).texto;
+  const checked = await guardAdultReply({
+    reply: r.texto,
+    input,
+    limits: o.adult?.limits ?? [],
+    judge,
+    who,
+    cast: castLine([...s.cast, { nome: nomeDoUsuario(s.persona), idade: s.persona.idade }, ...(s.group.play?.extras ?? []).map((e) => ({ nome: e.name, idade: e.age }))]),
+    rewrite: async (order) => {
+      r = await write(order);
+      return r.texto;
+    },
+  });
+  r = { ...r, texto: checked.text };
+  live(r.texto);
+  const raw = r.texto.split(LOCAL_SCENE_MARK).join('').trim();
+  const { texto } = textoParaGuardar(raw);
+  if (!texto.trim()) throw new ErroIA('vazio', 'A resposta veio sem texto.', { tecnica: false });
+  return { text: texto, raw, r };
 }
 
 // ---------- simulated lines (dev mode, screenshots and tests without the network) ----------
@@ -350,6 +491,15 @@ async function speak(s: GroupSession, speaker: Personagem, opts: SpeakOptions, h
 
   let scene = s.group.scene;
   if (st.affinity) scene = withAffinity(scene, speaker.id!, st.affinity);
+  // 9.0.0: the speaker's hidden arousal; a line written at the top was the climax (and ends a game).
+  if (s.options.adult) {
+    const key = String(speaker.id);
+    const prev = groupHeat(s)[key]!;
+    if (prev >= HEAT_CLIMAX) {
+      const { game: _g, ...rest } = scene;
+      scene = { ...rest, climaxBy: speaker.id! };
+    } else scene = { ...scene, heat: { ...groupHeat(s), [key]: nextHeat(prev, opts.watching ? '' : lastUser, text) } };
+  }
   await storeScene(s, scene);
   hooks.onSaved?.();
 
@@ -377,7 +527,7 @@ async function speak(s: GroupSession, speaker: Personagem, opts: SpeakOptions, h
 
 // ---------- the narrator ----------
 
-async function narrate(s: GroupSession, why: string, hooks: TurnHooks): Promise<void> {
+async function narrate(s: GroupSession, why: string, hooks: TurnHooks, sceneBefore?: GroupScene): Promise<void> {
   const lines = await listarMensagens(s.conversa.id!);
   const lastUser = [...lines].reverse().find((m) => m.papel === 'usuario')?.texto ?? '';
   const build = (compact: boolean, extra?: string) => narratorRequest(promptContext(s, compact), lines, why, extra);
@@ -388,7 +538,7 @@ async function narrate(s: GroupSession, why: string, hooks: TurnHooks): Promise<
         return { text: r.texto, raw: r.texto, r };
       })()
     : await produce(s, 'O narrador', build, lastUser, hooks, live, 220);
-  await save(s, { papel: 'personagem', texto: got.text, narrator: true, modelo: got.r.modelo, presentIds: [...s.group.scene.presentIds], sceneBefore: sceneCopy(s.group.scene), estadoAntes: s.conversa.estado, ...(got.viaLocal ? { viaLocal: got.viaLocal } : {}) });
+  await save(s, { papel: 'personagem', texto: got.text, narrator: true, modelo: got.r.modelo, presentIds: [...s.group.scene.presentIds], sceneBefore: sceneBefore ?? sceneCopy(s.group.scene), estadoAntes: s.conversa.estado, ...(got.viaLocal ? { viaLocal: got.viaLocal } : {}) });
   hooks.onSaved?.();
 }
 
@@ -424,8 +574,14 @@ export interface UserLine {
 
 /** The person's line and the answers to it. */
 export async function sendLine(s: GroupSession, line: UserLine, hooks: TurnHooks = {}): Promise<void> {
+  checkAdult(s);
   const before = sceneCopy(s.group.scene);
   let scene = s.group.scene;
+  // 9.0.0: going on after a climax without the buttons is "mais uma rodada" for whoever got there.
+  if (scene.climaxBy != null) {
+    const { climaxBy, ...rest } = scene;
+    scene = { ...rest, heat: { ...groupHeat(s), [String(climaxBy)]: HEAT_ROUND } };
+  }
   if (line.whisperTo != null) scene = withAffinity(scene, line.whisperTo, 1);
   await save(s, {
     papel: 'usuario',
@@ -533,6 +689,7 @@ async function sceneProgress(s: GroupSession, hooks: TurnHooks): Promise<void> {
 
 /** Opens a new scene: the narrator sets it (if on) and one or two characters react to the person arriving. */
 export async function openScene(s: GroupSession, hooks: TurnHooks = {}): Promise<void> {
+  checkAdult(s);
   if (s.group.narrator) await narrate(s, `${openingLine(promptContext(s, false))} Narre a cena no começo: onde estão, quem está ali, o clima, em 2 ou 3 frases.`, hooks);
   const here = presentCast(s);
   const first = here.slice(0, here.length >= 3 ? 2 : 1);
@@ -545,6 +702,7 @@ export async function openScene(s: GroupSession, hooks: TurnHooks = {}): Promise
 
 /** One round of watch mode: the next character talks to the others; the narrator now and then. */
 export async function watchRound(s: GroupSession, hooks: TurnHooks = {}): Promise<void> {
+  checkAdult(s);
   const lines = await listarMensagens(s.conversa.id!);
   const [id] = pickSpeakers({ text: '', present: presentCast(s), forced: [], recentSpeakers: recentSpeakers(lines), seed: lines.length, watching: true });
   const p = s.cast.find((c) => c.id === id);

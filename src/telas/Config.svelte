@@ -16,7 +16,10 @@
   import Topo from '../componentes/Topo.svelte';
   import { lerPersona } from '../dados/repositorio';
   import { completarPersona, type Persona } from '../dados/tipos';
-  import { config, localTrocaModelo, salvarConfig } from '../estado/config.svelte';
+  import { adultCanTurnOn, adultOn, adultTier, config, localTrocaModelo, salvarConfig } from '../estado/config.svelte';
+  import { adultConfirmed } from '../estado/idade';
+  import { personaEligible } from '../adult/eligibility';
+  import { cleanLimits } from '../adult/guard';
   import { engineKind } from '../ai/local/engine';
   import { alternarTema, tema } from '../estado/tema.svelte';
   import { SO_GITHUB } from '../estado/loja';
@@ -151,6 +154,40 @@
   }
   const localKind = engineKind();
 
+  // ---------- 9.0.0: the +18 mode ----------
+  let confirmAdultMode = $state(false);
+  let newLimit = $state('');
+  const adultPersonaOk = $derived(personaEligible(persona));
+  function toggleAdult(on: boolean) {
+    if (!on) {
+      config.adultMode = false;
+      salvarConfig();
+      return;
+    }
+    if (!adultCanTurnOn()) return;
+    confirmAdultMode = true;
+  }
+  function turnAdultOn() {
+    confirmAdultMode = false;
+    config.adultMode = true;
+    salvarConfig();
+  }
+  function addLimit() {
+    const t = newLimit.trim();
+    if (!t) return;
+    config.adultLimits = cleanLimits([...config.adultLimits, t]);
+    newLimit = '';
+    salvarConfig();
+  }
+  function removeLimit(i: number) {
+    config.adultLimits = config.adultLimits.filter((_, j) => j !== i);
+    salvarConfig();
+  }
+  function goToFranco() {
+    if (config.iaModo !== 'local') setMode('local');
+    requestAnimationFrame(() => document.getElementById('ia-local')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
   function mudouModelo() {
     // Reserva escolhida à mão que ficou do mesmo lado do novo modelo não serve mais.
     if (config.reserva && config.reserva !== 'nenhuma' && ladoDe(config.reserva) === ladoDe(config.modelo)) config.reserva = '';
@@ -186,6 +223,47 @@
     </section>
 
     {#if config.iaModo === 'local'}<LocalAiPanel />{/if}
+
+    <!-- 9.0.0: the +18 mode, only with the franco and only between written adults -->
+    <section class="bloco" id="modo-adulto">
+      <h2>Modo +18</h2>
+      <label class="interruptor" class:desligado={!adultCanTurnOn() && !config.adultMode}>
+        <input type="checkbox" checked={adultOn()} disabled={!adultCanTurnOn()} onchange={(e) => toggleAdult(e.currentTarget.checked)} />
+        <span>
+          <strong>Ligar o modo +18</strong>
+          <small>
+            Conversas, grupos e cenas próprios, só entre adultos com idade escrita na ficha, sempre com o franco neste aparelho. A sua chave não recebe nada deste modo. Desligado, tudo o que é +18 some da tela, sem apagar nada.
+          </small>
+        </span>
+      </label>
+      {#if !adultConfirmed()}
+        <p class="ajuda">Precisa da confirmação de 18 anos ou mais, que o app pede na primeira abertura.</p>
+      {:else if adultTier() == null}
+        <p class="ajuda">O modo +18 só usa o franco{localKind === 'webllm' ? ' celular (no navegador)' : ''}, e ele ainda não está neste aparelho.</p>
+        <button class="ui-botao" type="button" onclick={goToFranco}>Baixar o franco</button>
+      {/if}
+      {#if adultOn()}
+        {#if !adultPersonaOk}
+          <p class="ajuda aviso">O seu perfil precisa ter idade escrita, de 18 anos ou mais, para conversar neste modo. <a href="#/voce">Ajustar em Você</a>.</p>
+        {/if}
+        <label class="rotulo" for="novo-limite">Não quero</label>
+        <p class="ajuda">O que nunca pode acontecer neste modo, em nenhuma conversa, grupo ou cena. Vale mais que os gostos, a cena e a Direção.</p>
+        {#if config.adultLimits.length}
+          <ul class="limites">
+            {#each config.adultLimits as l, i (l)}
+              <li>
+                <span>{l}</span>
+                <button type="button" aria-label={`Tirar "${l}"`} onclick={() => removeLimit(i)}><Icone nome="x" tamanho={16} /></button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <form class="linha" onsubmit={(e) => { e.preventDefault(); addLimit(); }}>
+          <input id="novo-limite" class="campo" type="text" maxlength="60" placeholder="Uma coisa por vez" bind:value={newLimit} />
+          <button class="botao" type="submit" disabled={!newLimit.trim() || config.adultLimits.length >= 30}>Acrescentar</button>
+        </form>
+      {/if}
+    </section>
 
     <section class="bloco">
       <h2>Sua chave de API</h2>
@@ -454,6 +532,15 @@
 </main>
 
 <Dialogo
+  aberto={confirmAdultMode}
+  titulo="Ligar o modo +18?"
+  texto="Você confirma que tem 18 anos ou mais. Neste modo só aparecem personagens adultos com idade escrita, tudo é escrito pelo franco neste aparelho e nada vai para a sua chave. Dá para desligar quando quiser."
+  confirmar="Ligar"
+  aoConfirmar={turnAdultOn}
+  aoCancelar={() => (confirmAdultMode = false)}
+/>
+
+<Dialogo
   aberto={confirmWipe}
   titulo="Apagar todos os dados deste aparelho?"
   texto="Somem as conversas, os personagens, a memória, o seu perfil, os diamantes e os itens, as configurações, as chaves de API e as IAs baixadas. Isso não dá para desfazer."
@@ -691,6 +778,42 @@
   .interruptor small {
     color: var(--texto-2);
     font-size: var(--t-pequeno);
+  }
+
+  .ajuda.aviso {
+    color: var(--texto-1);
+  }
+
+  .limites {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--e-2);
+    margin: 0 0 var(--e-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  .limites li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--e-1);
+    min-height: 44px;
+    padding: 0 0 0 var(--e-4);
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-pilula);
+    background: var(--elevado);
+    font-size: var(--t-pequeno);
+  }
+
+  .limites button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--texto-2);
   }
 
   /* ---------- computer: the sections become cards in columns instead of one long strip ---------- */

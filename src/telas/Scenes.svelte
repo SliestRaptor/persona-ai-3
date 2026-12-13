@@ -9,11 +9,11 @@
   import type { Scene } from '../dados/tipos';
   import { isLocalModel } from '../ai/local/models';
   import { lerObjetoJson } from '../ai/json';
-  import { config, opcoesDeCriacao, temAlgumaChave } from '../estado/config.svelte';
+  import { adultOn, config, opcoesDeCriacao, temAlgumaChave } from '../estado/config.svelte';
   import { SO_GITHUB } from '../estado/loja';
   import { ir } from '../estado/rota.svelte';
   import { castLabel, effectiveRating, RATING_LABEL, sceneShape } from '../scenes/slots';
-  import { seedScenes } from '../scenes/seed';
+  import { seedAdultScenes, seedScenes } from '../scenes/seed';
   import { ErroDeArquivo } from '../servicos/arquivo';
   import { autocorrect } from '../servicos/autocorrectDom';
   import { baixarTexto, lerArquivoLocal } from '../servicos/baixar';
@@ -49,6 +49,8 @@
 
   onMount(async () => {
     await seedScenes();
+    // 9.0.0: the +18 default scenes enter only once the mode is on (and hide with it).
+    if (adultOn()) await seedAdultScenes();
     await load();
   });
 
@@ -89,7 +91,7 @@
 </script>
 
 <main class="tela" use:autocorrect={() => config.autocorrect}>
-  <Topo comVoltar titulo="Cenas">
+  <Topo comVoltar titulo={adultOn() ? "Cenas +18" : "Cenas"}>
     {#snippet acoes()}
       {#if SO_GITHUB}
         <button class="botao-icone" type="button" aria-label="Importar cenas de um arquivo" onclick={() => input?.click()}><Icone nome="subir" /></button>

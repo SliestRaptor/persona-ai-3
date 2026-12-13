@@ -78,7 +78,7 @@ export async function salvarFicha(e: EntradaDoSalvar): Promise<ResultadoDoSalvar
   if (e.resumo === true) limpa = { ...limpa, cartao: '' };
   if (e.falas === true) limpa = { ...limpa, exemplosDeFala: '' };
 
-  const outros = (await listarPersonagens()).filter((p) => p.id !== e.id).map((p) => p.nome);
+  const outros = (await listarPersonagens(true)).filter((p) => p.id !== e.id).map((p) => p.nome);
   const nome = nomeLivre(limpa.nome, outros);
   limpa = { ...limpa, nome };
 
@@ -130,7 +130,7 @@ export async function gerarOQueFalta(
 
 async function baseDaEdicao(id: number | null): Promise<Personagem | null> {
   if (id == null) return null;
-  return (await listarPersonagens()).find((p) => p.id === id) ?? null;
+  return (await listarPersonagens(true)).find((p) => p.id === id) ?? null;
 }
 
 function faltasSemIA(p: { cartao: boolean; lore: boolean; rituais: boolean; arco: boolean; falas?: boolean }): string[] {

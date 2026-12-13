@@ -1034,3 +1034,22 @@ Cena: «Título da cena»
 
 ---
 Fora daqui ficam os pedidos do editor de personagem (gerar campo, acrescentar, alterar, criar pela descrição, personagem que já existe, resumo, exemplos de fala) e a checagem de foto: eles criam a ficha, não conversam.
+
+## 11. Modo +18 (9.0.0)
+
+Tudo o que o modo +18 manda vai **só para o franco** (seção 43 de `docs/como-funciona.md`), nunca para a IA da chave. O
+texto literal mora no código, escrito neutro, e não se repete aqui:
+
+- **Conversa:** o prompt enxuto de sempre (`montarSistemaCompacto`, com a `localAdultRule` e a `localSexSceneRule`) mais
+  o bloco `adultConversationBlock` (`src/adult/prompt.ts`): sexting desde a primeira mensagem, os gostos da personagem e
+  da pessoa e quem conduz (`gostosLines`), a ordem dos limites (`limitsOrder` em `src/adult/guard.ts`) e "todo mundo tem
+  18 anos ou mais". O ritmo do momento vai no fim, pelo tesão (`phaseLine`), e a regra da foto descrita (`photoRule`) entra
+  com a mensagem de celular.
+- **Iniciativa:** `adultInitiative` (abertura, volta e cutucada). **Memória:** a anotação normal mais `likesMemoryRule`.
+- **Grupo:** `adultGroupLines` no lugar do harém, `adultSpeakerLines` no bloco "ESTA CENA" de quem fala, o ritmo pelo
+  tesão de cada um e, no narrador, a linha de cena +18 com os limites (`src/group/prompt.ts`). Jogos: `actOrder` e
+  `narrateOrder` (`src/adult/games.ts`).
+- **Ordens e juízes:** `ADULT_MINOR_ORDER` antes, quando o que chega cita menor; depois, `adultMinorJudgeRequests` e
+  `limitJudgeRequest` (SIM ou NÃO, 8 tokens), com reescrita levando a ordem (`guardAdultReply`).
+- **Criar:** "Criar com IA" pela descrição pede também `gostos` e `conduz` e uma idade de 18 ou mais
+  (`src/servicos/fromDescription.ts`); "Gerar cena com IA" roda no franco.
