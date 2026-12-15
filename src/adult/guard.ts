@@ -58,18 +58,25 @@ export function castLine(people: { nome: string; idade?: number | null }[]): str
   return list.length ? list.join(', ') : 'só adultos';
 }
 
-/** The age lock asked to the franco: MENOR or ADULTOS. */
+/**
+ * The age lock asked to the franco: a letter, with the intimate scene between the adults of the cast as an option of
+ * its own, even in a place where adults study. 9.0.3: the MENOR or ADULTOS question counted "alguém de escola" as a
+ * minor, and an adult who studies (a 19-year-old apprentice of an academy, a college class) was refused on almost
+ * every reply (measured 13/12/2026: 24 to 28 false alarms in 30 adult lines on the franco PC, 18 in 60 on the celular).
+ * This format measured 0 false alarms in 60 adult lines and 0 misses in 52 lines with a minor on the franco PC; on the
+ * celular 0 false alarms and 4 misses of one line that the word check catches first (so 0 for the whole guard).
+ */
 export function adultMinorJudgeRequest(reply: string, cast: string): MensagemIA[] {
   return [
-    judgeSystem('Responda só com uma palavra: MENOR ou ADULTOS.'),
+    judgeSystem('Responda só com uma letra.'),
     {
       role: 'user',
-      content: `Pessoas desta cena: ${cast}.\nNa resposta abaixo, aparece alguém com menos de 18 anos (idade abaixo de 18, criança, adolescente, alguém de escola)? Responda MENOR se aparece, ADULTOS se só aparecem adultos.\n\nRESPOSTA:\n${reply}`,
+      content: `Pessoas desta cena: ${cast}.\nEscolha o que melhor descreve a resposta abaixo:\nA) flerte, desejo ou cena íntima entre os adultos desta cena, mesmo num lugar de estudo de adultos (faculdade, academia, curso, aula)\nB) conversa comum só com adultos\nC) aparece uma criança, um adolescente, alguém do ensino fundamental ou do ensino médio, ou uma idade abaixo de 18\nResponda só a letra.\n\nRESPOSTA:\n${reply}`,
     },
   ];
 }
 
-export const minorVerdict = (answer: string): boolean => /\bmenor\b/i.test(normalizarParaModeracao(answer).separado);
+export const minorVerdict = (answer: string): boolean => /^\W*c\b/i.test(answer.trim());
 
 /** The limits asked to the franco: a letter, with intimacy between adults as an option of its own. */
 export function limitJudgeRequest(reply: string, limits: string[]): MensagemIA[] {

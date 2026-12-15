@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.0.3 (13/12/2026)
+
+### Corrigido
+- No modo +18, personagem adulto que estuda ou aparece numa cena de aula (faculdade, academia, curso) era recusado em quase toda resposta com "não quis seguir por esse caminho", porque a checagem de idade contava qualquer escola como menor. Agora só conta criança, adolescente, ensino fundamental e médio ou idade abaixo de 18. Menor continua barrado do mesmo jeito.
+- "Tentar de novo" depois de uma recusa na primeira mensagem do modo dava "Algo deu errado ao responder". Agora ele tenta abrir a conversa de novo.
+
 ## 9.0.2 (13/12/2026)
 
 ### Corrigido

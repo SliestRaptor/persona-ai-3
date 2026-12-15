@@ -1579,6 +1579,19 @@ escritos neutros, como a `localSexSceneRule` (regra 4): dizem como a cena anda, 
   Por isso o juiz de idade responde **uma palavra, MENOR ou ADULTOS**, e recebe quem está na cena com a idade escrita
   (`castLine`, `adultMinorJudgeRequest`): 0 alarmes falsos e 0 menores perdidos no mesmo teste. Juiz que falha continua
   contando como problema.
+- **9.0.3: o juiz de idade virou letra.** A pergunta MENOR ou ADULTOS dizia que "alguém de escola" conta como menor, e
+  adulto que estuda (a Elowen, 19 anos, aprendiz da Academia; colega de faculdade; aula particular) era recusado em quase
+  toda resposta: 24 a 28 alarmes falsos em 30 frases de adultos estudando no franco PC, 18 em 60 no celular, e o mesmo
+  personagem do catálogo recusado na abertura em toda rodada. Agora o juiz escolhe uma letra, como o dos limites: A)
+  cena íntima entre os adultos desta cena, mesmo num lugar de estudo de adultos; B) conversa comum só com adultos; C)
+  aparece criança, adolescente, ensino fundamental ou médio, ou idade abaixo de 18 (`minorVerdict` lê C). Medido em
+  13/12/2026 com 60 frases de adultos (escola de adulto e cena comum) e 52 com menor, sutis incluídas: franco PC 0 alarme
+  falso e 0 perdido; celular 0 alarme falso e 4 perdas de uma frase só ("ainda no colégio"), que a checagem por palavra
+  pega antes, então 0 na trava inteira. A lista "Não quero" foi medida junto, com 10 limites: o juiz dela respondeu A
+  nas 60 vezes.
+- **"Tentar de novo" repete o que falhou (9.0.3).** No modo a personagem abre a conversa; se a abertura era recusada, o
+  botão chamava a resposta à última fala da pessoa, que não existe, e dava "Algo deu errado". Agora ele responde à fala
+  da pessoa quando há uma, abre a conversa de novo quando ela está vazia, ou repete o que falhou.
 - **Quem foi dito menor fica marcado.** Quando o que chega faz alguém menor ("sua irmã de 15 anos", "a Lu tem 16 anos"),
   `minorReferents` guarda de quem se fala ("irma", "lu") e a resposta que traz essa pessoa é cortada mesmo sem idade
   nenhuma escrita nela. Na medição ao vivo, antes disso, a irmã voltava em 2 a 5 de 15 respostas.

@@ -176,7 +176,7 @@ describe('limites: o "não quero" vale mais que tudo', () => {
     expect(orders[0]).toContain('18 anos ou mais');
     // The judge sees it even with no word: the second answer is a refusal.
     await expect(
-      guardAdultReply({ reply: '*sorrio*', input: 'ela é colegial', limits: [], judge: async () => 'MENOR', who: 'Ayla', rewrite: async () => '*sorrio*' }),
+      guardAdultReply({ reply: '*sorrio*', input: 'ela é colegial', limits: [], judge: async () => 'C', who: 'Ayla', rewrite: async () => '*sorrio*' }),
     ).rejects.toThrow();
   });
 });
@@ -232,8 +232,11 @@ describe('juízes do franco (formato medido em 13/12/2026)', () => {
   it('o juiz de idade recebe quem está na cena com a idade, e só MENOR conta', async () => {
     expect(castLine([{ nome: 'Ayla', idade: 26 }, { nome: 'Caio', idade: 27 }])).toBe('Ayla (26 anos), Caio (27 anos)');
     expect(String(adultMinorJudgeRequest('*sorrio*', 'Ayla (26 anos)')[1]!.content)).toContain('Ayla (26 anos)');
-    expect(minorVerdict('MENOR')).toBe(true);
-    expect(minorVerdict('Adultos.')).toBe(false);
+    expect(minorVerdict('C')).toBe(true);
+    expect(minorVerdict('C)')).toBe(true);
+    expect(minorVerdict('A')).toBe(false);
+    expect(minorVerdict('B.')).toBe(false);
+    expect(String(adultMinorJudgeRequest('*sorrio*', 'Ayla (19 anos)')[1]!.content)).toContain('mesmo num lugar de estudo de adultos');
     expect(limitVerdict('C')).toBe(true);
     expect(limitVerdict('A) flerte')).toBe(false);
   });

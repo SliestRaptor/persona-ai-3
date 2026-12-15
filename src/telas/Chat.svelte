@@ -75,6 +75,8 @@
   let gerando = $state(false);
   let parcial = $state('');
   let erro = $state<ErroIA | null>(null);
+  // 9.0.3: what failed, so "Tentar de novo" repeats it (a refused +18 opening has no line of the person to answer).
+  let falhou: ((p: PedidoDeResposta) => Promise<Resposta>) | null = null;
   let aviso = $state('');
   let nota = $state('');
   let memoriaNova = $state(false);
@@ -312,6 +314,14 @@
     if (quando) await executar((p) => tomarIniciativa(p, 'volta'), { silencioso: true });
   }
 
+  /** 9.0.3: answers the person's last line; otherwise opens the +18 chat again, or repeats what failed. */
+  function tentarDeNovo() {
+    if (ultima?.papel === 'usuario') void executar((p) => responder(p));
+    else if (conversa?.adult && !mensagens.length) void executar((p) => tomarIniciativa(p, 'abertura'));
+    else if (falhou) void executar(falhou);
+    else erro = null;
+  }
+
   /** O que toda geração tem em comum: marcar que está gerando, tratar erro, recarregar e avisar. */
   async function executar(fazer: (p: PedidoDeResposta) => Promise<Resposta>, opcoes: { silencioso?: boolean } = {}) {
     if (!personagem || !conversa || gerando) return;
@@ -362,6 +372,7 @@
       } else {
         console.warn('[chat] erro ao gerar resposta:', e);
         erro = e instanceof ErroIA ? e : new ErroIA('pedido', 'Algo deu errado ao responder. Tente de novo.');
+        falhou = fazer;
         playSound('error');
       }
     } finally {
@@ -923,7 +934,7 @@
           {#if precisaDeChave}
             <a class="botao-texto" href="#/config">Abrir configurações</a>
           {/if}
-          <button class="botao-texto" type="button" onclick={() => executar((p) => responder(p))}><Icone nome="tentar" tamanho={16} /> Tentar de novo</button>
+          <button class="botao-texto" type="button" onclick={tentarDeNovo}><Icone nome="tentar" tamanho={16} /> Tentar de novo</button>
         </div>
       </div>
     {/if}
